@@ -1,0 +1,11 @@
+.git
+**/node_modules
+**/.next
+**/dist
+**/dist-server
+**/.docker
+**/.tanstack
+**/.env
+**/*.tsbuildinfo
+# Vendored package ships prebuilt code only; keep it in the build context.
+!packages/trpc-openapi/dist

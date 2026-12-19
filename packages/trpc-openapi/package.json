@@ -1,0 +1,33 @@
+{
+	"name": "@kukernet/trpc-openapi",
+	"version": "0.0.18",
+	"description": "tRPC OpenAPI",
+	"author": "Mario Campa (vendored)",
+	"private": true,
+	"license": "MIT",
+	"keywords": [
+		"trpc",
+		"openapi",
+		"swagger"
+	],
+	"main": "dist/cjs/index.js",
+	"module": "dist/esm/index.mjs",
+	"typings": "dist/cjs/index.d.ts",
+	"exports": {
+		".": {
+			"require": "./dist/cjs/index.js",
+			"import": "./dist/esm/index.mjs",
+			"types": "./dist/cjs/index.d.ts"
+		}
+	},
+	"peerDependencies": {
+		"@trpc/server": "^11.1.0",
+		"zod": "^4.3.6",
+		"zod-openapi": "^5.0.1"
+	},
+	"dependencies": {
+		"co-body": "6.2.0",
+		"h3": "1.15.1",
+		"openapi3-ts": "4.4.0"
+	}
+}

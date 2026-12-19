@@ -1,0 +1,86 @@
+import type { BackupSchedule } from "@kukernet/server/services/backup";
+import {
+	createDeploymentBackup,
+	updateDeploymentStatus,
+} from "@kukernet/server/services/deployment";
+import { findDestinationByIdForOrganization } from "@kukernet/server/services/destination";
+import { findEnvironmentById } from "@kukernet/server/services/environment";
+import type { Mongo } from "@kukernet/server/services/mongo";
+import { findProjectById } from "@kukernet/server/services/project";
+import { sendDatabaseBackupNotifications } from "../notifications/database-backup";
+import { execAsync, execAsyncRemote } from "../process/execAsync";
+import {
+	getBackupCommand,
+	getBackupFileName,
+	getBackupFolder,
+	getRcloneFlags,
+	getS3CredentialsOptions,
+	getUploadRemote,
+} from "./utils";
+
+export const runMongoBackup = async (mongo: Mongo, backup: BackupSchedule) => {
+	const { environmentId, name } = mongo;
+	const environment = await findEnvironmentById(environmentId);
+	const project = await findProjectById(environment.projectId);
+	const destination = await findDestinationByIdForOrganization(
+		backup.destinationId,
+		project.organizationId,
+	);
+	const backupFileName = getBackupFileName(
+		backup.customName,
+		"bson.gz",
+		backup.appName,
+	);
+	const bucketDestination = `${getBackupFolder(backup)}${backupFileName}`;
+	const deployment = await createDeploymentBackup({
+		backupId: backup.backupId,
+		title: "MongoDB Backup",
+		description: "MongoDB Backup",
+	});
+	try {
+		const rcloneDestination = getUploadRemote(destination, bucketDestination);
+		const rcloneFlags = getRcloneFlags(
+			destination,
+			rcloneDestination,
+			await getS3CredentialsOptions(mongo.serverId),
+		);
+		const backupCommand = getBackupCommand(
+			backup,
+			rcloneFlags,
+			rcloneDestination,
+			deployment.logPath,
+		);
+
+		if (mongo.serverId) {
+			await execAsyncRemote(mongo.serverId, backupCommand);
+		} else {
+			await execAsync(backupCommand, {
+				shell: "/bin/bash",
+			});
+		}
+
+		await sendDatabaseBackupNotifications({
+			applicationName: name,
+			projectName: project.name,
+			databaseType: "mongodb",
+			type: "success",
+			organizationId: project.organizationId,
+			databaseName: backup.database,
+		});
+		await updateDeploymentStatus(deployment.deploymentId, "done");
+	} catch (error) {
+		console.log(error);
+		await sendDatabaseBackupNotifications({
+			applicationName: name,
+			projectName: project.name,
+			databaseType: "mongodb",
+			type: "error",
+			// @ts-ignore
+			errorMessage: error?.message || "Error message not provided",
+			organizationId: project.organizationId,
+			databaseName: backup.database,
+		});
+		await updateDeploymentStatus(deployment.deploymentId, "error");
+		throw error;
+	}
+};

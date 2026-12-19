@@ -1,0 +1,9 @@
+KukerNet
+Copyright 2026 KukerNet
+
+This product includes software developed by Dokploy Technology, Inc.
+(https://github.com/Dokploy/dokploy), licensed under the Apache License 2.0.
+Copyright 2026-present Dokploy Technology, Inc.
+
+The files in packages/trpc-openapi are licensed under the MIT License,
+Copyright 2024 Mario Campa; see packages/trpc-openapi/LICENSE.

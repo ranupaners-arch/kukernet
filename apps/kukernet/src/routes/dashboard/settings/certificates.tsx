@@ -1,0 +1,22 @@
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { ShowCertificates } from "~/components/dashboard/settings/certificates/show-certificates";
+import { pageTitle } from "~/lib/head";
+
+export const Route = createFileRoute("/dashboard/settings/certificates")({
+	beforeLoad: async ({ context }) => {
+		const user = await context.trpc.user.get.fetch().catch(() => null);
+		if ((user?.role ?? "member") === "member") {
+			throw redirect({ to: "/" });
+		}
+	},
+	head: ({ matches }) => pageTitle(matches, "Certificates"),
+	component: Page,
+});
+
+function Page() {
+	return (
+		<div className="flex flex-col gap-4 w-full">
+			<ShowCertificates />
+		</div>
+	);
+}

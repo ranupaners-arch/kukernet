@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: |
+          pnpm --filter=@kukernet/server run typecheck
+          pnpm --filter=kukernet run typecheck
+
+      - name: Test
+        run: pnpm --filter=kukernet run test
+
+      - name: Installer syntax
+        run: bash -n install.sh
+
+  # Copies install.sh to the public ranupaners-arch/kukernet-install repo.
+  # Needs the INSTALLER_REPO_TOKEN secret: a fine-grained token with
+  # "Contents: read and write" on that repo only. Skipped while it is unset.
+  sync-installer:
+    needs: check
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Push install.sh to kukernet-install
+        env:
+          TOKEN: ${{ secrets.INSTALLER_REPO_TOKEN }}
+        run: |
+          if [ -z "${TOKEN}" ]; then
+            echo "::notice::INSTALLER_REPO_TOKEN is not set; install.sh was not synced."
+            exit 0
+          fi
+          git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/ranupaners-arch/kukernet-install.git" /tmp/installer
+          cp install.sh /tmp/installer/install.sh
+          cd /tmp/installer
+          if git diff --quiet; then
+            echo "install.sh is already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Sync install.sh from kukernet@${GITHUB_SHA::7}"
+          git push

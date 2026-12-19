@@ -1,0 +1,7 @@
+node_modules
+.git
+.gitignore
+*.md
+dist
+# Vendored package ships prebuilt code only; keep it in the build context.
+!packages/trpc-openapi/dist

@@ -1,0 +1,16 @@
+<svg
+   viewBox="0 0 599.99999 599.99999"
+   class="h-10 w-auto"
+   width="600"
+   height="600"
+   xmlns="http://www.w3.org/2000/svg">
+  <style>
+    :root { color-scheme: light dark; }
+    path, text { fill: black; }
+    @media (prefers-color-scheme: dark) {
+      path, text { fill: white; }
+    }
+  </style>
+  <path d="M215 110h60v150l115-150h80L330 275l140 175h-78L275 310v140h-60z" />
+  <text x="300" y="540" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="96" font-weight="700">KukerNet</text>
+</svg>

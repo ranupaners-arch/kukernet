@@ -1,0 +1,86 @@
+import type { BackupSchedule } from "@kukernet/server/services/backup";
+import {
+	createDeploymentBackup,
+	updateDeploymentStatus,
+} from "@kukernet/server/services/deployment";
+import { findDestinationByIdForOrganization } from "@kukernet/server/services/destination";
+import { findEnvironmentById } from "@kukernet/server/services/environment";
+import type { MySql } from "@kukernet/server/services/mysql";
+import { findProjectById } from "@kukernet/server/services/project";
+import { sendDatabaseBackupNotifications } from "../notifications/database-backup";
+import { execAsync, execAsyncRemote } from "../process/execAsync";
+import {
+	getBackupCommand,
+	getBackupFileName,
+	getBackupFolder,
+	getRcloneFlags,
+	getS3CredentialsOptions,
+	getUploadRemote,
+} from "./utils";
+
+export const runMySqlBackup = async (mysql: MySql, backup: BackupSchedule) => {
+	const { environmentId, name } = mysql;
+	const environment = await findEnvironmentById(environmentId);
+	const project = await findProjectById(environment.projectId);
+	const destination = await findDestinationByIdForOrganization(
+		backup.destinationId,
+		project.organizationId,
+	);
+	const backupFileName = getBackupFileName(
+		backup.customName,
+		"sql.gz",
+		backup.appName,
+	);
+	const bucketDestination = `${getBackupFolder(backup)}${backupFileName}`;
+	const deployment = await createDeploymentBackup({
+		backupId: backup.backupId,
+		title: "MySQL Backup",
+		description: "MySQL Backup",
+	});
+
+	try {
+		const rcloneDestination = getUploadRemote(destination, bucketDestination);
+		const rcloneFlags = getRcloneFlags(
+			destination,
+			rcloneDestination,
+			await getS3CredentialsOptions(mysql.serverId),
+		);
+		const backupCommand = getBackupCommand(
+			backup,
+			rcloneFlags,
+			rcloneDestination,
+			deployment.logPath,
+		);
+
+		if (mysql.serverId) {
+			await execAsyncRemote(mysql.serverId, backupCommand);
+		} else {
+			await execAsync(backupCommand, {
+				shell: "/bin/bash",
+			});
+		}
+		await sendDatabaseBackupNotifications({
+			applicationName: name,
+			projectName: project.name,
+			databaseType: "mysql",
+			type: "success",
+			organizationId: project.organizationId,
+			databaseName: backup.database,
+		});
+		await updateDeploymentStatus(deployment.deploymentId, "done");
+	} catch (error) {
+		console.log(error);
+		await sendDatabaseBackupNotifications({
+			applicationName: name,
+			projectName: project.name,
+			databaseType: "mysql",
+			type: "error",
+			// @ts-ignore
+			errorMessage: error?.message || "Error message not provided",
+			organizationId: project.organizationId,
+			databaseName: backup.database,
+		});
+		await updateDeploymentStatus(deployment.deploymentId, "error");
+		throw error;
+	}
+};

@@ -1,0 +1,22 @@
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { ShowDestinations } from "~/components/dashboard/settings/destination/show-destinations";
+import { pageTitle } from "~/lib/head";
+
+export const Route = createFileRoute("/dashboard/settings/destinations")({
+	beforeLoad: async ({ context }) => {
+		const user = await context.trpc.user.get.fetch().catch(() => null);
+		if ((user?.role ?? "member") === "member") {
+			throw redirect({ to: "/" });
+		}
+	},
+	head: ({ matches }) => pageTitle(matches, "S3 Destinations"),
+	component: Page,
+});
+
+function Page() {
+	return (
+		<div className="flex flex-col gap-4 w-full">
+			<ShowDestinations />
+		</div>
+	);
+}
