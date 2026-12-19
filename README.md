@@ -4,7 +4,17 @@ Platform self-hosted untuk men-deploy aplikasi, database dan Docker Compose,
 lengkap dengan domain, SSL (Traefik), backup, monitoring, SSO, SCIM, custom
 role, audit log dan whitelabeling.
 
-Status: sedang dirombak. Rencana dan progresnya ada di [`rombak.md`](rombak.md).
+## Instal di server
+
+Server Linux kosong (Ubuntu/Debian), port 80, 443 dan 3000 terbuka:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ranupaners-arch/kukernet-install/main/install.sh | sudo bash
+```
+
+Lalu buka `http://<ip-server>:3000` dan buat akun owner. Update berikutnya
+bisa dari panel (Settings → Web Server), atau
+`... | sudo bash -s update`. Hapus total: `... | sudo bash -s uninstall --yes`.
 
 ## Menjalankan di lokal
 
@@ -39,7 +49,7 @@ Variabel di `apps/kukernet/.env`:
 | `DATABASE_URL` | Koneksi Postgres |
 | `PORT` | Port dev server |
 | `BETTER_AUTH_SECRET` | Secret sesi dan enkripsi. Dibuat otomatis oleh `pnpm run dev` |
-| `APP_IMAGE` | Repo image aplikasi tanpa tag (Docker Hub, misal `namespace/kukernet`). Kosong berarti update dari panel nonaktif |
+| `APP_IMAGE` | Repo image aplikasi tanpa tag, misal `ghcr.io/ranupaners-arch/kukernet`. Kosong berarti update dari panel nonaktif |
 | `AGENT_IMAGE` | Image agent monitoring. Default `kukernet-agent:latest` |
 | `TEMPLATES_BASE_URL` | Katalog template. Default `https://template.kukerjain.dev` |
 
@@ -74,4 +84,18 @@ docker build -f Dockerfile.agent -t kukernet-agent .
 
 - [`docs/template-kukerjain.md`](docs/template-kukerjain.md): cara membangun
   katalog template di `template.kukerjain.dev`
-- [`rombak.md`](rombak.md): rencana rombak dan keputusan yang sudah diambil
+- [`docs/expand.md`](docs/expand.md) dan
+  [`docs/logic-modul-komersial.md`](docs/logic-modul-komersial.md): rencana
+  modul hosting komersial
+- [`docs/audit-fase0.md`](docs/audit-fase0.md): audit kode untuk modul itu
+
+## Rilis
+
+Naikkan `version` di `apps/kukernet/package.json`, commit, lalu
+`git tag vX.Y.Z && git push origin vX.Y.Z`. Workflow `release.yml` membangun
+image `ghcr.io/ranupaners-arch/kukernet` dan `kukernet-agent`.
+
+## Lisensi
+
+Apache License 2.0, lihat [`LICENSE`](LICENSE) dan [`NOTICE`](NOTICE).
+Laporan celah keamanan: lihat [`SECURITY.md`](SECURITY.md).
