@@ -747,7 +747,9 @@ Onboarding:
 1. Harga Starter/Basic/Pro Kecil dan isi entitlement finalnya.
 2. Gateway QRIS: Midtrans atau Tripay (cek biaya, syarat akun, webhook).
 3. Angka hari: invoice lead, grace, retensi terminate, retensi backup.
-4. Domain subdomain customer: pola `*.kukernet.kukerjain.dev` atau domain lain.
+4. Domain subdomain customer: sudah diputuskan, pola `*.kukernet.kukerjain.dev`
+   (customer mendapat subdomain di bawah domain KukerNet sendiri; domain
+   custom tetap bisa dipasang customer yang paketnya mengizinkan).
 5. Syarat layanan dan kebijakan abuse — teksnya perlu disetujui sebelum
    customer berbayar pertama.
 6. Kapan fase privat naik ke checkout otomatis, dan kapan (kalau pernah)
