@@ -32,7 +32,7 @@ Disusun 18 Desember 2026. Status: desain, belum ada kode yang dibangun.
 
 ### 1.1 Yang sudah terverifikasi di dashboard KukerNet (v1.0.1, 18 Des 2026)
 
-Audit read-only dashboard `kukernet.kukerjain.dev` menemukan:
+Audit read-only dashboard `net.kukerjain.dev` (dulu kukernet.kukerjain.dev) menemukan:
 
 **Sudah ada (fondasi teknis kuat):**
 - Multi-organization dengan org switcher dan "Add organization".

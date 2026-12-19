@@ -5,7 +5,7 @@ komersial ada di `logic-modul-komersial.md` di folder yang sama.
 
 ## 1. Titik berangkat
 
-- KukerNet adalah panel deploy hasil modifikasi, live di kukernet.kukerjain.dev,
+- KukerNet adalah panel deploy hasil modifikasi, live di net.kukerjain.dev,
   versi terpasang v1.1.2 (Swagger diperbaiki), uji fungsional penuh di v1.1.0
   (18 Des 2026 malam). Keenam fitur eks-Enterprise sudah ditulis ulang, sisa kode
   berlisensi Apache 2.0, jadi boleh dipakai untuk layanan berbayar.
