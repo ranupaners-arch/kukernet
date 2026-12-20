@@ -41,11 +41,30 @@ export function getRouter() {
 	);
 	const trpc = createTRPCQueryUtils({ queryClient, client: trpcClient });
 
+	const PageSkeleton = () => (
+		<div className="w-full p-2.5" aria-busy="true" aria-label="Memuat halaman">
+			<div className="min-h-[85vh] rounded-xl bg-sidebar p-2.5">
+				<div className="flex min-h-[82vh] flex-col gap-6 rounded-xl bg-background p-6 shadow-md">
+					<div className="h-9 w-64 max-w-full animate-pulse rounded-md bg-muted" />
+					<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+						{[0, 1, 2, 3].map((item) => (
+							<div key={item} className="h-28 animate-pulse rounded-xl bg-muted" />
+						))}
+					</div>
+					<div className="h-64 animate-pulse rounded-xl bg-muted" />
+				</div>
+			</div>
+		</div>
+	);
+
 	const router = createRouter({
 		routeTree,
 		context: { queryClient, trpc },
 		scrollRestoration: true,
 		defaultPreload: "intent",
+		defaultPendingComponent: PageSkeleton,
+		defaultPendingMs: 150,
+		defaultPendingMinMs: 300,
 		Wrap: ({ children }) => (
 			<api.Provider client={trpcClient} queryClient={queryClient}>
 				{children}

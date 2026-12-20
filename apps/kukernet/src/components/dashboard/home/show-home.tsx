@@ -131,7 +131,7 @@ export const ShowHome = () => {
 	const canReadDeployments = !!permissions?.deployment.read;
 	const canReadLogs = !!permissions?.logs.read;
 	const { data: deployments } = api.deployment.allCentralized.useQuery(
-		undefined,
+		{ limit: 200 },
 		{
 			enabled: canReadDeployments,
 			refetchInterval: 30_000,

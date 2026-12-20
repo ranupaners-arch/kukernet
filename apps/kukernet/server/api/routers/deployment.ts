@@ -70,8 +70,9 @@ export const deploymentRouter = createTRPCRouter({
 			}
 			return await findAllDeploymentsByServerId(input.serverId);
 		}),
-	allCentralized: withPermission("deployment", "read").query(
-		async ({ ctx }) => {
+	allCentralized: withPermission("deployment", "read")
+		.input(z.object({ limit: z.number().int().min(1).max(500).optional() }).optional())
+		.query(async ({ ctx, input }) => {
 			const orgId = ctx.session.activeOrganizationId;
 			const accessedServices =
 				ctx.user.role !== "owner" && ctx.user.role !== "admin"
@@ -80,7 +81,7 @@ export const deploymentRouter = createTRPCRouter({
 			if (accessedServices !== null && accessedServices.length === 0) {
 				return [];
 			}
-			return findAllDeploymentsCentralized(orgId, accessedServices);
+			return findAllDeploymentsCentralized(orgId, accessedServices, input?.limit);
 		},
 	),
 
