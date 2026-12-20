@@ -13,7 +13,7 @@ export function getRouter() {
 	const queryClient = new QueryClient({
 		defaultOptions: {
 			// Without it, what a loader just fetched is refetched as soon as the component mounts.
-			queries: { staleTime: 30_000, gcTime: 5 * 60_000, refetchOnWindowFocus: false },
+			queries: { staleTime: 30_000, gcTime: 5 * 60_000, refetchOnWindowFocus: true },
 		},
 	});
 	const ssrApi = import.meta.env.SSR
@@ -63,8 +63,8 @@ export function getRouter() {
 		scrollRestoration: true,
 		defaultPreload: "intent",
 		defaultPendingComponent: PageSkeleton,
-		defaultPendingMs: 150,
-		defaultPendingMinMs: 300,
+		defaultPendingMs: 200,
+		defaultPendingMinMs: 0,
 		Wrap: ({ children }) => (
 			<api.Provider client={trpcClient} queryClient={queryClient}>
 				{children}

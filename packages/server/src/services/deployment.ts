@@ -25,7 +25,7 @@ import {
 } from "@kukernet/server/utils/process/execAsync";
 import { TRPCError } from "@trpc/server";
 import { format } from "date-fns";
-import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
 import { quote } from "shell-quote";
 import type { z } from "zod";
 import {
@@ -919,41 +919,72 @@ async function getComposeIdsInOrg(
  * All deployments for applications and compose in the org.
  * Pass accessedServices for members (only those services), null for owner/admin.
  */
+const getCentralizedDeploymentWhere = async (
+	orgId: string,
+	accessedServices: string[] | null,
+) => {
+	if (accessedServices !== null && accessedServices.length === 0) return null;
+	const [appIds, compIds] = await Promise.all([
+		getApplicationIdsInOrg(orgId, accessedServices),
+		getComposeIdsInOrg(orgId, accessedServices),
+	]);
+	if (appIds.length === 0 && compIds.length === 0) return null;
+	const conditions = [
+		...(appIds.length > 0 ? [inArray(deployments.applicationId, appIds)] : []),
+		...(compIds.length > 0 ? [inArray(deployments.composeId, compIds)] : []),
+	];
+	return conditions.length === 1 ? conditions[0] : or(...conditions);
+};
+
 export const findAllDeploymentsCentralized = async (
 	orgId: string,
 	accessedServices: string[] | null,
 	limit?: number,
 ) => {
-	if (accessedServices !== null && accessedServices.length === 0) {
-		return [];
-	}
-
-	const [appIds, compIds] = await Promise.all([
-		getApplicationIdsInOrg(orgId, accessedServices),
-		getComposeIdsInOrg(orgId, accessedServices),
-	]);
-
-	if (appIds.length === 0 && compIds.length === 0) {
-		return [];
-	}
-
-	const conditions = [
-		...(appIds.length > 0 ? [inArray(deployments.applicationId, appIds)] : []),
-		...(compIds.length > 0 ? [inArray(deployments.composeId, compIds)] : []),
-	];
-	const whereClause =
-		conditions.length === 0
-			? sql`1 = 0`
-			: conditions.length === 1
-				? conditions[0]
-				: or(...conditions);
-
+	const whereClause = await getCentralizedDeploymentWhere(orgId, accessedServices);
+	if (!whereClause) return [];
 	return db.query.deployments.findMany({
 		where: whereClause,
 		orderBy: desc(deployments.createdAt),
 		limit,
 		with: centralizedDeploymentsWith,
 	});
+};
+
+export const findDeploymentHomeSummary = async (
+	orgId: string,
+	accessedServices: string[] | null,
+) => {
+	const whereClause = await getCentralizedDeploymentWhere(orgId, accessedServices);
+	if (!whereClause) return { recent: [], last7Days: 0, previous7Days: 0 };
+	const now = Date.now();
+	const weekMs = 7 * 24 * 60 * 60 * 1000;
+	const lastStart = new Date(now - weekMs).toISOString();
+	const previousStart = new Date(now - 2 * weekMs).toISOString();
+	const countDeployments = async (from: string, to?: string) => {
+		const rows = await db
+			.select({ count: sql<number>`count(*)::int` })
+			.from(deployments)
+			.where(
+				and(
+					whereClause,
+					gte(deployments.createdAt, from),
+					...(to ? [lt(deployments.createdAt, to)] : []),
+				),
+			);
+		return rows[0]?.count ?? 0;
+	};
+	const [recent, last7Days, previous7Days] = await Promise.all([
+		db.query.deployments.findMany({
+			where: whereClause,
+			orderBy: desc(deployments.createdAt),
+			limit: 10,
+			with: centralizedDeploymentsWith,
+		}),
+		countDeployments(lastStart),
+		countDeployments(previousStart, lastStart),
+	]);
+	return { recent, last7Days, previous7Days };
 };
 
 export const updateDeployment = async (

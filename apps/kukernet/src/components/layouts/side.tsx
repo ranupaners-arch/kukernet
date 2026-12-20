@@ -583,8 +583,8 @@ function SidebarLogo() {
 		staleTime: 5 * 60 * 1000,
 	});
 	const appName = branding?.appName || APP_NAME;
-	const { data: user } = api.user.get.useQuery(undefined, { staleTime: 5 * 60_000 });
-	const { data: session } = api.user.session.useQuery(undefined, { staleTime: 5 * 60_000 });
+	const { data: user } = api.user.get.useQuery(undefined, { staleTime: 60_000 });
+	const { data: session } = api.user.session.useQuery(undefined, { staleTime: 60_000 });
 	const {
 		data: organizations,
 		refetch,
@@ -951,8 +951,8 @@ export default function Page({ children }: Props) {
 	const pathname = useRouterState({
 		select: (s) => (s.resolvedLocation ?? s.location).pathname,
 	});
-	const { data: auth } = api.user.get.useQuery(undefined, { staleTime: 5 * 60_000 });
-	const { data: permissions } = api.user.getPermissions.useQuery(undefined, { staleTime: 5 * 60_000 });
+	const { data: auth } = api.user.get.useQuery(undefined, { staleTime: 60_000 });
+	const { data: permissions } = api.user.getPermissions.useQuery(undefined, { staleTime: 60_000 });
 	const { data: kukernetVersion } = api.settings.getKukernetVersion.useQuery(undefined, { staleTime: 60 * 60_000 });
 	const { data: whitelabeling } = api.whitelabeling.get.useQuery(undefined, {
 		staleTime: 5 * 60 * 1000,

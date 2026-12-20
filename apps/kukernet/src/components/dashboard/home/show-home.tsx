@@ -125,13 +125,13 @@ function StatusListCard({
 }
 
 export const ShowHome = () => {
-	const { data: auth } = api.user.get.useQuery(undefined, { staleTime: 5 * 60_000 });
+	const { data: auth } = api.user.get.useQuery(undefined, { staleTime: 60_000 });
 	const { data: homeStats } = api.project.homeStats.useQuery(undefined, { staleTime: 30_000 });
-	const { data: permissions } = api.user.getPermissions.useQuery(undefined, { staleTime: 5 * 60_000 });
+	const { data: permissions } = api.user.getPermissions.useQuery(undefined, { staleTime: 60_000 });
 	const canReadDeployments = !!permissions?.deployment.read;
 	const canReadLogs = !!permissions?.logs.read;
-	const { data: deployments } = api.deployment.allCentralized.useQuery(
-		{ limit: 200 },
+	const { data: deploymentSummary } = api.deployment.homeSummary.useQuery(
+		undefined,
 		{
 			enabled: canReadDeployments,
 			refetchInterval: 30_000,
@@ -154,32 +154,11 @@ export const ShowHome = () => {
 		idle: 0,
 	};
 
-	const recentDeployments = useMemo(() => {
-		if (!deployments) return [];
-		return [...deployments]
-			.sort(
-				(a, b) =>
-					new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-			)
-			.slice(0, 10);
-	}, [deployments]);
+	const recentDeployments = deploymentSummary?.recent ?? [];
 
 	const deployStats = useMemo(() => {
-		const now = Date.now();
-		const weekMs = 7 * 24 * 60 * 60 * 1000;
-		const lastStart = now - weekMs;
-		const prevStart = now - 2 * weekMs;
-
-		const last: NonNullable<typeof deployments> = [];
-		const prev: NonNullable<typeof deployments> = [];
-		for (const d of deployments ?? []) {
-			const t = new Date(d.createdAt).getTime();
-			if (t >= lastStart) last.push(d);
-			else if (t >= prevStart) prev.push(d);
-		}
-
-		const lastCount = last.length;
-		const prevCount = prev.length;
+		const lastCount = deploymentSummary?.last7Days ?? 0;
+		const prevCount = deploymentSummary?.previous7Days ?? 0;
 		let delta: string | undefined;
 		if (prevCount > 0) {
 			const pct = Math.round(((lastCount - prevCount) / prevCount) * 100);
@@ -189,10 +168,8 @@ export const ShowHome = () => {
 		} else {
 			delta = "no activity yet";
 		}
-
 		return { value: String(lastCount), delta };
-	}, [deployments]);
-
+	}, [deploymentSummary]);
 	return (
 		<div className="w-full">
 			<Card className="h-full bg-sidebar p-2.5 rounded-xl min-h-[85vh]">
