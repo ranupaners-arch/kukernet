@@ -20,6 +20,8 @@ import { Route as AcceptInvitationAcceptInvitationRouteImport } from './routes/a
 import { Route as DashboardDeploymentsRouteImport } from './routes/dashboard/deployments'
 import { Route as DashboardDockerRouteImport } from './routes/dashboard/docker'
 import { Route as DashboardHomeRouteImport } from './routes/dashboard/home'
+import { Route as DashboardKukerhubRouteImport } from './routes/dashboard/kukerhub'
+import { Route as DashboardKukerkeyRouteImport } from './routes/dashboard/kukerkey'
 import { Route as DashboardMonitoringRouteImport } from './routes/dashboard/monitoring'
 import { Route as DashboardNetworksRouteImport } from './routes/dashboard/networks'
 import { Route as DashboardOverviewRouteImport } from './routes/dashboard/overview'
@@ -116,6 +118,16 @@ const DashboardDockerRoute = DashboardDockerRouteImport.update({
 const DashboardHomeRoute = DashboardHomeRouteImport.update({
   id: '/home',
   path: '/home',
+  getParentRoute: () => DashboardRouteRoute,
+} as any)
+const DashboardKukerhubRoute = DashboardKukerhubRouteImport.update({
+  id: '/kukerhub',
+  path: '/kukerhub',
+  getParentRoute: () => DashboardRouteRoute,
+} as any)
+const DashboardKukerkeyRoute = DashboardKukerkeyRouteImport.update({
+  id: '/kukerkey',
+  path: '/kukerkey',
   getParentRoute: () => DashboardRouteRoute,
 } as any)
 const DashboardMonitoringRoute = DashboardMonitoringRouteImport.update({
@@ -379,6 +391,8 @@ export interface FileRoutesByFullPath {
   '/dashboard/deployments': typeof DashboardDeploymentsRoute
   '/dashboard/docker': typeof DashboardDockerRoute
   '/dashboard/home': typeof DashboardHomeRoute
+  '/dashboard/kukerhub': typeof DashboardKukerhubRoute
+  '/dashboard/kukerkey': typeof DashboardKukerkeyRoute
   '/dashboard/monitoring': typeof DashboardMonitoringRoute
   '/dashboard/networks': typeof DashboardNetworksRoute
   '/dashboard/overview': typeof DashboardOverviewRoute
@@ -433,6 +447,8 @@ export interface FileRoutesByTo {
   '/dashboard/deployments': typeof DashboardDeploymentsRoute
   '/dashboard/docker': typeof DashboardDockerRoute
   '/dashboard/home': typeof DashboardHomeRoute
+  '/dashboard/kukerhub': typeof DashboardKukerhubRoute
+  '/dashboard/kukerkey': typeof DashboardKukerkeyRoute
   '/dashboard/monitoring': typeof DashboardMonitoringRoute
   '/dashboard/networks': typeof DashboardNetworksRoute
   '/dashboard/overview': typeof DashboardOverviewRoute
@@ -488,6 +504,8 @@ export interface FileRoutesById {
   '/dashboard/deployments': typeof DashboardDeploymentsRoute
   '/dashboard/docker': typeof DashboardDockerRoute
   '/dashboard/home': typeof DashboardHomeRoute
+  '/dashboard/kukerhub': typeof DashboardKukerhubRoute
+  '/dashboard/kukerkey': typeof DashboardKukerkeyRoute
   '/dashboard/monitoring': typeof DashboardMonitoringRoute
   '/dashboard/networks': typeof DashboardNetworksRoute
   '/dashboard/overview': typeof DashboardOverviewRoute
@@ -544,6 +562,8 @@ export interface FileRouteTypes {
     | '/dashboard/deployments'
     | '/dashboard/docker'
     | '/dashboard/home'
+    | '/dashboard/kukerhub'
+    | '/dashboard/kukerkey'
     | '/dashboard/monitoring'
     | '/dashboard/networks'
     | '/dashboard/overview'
@@ -598,6 +618,8 @@ export interface FileRouteTypes {
     | '/dashboard/deployments'
     | '/dashboard/docker'
     | '/dashboard/home'
+    | '/dashboard/kukerhub'
+    | '/dashboard/kukerkey'
     | '/dashboard/monitoring'
     | '/dashboard/networks'
     | '/dashboard/overview'
@@ -652,6 +674,8 @@ export interface FileRouteTypes {
     | '/dashboard/deployments'
     | '/dashboard/docker'
     | '/dashboard/home'
+    | '/dashboard/kukerhub'
+    | '/dashboard/kukerkey'
     | '/dashboard/monitoring'
     | '/dashboard/networks'
     | '/dashboard/overview'
@@ -783,6 +807,20 @@ declare module '@tanstack/react-router' {
       path: '/home'
       fullPath: '/dashboard/home'
       preLoaderRoute: typeof DashboardHomeRouteImport
+      parentRoute: typeof DashboardRouteRoute
+    }
+    '/dashboard/kukerhub': {
+      id: '/dashboard/kukerhub'
+      path: '/kukerhub'
+      fullPath: '/dashboard/kukerhub'
+      preLoaderRoute: typeof DashboardKukerhubRouteImport
+      parentRoute: typeof DashboardRouteRoute
+    }
+    '/dashboard/kukerkey': {
+      id: '/dashboard/kukerkey'
+      path: '/kukerkey'
+      fullPath: '/dashboard/kukerkey'
+      preLoaderRoute: typeof DashboardKukerkeyRouteImport
       parentRoute: typeof DashboardRouteRoute
     }
     '/dashboard/monitoring': {
@@ -1079,6 +1117,8 @@ interface DashboardRouteRouteChildren {
   DashboardDeploymentsRoute: typeof DashboardDeploymentsRoute
   DashboardDockerRoute: typeof DashboardDockerRoute
   DashboardHomeRoute: typeof DashboardHomeRoute
+  DashboardKukerhubRoute: typeof DashboardKukerhubRoute
+  DashboardKukerkeyRoute: typeof DashboardKukerkeyRoute
   DashboardMonitoringRoute: typeof DashboardMonitoringRoute
   DashboardNetworksRoute: typeof DashboardNetworksRoute
   DashboardOverviewRoute: typeof DashboardOverviewRoute
@@ -1126,6 +1166,8 @@ const DashboardRouteRouteChildren: DashboardRouteRouteChildren = {
   DashboardDeploymentsRoute: DashboardDeploymentsRoute,
   DashboardDockerRoute: DashboardDockerRoute,
   DashboardHomeRoute: DashboardHomeRoute,
+  DashboardKukerhubRoute: DashboardKukerhubRoute,
+  DashboardKukerkeyRoute: DashboardKukerkeyRoute,
   DashboardMonitoringRoute: DashboardMonitoringRoute,
   DashboardNetworksRoute: DashboardNetworksRoute,
   DashboardOverviewRoute: DashboardOverviewRoute,

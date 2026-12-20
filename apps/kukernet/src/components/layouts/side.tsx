@@ -192,6 +192,20 @@ const MENU: Menu = {
 		},
 		{
 			isSingle: true,
+			title: "KukerKey",
+			url: "/dashboard/kukerkey",
+			icon: KeyRound,
+			isEnabled: ({ auth }) => auth?.role === "owner",
+		},
+		{
+			isSingle: true,
+			title: "KukerHub",
+			url: "/dashboard/kukerhub",
+			icon: Server,
+			isEnabled: ({ auth }) => auth?.role === "owner",
+		},
+		{
+			isSingle: true,
 			title: "Schedules",
 			url: "/dashboard/schedules",
 			icon: Clock,

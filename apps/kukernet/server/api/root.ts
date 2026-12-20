@@ -24,6 +24,8 @@ import { gitProviderRouter } from "./routers/git-provider";
 import { giteaRouter } from "./routers/gitea";
 import { githubRouter } from "./routers/github";
 import { gitlabRouter } from "./routers/gitlab";
+import { kukerhubRouter } from "./routers/kukerhub";
+import { kukerkeyRouter } from "./routers/kukerkey";
 import { libsqlRouter } from "./routers/libsql";
 import { mariadbRouter } from "./routers/mariadb";
 import { mongoRouter } from "./routers/mongo";
@@ -131,6 +133,8 @@ export const appRouter = createTRPCRouter({
 	overview: overviewRouter,
 	transfer: transferRouter,
 	sandbox: sandboxRouter,
+	kukerkey: kukerkeyRouter,
+	kukerhub: kukerhubRouter,
 	projectExportImport: projectExportImportRouter,
 });
 
