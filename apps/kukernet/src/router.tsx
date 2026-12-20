@@ -13,7 +13,7 @@ export function getRouter() {
 	const queryClient = new QueryClient({
 		defaultOptions: {
 			// Without it, what a loader just fetched is refetched as soon as the component mounts.
-			queries: { staleTime: 5000 },
+			queries: { staleTime: 30_000, gcTime: 5 * 60_000, refetchOnWindowFocus: false },
 		},
 	});
 	const ssrApi = import.meta.env.SSR

@@ -52,13 +52,13 @@ const extractAllServicesFromProject = (project: any): SearchServices[] => {
 	return allServices;
 };
 
-export const SearchCommand = () => {
+export const SearchCommand = ({ initialOpen = false }: { initialOpen?: boolean }) => {
 	const navigate = useNavigate();
-	const [open, setOpen] = React.useState(false);
+	const [open, setOpen] = React.useState(initialOpen);
 	const [search, setSearch] = React.useState("");
 	const pathname = useRouterState({ select: (s) => s.location.pathname });
 	const { data: session } = api.user.session.useQuery();
-	const enabled = !!session && pathname !== SIGN_IN_REQUIREMENT_PATH;
+	const enabled = open && !!session && pathname !== SIGN_IN_REQUIREMENT_PATH;
 	const { data } = api.project.all.useQuery(undefined, { enabled });
 	const { data: permissions } = api.user.getPermissions.useQuery(undefined, {
 		enabled,

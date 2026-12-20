@@ -8,8 +8,7 @@ import {
 	useRouterState,
 } from "@tanstack/react-router";
 import { ThemeProvider } from "next-themes";
-import type { ReactNode } from "react";
-import { SearchCommand } from "~/components/dashboard/search-command";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { ErrorPage } from "~/components/shared/error-page";
 import { SensitiveActionDialog } from "~/components/shared/sensitive-action-dialog";
 import { Toaster } from "~/components/ui/sonner";
@@ -30,6 +29,32 @@ const NavigationProgress = () => {
 	);
 };
 
+const SearchCommand = lazy(() =>
+	import("~/components/dashboard/search-command").then((module) => ({
+		default: module.SearchCommand,
+	})),
+);
+
+const LazySearchCommand = () => {
+	const [requested, setRequested] = useState(false);
+	useEffect(() => {
+		const down = (event: KeyboardEvent) => {
+			if (event.code === "KeyJ" && (event.metaKey || event.ctrlKey)) {
+				event.preventDefault();
+				setRequested(true);
+			}
+		};
+		document.addEventListener("keydown", down);
+		return () => document.removeEventListener("keydown", down);
+	}, []);
+	if (!requested) return null;
+	return (
+		<Suspense fallback={null}>
+			<SearchCommand initialOpen />
+		</Suspense>
+	);
+};
+
 const Providers = ({ children }: { children: ReactNode }) => {
 	return (
 		<TooltipProvider>
@@ -41,7 +66,7 @@ const Providers = ({ children }: { children: ReactNode }) => {
 			>
 				<NavigationProgress />
 				<Toaster richColors />
-				<SearchCommand />
+				<LazySearchCommand />
 				<SensitiveActionDialog />
 				{children}
 			</ThemeProvider>
