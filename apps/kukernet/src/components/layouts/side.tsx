@@ -583,23 +583,23 @@ function SidebarLogo() {
 		staleTime: 5 * 60 * 1000,
 	});
 	const appName = branding?.appName || APP_NAME;
-	const { data: user } = api.user.get.useQuery();
-	const { data: session } = api.user.session.useQuery();
+	const { data: user } = api.user.get.useQuery(undefined, { staleTime: 5 * 60_000 });
+	const { data: session } = api.user.session.useQuery(undefined, { staleTime: 5 * 60_000 });
 	const {
 		data: organizations,
 		refetch,
 		isLoading,
-	} = api.organization.all.useQuery();
+	} = api.organization.all.useQuery(undefined, { staleTime: 60_000 });
 	const { mutateAsync: deleteOrganization, isPending: isRemoving } =
 		api.organization.delete.useMutation();
 	const { mutateAsync: setDefaultOrganization, isPending: isSettingDefault } =
 		api.organization.setDefault.useMutation();
 	const { isMobile } = useSidebar();
-	const { data: activeOrganization } = api.organization.active.useQuery();
+	const { data: activeOrganization } = api.organization.active.useQuery(undefined, { staleTime: 60_000 });
 
 	const { data: invitations, refetch: refetchInvitations } =
-		api.user.getInvitations.useQuery();
-	const { data: ownershipTransfer } = api.ownershipTransfer.incoming.useQuery();
+		api.user.getInvitations.useQuery(undefined, { staleTime: 60_000 });
+	const { data: ownershipTransfer } = api.ownershipTransfer.incoming.useQuery(undefined, { staleTime: 60_000 });
 	const pendingCount = (invitations?.length ?? 0) + (ownershipTransfer ? 1 : 0);
 
 	const [_activeTeam, setActiveTeam] = useState<
@@ -951,9 +951,9 @@ export default function Page({ children }: Props) {
 	const pathname = useRouterState({
 		select: (s) => (s.resolvedLocation ?? s.location).pathname,
 	});
-	const { data: auth } = api.user.get.useQuery();
-	const { data: permissions } = api.user.getPermissions.useQuery();
-	const { data: kukernetVersion } = api.settings.getKukernetVersion.useQuery();
+	const { data: auth } = api.user.get.useQuery(undefined, { staleTime: 5 * 60_000 });
+	const { data: permissions } = api.user.getPermissions.useQuery(undefined, { staleTime: 5 * 60_000 });
+	const { data: kukernetVersion } = api.settings.getKukernetVersion.useQuery(undefined, { staleTime: 60 * 60_000 });
 	const { data: whitelabeling } = api.whitelabeling.get.useQuery(undefined, {
 		staleTime: 5 * 60 * 1000,
 		refetchOnWindowFocus: false,
