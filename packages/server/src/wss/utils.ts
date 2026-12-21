@@ -13,27 +13,33 @@ export const getShell = () => {
 	}
 };
 
-export const getPublicIpWithFallback = async () => {
-	// @ts-ignore
-	let ip = null;
+const lookupPublicIp = async () => {
+	let ip: string | null = null;
 	try {
-		ip = await (await import("public-ip")).publicIpv4();
+		ip = await (await import("public-ip")).publicIpv4({ timeout: 2000 });
 	} catch (error) {
 		console.log(
 			"Error obtaining public IPv4 address, falling back to IPv6",
-			// @ts-ignore
-			error.message,
+			error instanceof Error ? error.message : String(error),
 		);
 		try {
-			ip = await (await import("public-ip")).publicIpv6();
+			ip = await (await import("public-ip")).publicIpv6({ timeout: 2000 });
 		} catch (error) {
-			// @ts-ignore
-			console.error("Error obtaining public IPv6 address", error.message);
+			console.error(
+				"Error obtaining public IPv6 address",
+				error instanceof Error ? error.message : String(error),
+			);
 			ip = null;
 		}
 	}
 	return ip;
 };
+
+export const getPublicIpWithFallback = async () =>
+	Promise.race([
+		lookupPublicIp(),
+		new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000)),
+	]);
 
 export const readValidDirectory = (
 	directory: string,
