@@ -1,0 +1,109 @@
+import { integer, pgTable, text } from "drizzle-orm/pg-core";
+import { nanoid } from "nanoid";
+import { organization } from "./account";
+
+const id = () =>
+	text("id")
+		.notNull()
+		.primaryKey()
+		.$defaultFn(() => nanoid());
+const org = () =>
+	text("organizationId")
+		.notNull()
+		.references(() => organization.id, { onDelete: "cascade" });
+const created = () =>
+	text("createdAt")
+		.notNull()
+		.$defaultFn(() => new Date().toISOString());
+
+export const kukerhubCustomers = pgTable("kukerhub_customer", {
+	id: id(),
+	organizationId: org(),
+	name: text("name").notNull(),
+	email: text("email").notNull(),
+	phone: text("phone"),
+	status: text("status").notNull().default("active"),
+	notes: text("notes"),
+	createdAt: created(),
+});
+
+export const kukerhubPlans = pgTable("kukerhub_plan", {
+	id: id(),
+	organizationId: org(),
+	name: text("name").notNull(),
+	priceRupiah: integer("priceRupiah").notNull().default(0),
+	specs: text("specs"),
+	bandwidthGb: integer("bandwidthGb").notNull().default(0),
+	storageGb: integer("storageGb").notNull().default(0),
+	cpuCores: integer("cpuCores").notNull().default(0),
+	active: text("active").notNull().default("yes"),
+	createdAt: created(),
+});
+
+export const kukerhubServices = pgTable("kukerhub_service", {
+	id: id(),
+	organizationId: org(),
+	customerId: text("customerId")
+		.notNull()
+		.references(() => kukerhubCustomers.id, { onDelete: "cascade" }),
+	planId: text("planId")
+		.notNull()
+		.references(() => kukerhubPlans.id, { onDelete: "restrict" }),
+	label: text("label").notNull(),
+	status: text("status").notNull().default("active"),
+	startDate: text("startDate").notNull(),
+	dueDate: text("dueDate").notNull(),
+	notes: text("notes"),
+	createdAt: created(),
+});
+
+export const kukerhubDomains = pgTable("kukerhub_domain", {
+	id: id(),
+	organizationId: org(),
+	serviceId: text("serviceId").references(() => kukerhubServices.id, {
+		onDelete: "set null",
+	}),
+	domain: text("domain").notNull(),
+	status: text("status").notNull().default("active"),
+	expiresAt: text("expiresAt"),
+	createdAt: created(),
+});
+
+export const kukerhubInvoices = pgTable("kukerhub_invoice", {
+	id: id(),
+	organizationId: org(),
+	serviceId: text("serviceId")
+		.notNull()
+		.references(() => kukerhubServices.id, { onDelete: "cascade" }),
+	amountRupiah: integer("amountRupiah").notNull().default(0),
+	status: text("status").notNull().default("unpaid"),
+	dueDate: text("dueDate").notNull(),
+	paidAt: text("paidAt"),
+	notes: text("notes"),
+	createdAt: created(),
+});
+
+export const kukerhubMetering = pgTable("kukerhub_metering", {
+	id: id(),
+	organizationId: org(),
+	serviceId: text("serviceId")
+		.notNull()
+		.references(() => kukerhubServices.id, { onDelete: "cascade" }),
+	period: text("period").notNull(),
+	bandwidthGb: integer("bandwidthGb").notNull().default(0),
+	storageGb: integer("storageGb").notNull().default(0),
+	cpuPercent: integer("cpuPercent").notNull().default(0),
+	createdAt: created(),
+});
+
+export const kukerhubTickets = pgTable("kukerhub_ticket", {
+	id: id(),
+	organizationId: org(),
+	customerId: text("customerId").references(() => kukerhubCustomers.id, {
+		onDelete: "set null",
+	}),
+	subject: text("subject").notNull(),
+	body: text("body"),
+	status: text("status").notNull().default("open"),
+	createdAt: created(),
+});

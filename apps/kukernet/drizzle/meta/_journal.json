@@ -1548,6 +1548,13 @@
       "when": 1797517180977,
       "tag": "0220_rename_dokploy_identifiers",
       "breakpoints": true
+    },
+    {
+      "idx": 221,
+      "version": "7",
+      "when": 1797995980931,
+      "tag": "0221_kukerhub_tables",
+      "breakpoints": true
     }
   ]
 }
