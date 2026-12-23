@@ -1,3 +1,4 @@
+import { TRPCError } from "@trpc/server";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/server/db";
@@ -10,6 +11,10 @@ import {
 	kukerhubServices,
 	kukerhubTickets,
 } from "@/server/db/schema";
+import {
+	createSumopodPayment,
+	getSumopodPaymentConfig,
+} from "@/server/utils/sumopod-payment";
 import { createTRPCRouter, ownerProcedure } from "../trpc";
 
 const sections = [
@@ -28,15 +33,26 @@ const idInput = z.object({ id: z.string().min(1) });
 const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 export const kukerhubRouter = createTRPCRouter({
-	summary: ownerProcedure.query(() => ({
-		module: "kukerhub" as const,
-		status: "local" as const,
-		sections,
-		paymenterConfigured: Boolean(process.env.PAYMENTER_BASE_URL),
-		sumopodQrisConfigured: Boolean(process.env.SUMOPOD_PAYMENT_API_KEY),
-		providerConfigured: Boolean(process.env.KUKERHUB_PROVIDER_URL),
-		registrarConfigured: Boolean(process.env.KUKERHUB_REGISTRAR_URL),
-	})),
+	summary: ownerProcedure.query(() => {
+		const payment = getSumopodPaymentConfig();
+		return {
+			module: "kukerhub" as const,
+			status: "local" as const,
+			sections,
+			paymenterConfigured: Boolean(process.env.PAYMENTER_BASE_URL),
+			sumopodQrisConfigured: payment.configured,
+			// Info konfigurasi pembayaran non-secret saja.
+			payment: {
+				environment: payment.environment,
+				configured: payment.configured,
+				baseUrlHost: payment.baseUrlHost,
+				webhookSecretConfigured: payment.webhookSecretConfigured,
+				webhookTokenConfigured: payment.webhookTokenConfigured,
+			},
+			providerConfigured: Boolean(process.env.KUKERHUB_PROVIDER_URL),
+			registrarConfigured: Boolean(process.env.KUKERHUB_REGISTRAR_URL),
+		};
+	}),
 
 	dashboard: ownerProcedure.query(async ({ ctx }) => {
 		const org = ctx.session.activeOrganizationId;
@@ -335,6 +351,122 @@ export const kukerhubRouter = createTRPCRouter({
 				)
 				.returning();
 			return row;
+		}),
+
+	invoiceCreateQris: ownerProcedure
+		.input(idInput)
+		.mutation(async ({ input, ctx }) => {
+			const org = ctx.session.activeOrganizationId;
+			const [invoice] = await db
+				.select()
+				.from(kukerhubInvoices)
+				.where(
+					and(
+						eq(kukerhubInvoices.id, input.id),
+						eq(kukerhubInvoices.organizationId, org),
+					),
+				);
+			if (!invoice) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Tagihan tidak ditemukan.",
+				});
+			}
+			if (invoice.status === "paid") {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message: "Tagihan sudah lunas.",
+				});
+			}
+			const config = getSumopodPaymentConfig();
+			const base = {
+				environment: config.environment,
+				paymentOrderId: invoice.paymentOrderId,
+				paymentStatus: invoice.paymentStatus,
+				paymentLinkUrl: invoice.paymentLinkUrl,
+				paymentQrPayload: invoice.paymentQrPayload,
+				paymentExpiresAt: invoice.paymentExpiresAt,
+				paymentEnvironment: invoice.paymentEnvironment,
+			};
+			if (!config.configured) {
+				return {
+					...base,
+					configured: false as const,
+					reused: false,
+					error: null,
+					message:
+						"QRIS Sumopod belum dikonfigurasi: SUMOPOD_PAYMENT_API_KEY belum diisi.",
+				};
+			}
+			// Pakai ulang payment pending yang belum kedaluwarsa agar klik
+			// berulang tidak membuat order baru di Sumopod.
+			const notExpired =
+				!invoice.paymentExpiresAt ||
+				new Date(invoice.paymentExpiresAt).getTime() > Date.now();
+			if (
+				invoice.paymentOrderId &&
+				invoice.paymentStatus === "pending" &&
+				invoice.paymentLinkUrl &&
+				notExpired
+			) {
+				return {
+					...base,
+					configured: true as const,
+					reused: true,
+					error: null,
+					message: "Payment QRIS yang masih pending dipakai ulang.",
+				};
+			}
+			const orderId = `kukerhub-${invoice.id}-${Date.now()}`;
+			let created: Awaited<ReturnType<typeof createSumopodPayment>>;
+			try {
+				created = await createSumopodPayment({
+					orderId,
+					amountRupiah: invoice.amountRupiah,
+				});
+			} catch (error) {
+				return {
+					...base,
+					configured: true as const,
+					reused: false,
+					error:
+						error instanceof Error
+							? error.message
+							: "Pembuatan QRIS Sumopod gagal.",
+					message: null,
+				};
+			}
+			const [row] = await db
+				.update(kukerhubInvoices)
+				.set({
+					paymentOrderId: orderId,
+					paymentId: created.paymentId,
+					paymentStatus: created.status,
+					paymentLinkUrl: created.paymentLinkUrl,
+					paymentQrPayload: created.qrPayload,
+					paymentExpiresAt: created.expiresAt,
+					paymentEnvironment: config.environment,
+				})
+				.where(
+					and(
+						eq(kukerhubInvoices.id, invoice.id),
+						eq(kukerhubInvoices.organizationId, org),
+					),
+				)
+				.returning();
+			return {
+				configured: true as const,
+				reused: false,
+				error: null,
+				message: null,
+				environment: config.environment,
+				paymentOrderId: row?.paymentOrderId ?? orderId,
+				paymentStatus: row?.paymentStatus ?? created.status,
+				paymentLinkUrl: row?.paymentLinkUrl ?? created.paymentLinkUrl,
+				paymentQrPayload: row?.paymentQrPayload ?? created.qrPayload,
+				paymentExpiresAt: row?.paymentExpiresAt ?? created.expiresAt,
+				paymentEnvironment: row?.paymentEnvironment ?? config.environment,
+			};
 		}),
 
 	meteringCreate: ownerProcedure

@@ -1,4 +1,4 @@
-import { integer, pgTable, text } from "drizzle-orm/pg-core";
+import { integer, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
 import { nanoid } from "nanoid";
 import { organization } from "./account";
 
@@ -80,8 +80,33 @@ export const kukerhubInvoices = pgTable("kukerhub_invoice", {
 	dueDate: text("dueDate").notNull(),
 	paidAt: text("paidAt"),
 	notes: text("notes"),
+	paymentOrderId: text("paymentOrderId"),
+	paymentId: text("paymentId"),
+	paymentStatus: text("paymentStatus"),
+	paymentLinkUrl: text("paymentLinkUrl"),
+	paymentQrPayload: text("paymentQrPayload"),
+	paymentExpiresAt: text("paymentExpiresAt"),
+	paymentEnvironment: text("paymentEnvironment"),
 	createdAt: created(),
 });
+
+export const kukerhubPaymentEvents = pgTable(
+	"kukerhub_payment_event",
+	{
+		id: id(),
+		organizationId: text("organizationId").references(() => organization.id, {
+			onDelete: "cascade",
+		}),
+		eventKey: text("eventKey").notNull(),
+		eventType: text("eventType").notNull(),
+		orderId: text("orderId"),
+		paymentId: text("paymentId"),
+		createdAt: created(),
+	},
+	(table) => [
+		uniqueIndex("kukerhub_payment_event_eventKey_unique").on(table.eventKey),
+	],
+);
 
 export const kukerhubMetering = pgTable("kukerhub_metering", {
 	id: id(),

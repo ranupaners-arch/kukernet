@@ -1555,6 +1555,13 @@
       "when": 1797995980931,
       "tag": "0221_kukerhub_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 222,
+      "version": "7",
+      "when": 1797996464994,
+      "tag": "0222_kukerhub_payment_qris",
+      "breakpoints": true
     }
   ]
 }

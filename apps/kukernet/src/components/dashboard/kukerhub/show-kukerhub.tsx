@@ -73,7 +73,9 @@ function StatusBadge({ status }: { status: string }) {
 		stopped: "Berhenti",
 		paid: "Lunas",
 		unpaid: "Belum dibayar",
-		pending: "Menunggu",
+		pending: "Menunggu pembayaran",
+		completed: "Pembayaran selesai",
+		failed: "Pembayaran gagal",
 		expired: "Kedaluwarsa",
 		open: "Terbuka",
 		answered: "Dijawab",
@@ -113,6 +115,21 @@ export function ShowKukerHub({
 	const domainStatus = api.kukerhub.domainStatus.useMutation(opts);
 	const invoiceCreate = api.kukerhub.invoiceCreate.useMutation(opts);
 	const invoiceStatus = api.kukerhub.invoiceStatus.useMutation(opts);
+	const [qrisMessages, setQrisMessages] = useState<Record<string, string>>({});
+	const invoiceCreateQris = api.kukerhub.invoiceCreateQris.useMutation({
+		onSuccess: (result, variables) => {
+			invalidate();
+			setQrisMessages((m) => ({
+				...m,
+				[variables.id]:
+					result.error ??
+					result.message ??
+					`QRIS ${result.environment} dibuat, status ${result.paymentStatus ?? "pending"}.`,
+			}));
+		},
+		onError: (error, variables) =>
+			setQrisMessages((m) => ({ ...m, [variables.id]: error.message })),
+	});
 	const meteringCreate = api.kukerhub.meteringCreate.useMutation(opts);
 	const ticketCreate = api.kukerhub.ticketCreate.useMutation(opts);
 	const ticketStatus = api.kukerhub.ticketStatus.useMutation(opts);
@@ -695,7 +712,9 @@ export function ShowKukerHub({
 					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 						<CardTitle>Tagihan ({d.invoices.length})</CardTitle>
 						<CardDescription>
-							QRIS asli belum tersambung, pembayaran dicatat manual.
+							{s.payment.configured
+								? `QRIS Sumopod ${s.payment.environment} tersambung (${s.payment.baseUrlHost}). Tagihan lunas otomatis lewat webhook.`
+								: "QRIS Sumopod belum dikonfigurasi: SUMOPOD_PAYMENT_API_KEY belum diisi. Pembayaran masih dicatat manual."}
 						</CardDescription>
 					</CardHeader>
 					<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
@@ -703,34 +722,88 @@ export function ShowKukerHub({
 							<Empty text="Belum ada tagihan." />
 						) : (
 							d.invoices.map((x) => (
-								<div
-									key={x.id}
-									className="flex flex-wrap items-center justify-between gap-2 border-b py-3 last:border-0"
-								>
-									<div className="min-w-0">
-										<p className="text-sm font-medium">
-											{fmtIdr(x.amountRupiah)} · {serviceLabel(x.serviceId)}
-										</p>
-										<p className="truncate text-xs text-muted-foreground">
-											jatuh tempo {fmtDate(x.dueDate)}
-											{x.paidAt ? ` · lunas ${fmtDate(x.paidAt)}` : ""}
-										</p>
+								<div key={x.id} className="border-b py-3 last:border-0">
+									<div className="flex flex-wrap items-center justify-between gap-2">
+										<div className="min-w-0">
+											<p className="text-sm font-medium">
+												{fmtIdr(x.amountRupiah)} · {serviceLabel(x.serviceId)}
+											</p>
+											<p className="truncate text-xs text-muted-foreground">
+												jatuh tempo {fmtDate(x.dueDate)}
+												{x.paidAt ? ` · lunas ${fmtDate(x.paidAt)}` : ""}
+											</p>
+										</div>
+										<div className="flex flex-wrap items-center gap-2">
+											<StatusBadge status={x.status} />
+											{x.status !== "paid" ? (
+												<Button
+													size="sm"
+													disabled={invoiceCreateQris.isPending}
+													onClick={() => invoiceCreateQris.mutate({ id: x.id })}
+												>
+													Buat QRIS {s.payment.environment}
+												</Button>
+											) : null}
+											<Button
+												size="sm"
+												variant="outline"
+												onClick={() =>
+													invoiceStatus.mutate({
+														id: x.id,
+														status: x.status === "paid" ? "unpaid" : "paid",
+													})
+												}
+											>
+												{x.status === "paid"
+													? "Batalkan lunas"
+													: "Tandai lunas"}
+											</Button>
+										</div>
 									</div>
-									<div className="flex items-center gap-2">
-										<StatusBadge status={x.status} />
-										<Button
-											size="sm"
-											variant="outline"
-											onClick={() =>
-												invoiceStatus.mutate({
-													id: x.id,
-													status: x.status === "paid" ? "unpaid" : "paid",
-												})
-											}
-										>
-											{x.status === "paid" ? "Batalkan lunas" : "Tandai lunas"}
-										</Button>
-									</div>
+									{x.paymentStatus || qrisMessages[x.id] ? (
+										<div className="mt-2 flex min-w-0 flex-col gap-1.5 text-xs text-muted-foreground">
+											{qrisMessages[x.id] ? <p>{qrisMessages[x.id]}</p> : null}
+											{x.paymentStatus ? (
+												<p className="flex flex-wrap items-center gap-2">
+													<StatusBadge status={x.paymentStatus} />
+													<span>
+														QRIS {x.paymentEnvironment ?? s.payment.environment}
+														{x.paymentExpiresAt
+															? ` · kedaluwarsa ${fmtDate(x.paymentExpiresAt)}`
+															: ""}
+													</span>
+												</p>
+											) : null}
+											{x.paymentLinkUrl ? (
+												<a
+													href={x.paymentLinkUrl}
+													target="_blank"
+													rel="noreferrer"
+													className="break-all text-primary underline underline-offset-2"
+												>
+													{x.paymentLinkUrl}
+												</a>
+											) : null}
+											{x.paymentQrPayload ? (
+												<div className="flex min-w-0 items-start gap-2">
+													<code className="min-w-0 flex-1 rounded-md bg-muted px-2 py-1.5 font-mono text-[11px] break-all">
+														{x.paymentQrPayload}
+													</code>
+													<Button
+														size="sm"
+														variant="outline"
+														onClick={() =>
+															navigator.clipboard?.writeText(
+																x.paymentQrPayload ?? "",
+															)
+														}
+													>
+														Salin QR
+													</Button>
+												</div>
+											) : null}
+										</div>
+									) : null}
 								</div>
 							))
 						)}
@@ -1023,7 +1096,12 @@ export function ShowKukerHub({
 			[
 				"QRIS Sumopod",
 				s.sumopodQrisConfigured,
-				"Pembayaran tagihan masih dicatat manual.",
+				`Environment ${s.payment.environment} · host ${s.payment.baseUrlHost} · webhook secret ${s.payment.webhookSecretConfigured ? "terisi" : "belum diisi"} · webhook token ${s.payment.webhookTokenConfigured ? "terisi" : "belum diisi"}. ${s.payment.configured ? "Buat QRIS dari section Tagihan; lunas otomatis lewat webhook /api/webhooks/sumopod." : "SUMOPOD_PAYMENT_API_KEY belum diisi, pembayaran masih dicatat manual."}`,
+			],
+			[
+				"Provider adapter",
+				false,
+				"Adapter lokal, AxonHub lokal, katalog sync, dan QRIS mock terbukti di foundation. Kunci provider dan Sumopod asli masih menunggu, provisioning belum tersambung.",
 			],
 			[
 				"Provider VPS",
