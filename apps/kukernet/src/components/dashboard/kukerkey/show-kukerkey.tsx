@@ -8,19 +8,13 @@ import {
 	CardTitle,
 } from "~/components/ui/card";
 import { Separator } from "~/components/ui/separator";
+import {
+	KUKERKEY_SECTIONS,
+	type KukerKeySection,
+	kukerKeySectionLabel,
+} from "~/lib/kuker-sections";
+import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
-
-const labels: Record<string, string> = {
-	ringkasan: "Ringkasan",
-	user: "User",
-	"model-provider": "Model dan Provider",
-	harga: "Harga",
-	pembayaran: "Pembayaran",
-	"paket-kuota": "Paket dan Kuota",
-	"usage-margin": "Usage dan Margin",
-	support: "Support",
-	pengaturan: "Pengaturan",
-};
 
 function StatusRow({ label, ready }: { label: string; ready: boolean }) {
 	return (
@@ -36,7 +30,11 @@ function StatusRow({ label, ready }: { label: string; ready: boolean }) {
 	);
 }
 
-export function ShowKukerKey() {
+export function ShowKukerKey({
+	section = "ringkasan",
+}: {
+	section?: KukerKeySection;
+}) {
 	const { data, isLoading, error } = api.kukerkey.summary.useQuery();
 	if (isLoading)
 		return <p className="text-sm text-muted-foreground">Memuat KukerKey...</p>;
@@ -51,12 +49,14 @@ export function ShowKukerKey() {
 					<div className="flex items-center gap-2">
 						<KeyRound className="size-6" />
 						<h1 className="text-[22px] leading-tight font-semibold sm:text-2xl">
-							KukerKey
+							KukerKey · {kukerKeySectionLabel(section)}
 						</h1>
 						<Badge variant="secondary">Pondasi</Badge>
 					</div>
 					<p className="mt-1 max-w-xl text-sm leading-5 text-muted-foreground">
-						Router AI, saldo, paket, pembayaran, usage, dan margin.
+						Section {kukerKeySectionLabel(section)} masih pondasi dan belum
+						tersambung data produksi. Router AI, saldo, paket, pembayaran,
+						usage, dan margin disiapkan di sini.
 					</p>
 				</div>
 			</header>
@@ -123,15 +123,22 @@ export function ShowKukerKey() {
 			<section>
 				<h2 className="mb-3 text-base font-medium">Area pengelolaan</h2>
 				<div className="overflow-hidden rounded-xl border">
-					{data.sections.map((section, index) => (
-						<div key={section}>
+					{data.sections.map((item, index) => (
+						<div key={item}>
 							{index > 0 && <Separator />}
-							<div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3">
+							<div
+								aria-current={item === section ? "page" : undefined}
+								className={cn(
+									"grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3",
+									item === section && "bg-primary/10 text-primary",
+								)}
+							>
 								<span className="min-w-0 text-sm leading-snug font-medium">
-									{labels[section] || section}
+									{KUKERKEY_SECTIONS.find((entry) => entry.slug === item)
+										?.label || item}
 								</span>
 								<span className="text-right text-xs leading-snug text-muted-foreground sm:text-sm">
-									Disiapkan di KukerNet
+									{item === section ? "Aktif" : "Disiapkan di KukerNet"}
 								</span>
 							</div>
 						</div>

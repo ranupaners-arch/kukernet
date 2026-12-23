@@ -8,19 +8,13 @@ import {
 	CardTitle,
 } from "~/components/ui/card";
 import { Separator } from "~/components/ui/separator";
+import {
+	KUKERHUB_SECTIONS,
+	type KukerHubSection,
+	kukerHubSectionLabel,
+} from "~/lib/kuker-sections";
+import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
-
-const labels: Record<string, string> = {
-	ringkasan: "Ringkasan",
-	pelanggan: "Pelanggan",
-	paket: "Paket",
-	layanan: "Layanan",
-	domain: "Domain",
-	tagihan: "Tagihan",
-	"kuota-metering": "Kuota dan Metering",
-	support: "Support",
-	pengaturan: "Pengaturan",
-};
 
 const lifecycle = [
 	"Order",
@@ -30,7 +24,11 @@ const lifecycle = [
 	"Suspend bila perlu",
 ];
 
-export function ShowKukerHub() {
+export function ShowKukerHub({
+	section = "ringkasan",
+}: {
+	section?: KukerHubSection;
+}) {
 	const { data, isLoading, error } = api.kukerhub.summary.useQuery();
 	if (isLoading)
 		return <p className="text-sm text-muted-foreground">Memuat KukerHub...</p>;
@@ -44,12 +42,14 @@ export function ShowKukerHub() {
 				<div className="flex items-center gap-2">
 					<Server className="size-6" />
 					<h1 className="text-[22px] leading-tight font-semibold sm:text-2xl">
-						KukerHub
+						KukerHub · {kukerHubSectionLabel(section)}
 					</h1>
 					<Badge variant="secondary">Pondasi</Badge>
 				</div>
 				<p className="mt-1 max-w-xl text-sm leading-5 text-muted-foreground">
-					VPS, hosting, pelanggan, layanan, domain, dan tagihan.
+					Section {kukerHubSectionLabel(section)} masih pondasi dan belum
+					tersambung data produksi. VPS, hosting, pelanggan, layanan, domain,
+					dan tagihan disiapkan di sini.
 				</p>
 			</header>
 
@@ -132,12 +132,22 @@ export function ShowKukerHub() {
 			<section>
 				<h2 className="mb-3 text-base font-medium">Area pengelolaan</h2>
 				<div className="grid grid-cols-2 gap-2 xl:grid-cols-3">
-					{data.sections.map((section) => (
+					{data.sections.map((item) => (
 						<div
-							key={section}
-							className="flex min-h-11 min-w-0 items-center rounded-lg border px-3 py-2.5 text-sm leading-snug font-medium last:col-span-2 sm:px-4 sm:py-3 xl:last:col-span-1"
+							key={item}
+							aria-current={item === section ? "page" : undefined}
+							className={cn(
+								"flex min-h-11 min-w-0 items-center justify-between gap-2 rounded-lg border px-3 py-2.5 text-sm leading-snug font-medium last:col-span-2 sm:px-4 sm:py-3 xl:last:col-span-1",
+								item === section && "border-primary bg-primary/10 text-primary",
+							)}
 						>
-							{labels[section] || section}
+							<span>
+								{KUKERHUB_SECTIONS.find((entry) => entry.slug === item)
+									?.label || item}
+							</span>
+							{item === section && (
+								<span className="shrink-0 text-xs">Aktif</span>
+							)}
 						</div>
 					))}
 				</div>

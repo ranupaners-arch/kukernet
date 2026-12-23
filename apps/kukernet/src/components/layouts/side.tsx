@@ -98,6 +98,12 @@ import {
 } from "~/components/ui/sidebar";
 import { authClient } from "~/lib/auth-client";
 import { APP_NAME, DOCS_URL, SUPPORT_URL } from "~/lib/brand";
+import {
+	KUKERHUB_SECTIONS,
+	KUKERKEY_SECTIONS,
+	type KukerHubSection,
+	type KukerKeySection,
+} from "~/lib/kuker-sections";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { AddOrganization } from "../dashboard/organization/handle-organization";
@@ -122,6 +128,7 @@ type SingleNavItem = {
 	isSingle?: true;
 	title: string;
 	url: string;
+	search?: { section: KukerKeySection | KukerHubSection };
 	icon?: LucideIcon;
 	isEnabled?: (opts: EnabledOpts) => boolean;
 };
@@ -157,6 +164,18 @@ type Menu = {
 	help: ExternalLink[];
 };
 
+const kukerKeyNavItems: SingleNavItem[] = KUKERKEY_SECTIONS.map((section) => ({
+	title: section.label,
+	url: "/dashboard/kukerkey",
+	search: { section: section.slug },
+}));
+
+const kukerHubNavItems: SingleNavItem[] = KUKERHUB_SECTIONS.map((section) => ({
+	title: section.label,
+	url: "/dashboard/kukerhub",
+	search: { section: section.slug },
+}));
+
 // Menu items
 // Consists of unfiltered home, settings, and help items
 // The items are filtered based on the user's role and permissions
@@ -191,17 +210,17 @@ const MENU: Menu = {
 			isEnabled: ({ permissions }) => !!permissions?.monitoring.read,
 		},
 		{
-			isSingle: true,
+			isSingle: false,
 			title: "KukerKey",
-			url: "/dashboard/kukerkey",
 			icon: KeyRound,
+			items: kukerKeyNavItems,
 			isEnabled: ({ auth }) => auth?.role === "owner",
 		},
 		{
-			isSingle: true,
+			isSingle: false,
 			title: "KukerHub",
-			url: "/dashboard/kukerhub",
 			icon: Server,
+			items: kukerHubNavItems,
 			isEnabled: ({ auth }) => auth?.role === "owner",
 		},
 		{
@@ -520,15 +539,22 @@ function createMenuForAuthUser(opts: {
  * @returns true if the item url is active, false otherwise
  */
 function isActiveRoute(opts: {
-	/** The url of the item. Usually obtained from `item.url` */
 	itemUrl: string;
-	/** The current pathname. Usually obtained from the router state */
 	pathname: string;
+	searchStr?: string;
+	itemSearch?: { section: KukerKeySection | KukerHubSection };
 }): boolean {
 	const normalizedItemUrl = opts.itemUrl?.replace("/projects", "/project");
 	const normalizedPathname = opts.pathname?.replace("/projects", "/project");
 
 	if (!normalizedPathname) return false;
+
+	if (opts.itemSearch) {
+		if (normalizedPathname !== normalizedItemUrl) return false;
+		const currentSection =
+			new URLSearchParams(opts.searchStr ?? "").get("section") ?? "ringkasan";
+		return currentSection === opts.itemSearch.section;
+	}
 
 	if (normalizedPathname === normalizedItemUrl) return true;
 
@@ -547,25 +573,150 @@ function isActiveRoute(opts: {
 function findActiveNavItem(
 	navItems: NavItem[],
 	pathname: string,
+	searchStr?: string,
 ): SingleNavItem | undefined {
 	const found = navItems.find((item) =>
 		item.isSingle !== false
-			? // The current item is single, so check if the item url is active
-				isActiveRoute({ itemUrl: item.url, pathname })
-			: // The current item is not single, so check if any of the sub items are active
-				item.items.some((item) =>
-					isActiveRoute({ itemUrl: item.url, pathname }),
+			? isActiveRoute({
+					itemUrl: item.url,
+					pathname,
+					searchStr,
+					itemSearch: item.search,
+				})
+			: item.items.some((subItem) =>
+					isActiveRoute({
+						itemUrl: subItem.url,
+						pathname,
+						searchStr,
+						itemSearch: subItem.search,
+					}),
 				),
 	);
 
 	if (found?.isSingle !== false) {
-		// The found item is single, so return it
 		return found;
 	}
 
-	// The found item is not single, so find the active sub item
-	return found?.items.find((item) =>
-		isActiveRoute({ itemUrl: item.url, pathname }),
+	return found?.items.find((subItem) =>
+		isActiveRoute({
+			itemUrl: subItem.url,
+			pathname,
+			searchStr,
+			itemSearch: subItem.search,
+		}),
+	);
+}
+
+function SidebarNavItem({
+	item,
+	pathname,
+	searchStr,
+}: {
+	item: NavItem;
+	pathname: string;
+	searchStr?: string;
+}) {
+	const isSingle = item.isSingle !== false;
+	const isActive = isSingle
+		? isActiveRoute({
+				itemUrl: item.url,
+				pathname,
+				searchStr,
+				itemSearch: item.search,
+			})
+		: item.items.some((subItem) =>
+				isActiveRoute({
+					itemUrl: subItem.url,
+					pathname,
+					searchStr,
+					itemSearch: subItem.search,
+				}),
+			);
+	const [open, setOpen] = useState(isActive);
+
+	useEffect(() => {
+		if (isActive) setOpen(true);
+	}, [isActive]);
+
+	return (
+		<Collapsible
+			asChild
+			open={open}
+			onOpenChange={setOpen}
+			className="group/collapsible"
+		>
+			<SidebarMenuItem>
+				{isSingle ? (
+					<SidebarMenuButton
+						asChild
+						tooltip={item.title}
+						className={cn(isActive && "bg-border")}
+					>
+						<Link
+							to={item.url}
+							search={item.search}
+							className="flex w-full items-center gap-2"
+						>
+							{item.icon && (
+								<item.icon className={cn(isActive && "text-primary")} />
+							)}
+							<span>{item.title}</span>
+						</Link>
+					</SidebarMenuButton>
+				) : (
+					<>
+						<CollapsibleTrigger asChild>
+							<SidebarMenuButton tooltip={item.title} isActive={isActive}>
+								{item.icon && <item.icon />}
+								<span>{item.title}</span>
+								{item.items?.length && (
+									<ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
+								)}
+							</SidebarMenuButton>
+						</CollapsibleTrigger>
+						<CollapsibleContent>
+							<SidebarMenuSub>
+								{item.items?.map((subItem) => {
+									const isSubActive = isActiveRoute({
+										itemUrl: subItem.url,
+										pathname,
+										searchStr,
+										itemSearch: subItem.search,
+									});
+									return (
+										<SidebarMenuSubItem key={subItem.title}>
+											<SidebarMenuSubButton
+												asChild
+												isActive={isSubActive}
+												className={cn(isSubActive && "bg-border")}
+											>
+												<Link
+													to={subItem.url}
+													search={subItem.search}
+													className="flex w-full items-center"
+												>
+													{subItem.icon && (
+														<span className="mr-2">
+															<subItem.icon
+																className={cn(
+																	"h-4 w-4 text-muted-foreground",
+																	isSubActive && "text-primary",
+																)}
+															/>
+														</span>
+													)}
+													<span>{subItem.title}</span>
+												</Link>
+											</SidebarMenuSubButton>
+										</SidebarMenuSubItem>
+									);
+								})}
+							</SidebarMenuSub>
+						</CollapsibleContent>
+					</>
+				)}
+			</SidebarMenuItem>
+		</Collapsible>
 	);
 }
 
@@ -583,8 +734,12 @@ function SidebarLogo() {
 		staleTime: 5 * 60 * 1000,
 	});
 	const appName = branding?.appName || APP_NAME;
-	const { data: user } = api.user.get.useQuery(undefined, { staleTime: 60_000 });
-	const { data: session } = api.user.session.useQuery(undefined, { staleTime: 60_000 });
+	const { data: user } = api.user.get.useQuery(undefined, {
+		staleTime: 60_000,
+	});
+	const { data: session } = api.user.session.useQuery(undefined, {
+		staleTime: 60_000,
+	});
 	const {
 		data: organizations,
 		refetch,
@@ -595,11 +750,17 @@ function SidebarLogo() {
 	const { mutateAsync: setDefaultOrganization, isPending: isSettingDefault } =
 		api.organization.setDefault.useMutation();
 	const { isMobile } = useSidebar();
-	const { data: activeOrganization } = api.organization.active.useQuery(undefined, { staleTime: 60_000 });
+	const { data: activeOrganization } = api.organization.active.useQuery(
+		undefined,
+		{ staleTime: 60_000 },
+	);
 
 	const { data: invitations, refetch: refetchInvitations } =
 		api.user.getInvitations.useQuery(undefined, { staleTime: 60_000 });
-	const { data: ownershipTransfer } = api.ownershipTransfer.incoming.useQuery(undefined, { staleTime: 60_000 });
+	const { data: ownershipTransfer } = api.ownershipTransfer.incoming.useQuery(
+		undefined,
+		{ staleTime: 60_000 },
+	);
 	const pendingCount = (invitations?.length ?? 0) + (ownershipTransfer ? 1 : 0);
 
 	const [_activeTeam, setActiveTeam] = useState<
@@ -918,8 +1079,8 @@ function SidebarLogo() {
 }
 
 function MobileCloser() {
-	const pathname = useRouterState({
-		select: (s) => (s.resolvedLocation ?? s.location).pathname,
+	const href = useRouterState({
+		select: (s) => (s.resolvedLocation ?? s.location).href,
 	});
 	const { setOpenMobile, isMobile } = useSidebar();
 
@@ -927,7 +1088,7 @@ function MobileCloser() {
 		if (isMobile) {
 			setOpenMobile(false);
 		}
-	}, [pathname, isMobile, setOpenMobile]);
+	}, [href, isMobile, setOpenMobile]);
 
 	return null;
 }
@@ -951,9 +1112,19 @@ export default function Page({ children }: Props) {
 	const pathname = useRouterState({
 		select: (s) => (s.resolvedLocation ?? s.location).pathname,
 	});
-	const { data: auth } = api.user.get.useQuery(undefined, { staleTime: 60_000 });
-	const { data: permissions } = api.user.getPermissions.useQuery(undefined, { staleTime: 60_000 });
-	const { data: kukernetVersion } = api.settings.getKukernetVersion.useQuery(undefined, { staleTime: 60 * 60_000 });
+	const searchStr = useRouterState({
+		select: (s) => (s.resolvedLocation ?? s.location).searchStr,
+	});
+	const { data: auth } = api.user.get.useQuery(undefined, {
+		staleTime: 60_000,
+	});
+	const { data: permissions } = api.user.getPermissions.useQuery(undefined, {
+		staleTime: 60_000,
+	});
+	const { data: kukernetVersion } = api.settings.getKukernetVersion.useQuery(
+		undefined,
+		{ staleTime: 60 * 60_000 },
+	);
 	const { data: whitelabeling } = api.whitelabeling.get.useQuery(undefined, {
 		staleTime: 5 * 60 * 1000,
 		refetchOnWindowFocus: false,
@@ -974,6 +1145,7 @@ export default function Page({ children }: Props) {
 	const activeItem = findActiveNavItem(
 		[...filteredHome, ...filteredSettings],
 		pathname,
+		searchStr,
 	);
 
 	if (!isLoaded) {
@@ -1011,179 +1183,27 @@ export default function Page({ children }: Props) {
 					<SidebarGroup>
 						<SidebarGroupLabel>Home</SidebarGroupLabel>
 						<SidebarMenu>
-							{filteredHome.map((item) => {
-								const isSingle = item.isSingle !== false;
-								const isActive = isSingle
-									? isActiveRoute({ itemUrl: item.url, pathname })
-									: item.items.some((item) =>
-											isActiveRoute({ itemUrl: item.url, pathname }),
-										);
-
-								return (
-									<Collapsible
-										key={item.title}
-										asChild
-										defaultOpen={isActive}
-										className="group/collapsible"
-									>
-										<SidebarMenuItem>
-											{isSingle ? (
-												<SidebarMenuButton
-													asChild
-													tooltip={item.title}
-													className={cn(isActive && "bg-border")}
-												>
-													<Link
-														to={item.url}
-														className="flex w-full items-center gap-2"
-													>
-														{item.icon && (
-															<item.icon
-																className={cn(isActive && "text-primary")}
-															/>
-														)}
-														<span>{item.title}</span>
-													</Link>
-												</SidebarMenuButton>
-											) : (
-												<>
-													<CollapsibleTrigger asChild>
-														<SidebarMenuButton
-															tooltip={item.title}
-															isActive={isActive}
-														>
-															{item.icon && <item.icon />}
-
-															<span>{item.title}</span>
-															{item.items?.length && (
-																<ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
-															)}
-														</SidebarMenuButton>
-													</CollapsibleTrigger>
-													<CollapsibleContent>
-														<SidebarMenuSub>
-															{item.items?.map((subItem) => (
-																<SidebarMenuSubItem key={subItem.title}>
-																	<SidebarMenuSubButton
-																		asChild
-																		className={cn(isActive && "bg-border")}
-																	>
-																		<Link
-																			to={subItem.url}
-																			className="flex w-full items-center"
-																		>
-																			{subItem.icon && (
-																				<span className="mr-2">
-																					<subItem.icon
-																						className={cn(
-																							"h-4 w-4 text-muted-foreground",
-																							isActive && "text-primary",
-																						)}
-																					/>
-																				</span>
-																			)}
-																			<span>{subItem.title}</span>
-																		</Link>
-																	</SidebarMenuSubButton>
-																</SidebarMenuSubItem>
-															))}
-														</SidebarMenuSub>
-													</CollapsibleContent>
-												</>
-											)}
-										</SidebarMenuItem>
-									</Collapsible>
-								);
-							})}
+							{filteredHome.map((item) => (
+								<SidebarNavItem
+									key={item.title}
+									item={item}
+									pathname={pathname}
+									searchStr={searchStr}
+								/>
+							))}
 						</SidebarMenu>
 					</SidebarGroup>
 					<SidebarGroup>
 						<SidebarGroupLabel>Settings</SidebarGroupLabel>
 						<SidebarMenu className="gap-1">
-							{filteredSettings.map((item) => {
-								const isSingle = item.isSingle !== false;
-								const isActive = isSingle
-									? isActiveRoute({ itemUrl: item.url, pathname })
-									: item.items.some((item) =>
-											isActiveRoute({ itemUrl: item.url, pathname }),
-										);
-
-								return (
-									<Collapsible
-										key={item.title}
-										asChild
-										defaultOpen={isActive}
-										className="group/collapsible"
-									>
-										<SidebarMenuItem>
-											{isSingle ? (
-												<SidebarMenuButton
-													asChild
-													tooltip={item.title}
-													className={cn(isActive && "bg-border")}
-												>
-													<Link
-														to={item.url}
-														className="flex w-full items-center gap-2"
-													>
-														{item.icon && (
-															<item.icon
-																className={cn(isActive && "text-primary")}
-															/>
-														)}
-														<span>{item.title}</span>
-													</Link>
-												</SidebarMenuButton>
-											) : (
-												<>
-													<CollapsibleTrigger asChild>
-														<SidebarMenuButton
-															tooltip={item.title}
-															isActive={isActive}
-														>
-															{item.icon && <item.icon />}
-
-															<span>{item.title}</span>
-															{item.items?.length && (
-																<ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
-															)}
-														</SidebarMenuButton>
-													</CollapsibleTrigger>
-													<CollapsibleContent>
-														<SidebarMenuSub>
-															{item.items?.map((subItem) => (
-																<SidebarMenuSubItem key={subItem.title}>
-																	<SidebarMenuSubButton
-																		asChild
-																		className={cn(isActive && "bg-border")}
-																	>
-																		<Link
-																			to={subItem.url}
-																			className="flex w-full items-center"
-																		>
-																			{subItem.icon && (
-																				<span className="mr-2">
-																					<subItem.icon
-																						className={cn(
-																							"h-4 w-4 text-muted-foreground",
-																							isActive && "text-primary",
-																						)}
-																					/>
-																				</span>
-																			)}
-																			<span>{subItem.title}</span>
-																		</Link>
-																	</SidebarMenuSubButton>
-																</SidebarMenuSubItem>
-															))}
-														</SidebarMenuSub>
-													</CollapsibleContent>
-												</>
-											)}
-										</SidebarMenuItem>
-									</Collapsible>
-								);
-							})}
+							{filteredSettings.map((item) => (
+								<SidebarNavItem
+									key={item.title}
+									item={item}
+									pathname={pathname}
+									searchStr={searchStr}
+								/>
+							))}
 						</SidebarMenu>
 					</SidebarGroup>
 					<SidebarGroup className="group-data-[collapsible=icon]:hidden">
@@ -1248,6 +1268,7 @@ export default function Page({ children }: Props) {
 											<BreadcrumbLink asChild>
 												<Link
 													to={activeItem?.url || "/"}
+													search={activeItem?.search}
 													className="flex items-center gap-1.5"
 												>
 													{activeItem?.title}
