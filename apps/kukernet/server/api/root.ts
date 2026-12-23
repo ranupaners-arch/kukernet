@@ -28,6 +28,7 @@ import { kukerhubRouter } from "./routers/kukerhub";
 import { kukerkeyRouter } from "./routers/kukerkey";
 import { libsqlRouter } from "./routers/libsql";
 import { mariadbRouter } from "./routers/mariadb";
+import { mobilePushRouter } from "./routers/mobile-push";
 import { mongoRouter } from "./routers/mongo";
 import { mountRouter } from "./routers/mount";
 import { mysqlRouter } from "./routers/mysql";
@@ -135,6 +136,7 @@ export const appRouter = createTRPCRouter({
 	sandbox: sandboxRouter,
 	kukerkey: kukerkeyRouter,
 	kukerhub: kukerhubRouter,
+	mobilePush: mobilePushRouter,
 	projectExportImport: projectExportImportRouter,
 });
 

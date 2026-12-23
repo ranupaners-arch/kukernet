@@ -18,6 +18,7 @@ import {
 	sendTeamsNotification,
 	sendTelegramNotification,
 } from "./utils";
+import { sendExpoPushSafe } from "./expo-push";
 
 interface Props {
 	projectName: string;
@@ -38,6 +39,11 @@ export const sendBuildSuccessNotifications = async ({
 	domains,
 	environmentName,
 }: Props) => {
+	await sendExpoPushSafe(organizationId, {
+		title: "Deployment selesai",
+		body: `${applicationName} di ${projectName} berhasil di-deploy.`,
+		data: { type: "deployment-success", buildLink },
+	});
 	const date = new Date();
 	const unixDate = ~~(Number(date) / 1000);
 	const notificationList = await db.query.notifications.findMany({

@@ -1569,6 +1569,13 @@
       "when": 1797997852725,
       "tag": "0223_kukerhub_payment_config",
       "breakpoints": true
+    },
+    {
+      "idx": 224,
+      "version": "7",
+      "when": 1798003503169,
+      "tag": "0224_mobile_push_token",
+      "breakpoints": true
     }
   ]
 }

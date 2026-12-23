@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { kukerhubInvoices, kukerhubPaymentEvents } from "@/server/db/schema";
 import { sendJson } from "../../http";
 import { verifySumopodWebhook } from "../../utils/sumopod-payment";
+import { sendExpoPushSafe } from "@kukernet/server/utils/notifications/expo-push";
 
 // Webhook Sumopod Managed Payment. Tanpa login; tanda tangan Svix/token
 // wajib valid sebelum apa pun diubah. Idempotent per event.
@@ -130,6 +131,13 @@ export default async function handler(
 		}
 		return { duplicate: false as const };
 	});
+	if (!result.duplicate && eventType === "payment.completed") {
+		await sendExpoPushSafe(invoice.organizationId, {
+			title: "Tagihan KukerHub lunas",
+			body: `Pembayaran Rp${invoice.amountRupiah.toLocaleString("id-ID")} diterima.`,
+			data: { type: "kukerhub-paid", invoiceId: invoice.id },
+		});
+	}
 	sendJson(res, 200, {
 		ok: true,
 		duplicate: result.duplicate,
