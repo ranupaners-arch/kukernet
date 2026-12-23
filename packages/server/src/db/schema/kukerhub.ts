@@ -1,6 +1,7 @@
 import { integer, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
 import { nanoid } from "nanoid";
 import { organization } from "./account";
+import { encryptedText } from "./utils";
 
 const id = () =>
 	text("id")
@@ -132,3 +133,25 @@ export const kukerhubTickets = pgTable("kukerhub_ticket", {
 	status: text("status").notNull().default("open"),
 	createdAt: created(),
 });
+
+// Konfigurasi QRIS Sumopod per organisasi. Secret terenkripsi at-rest
+// (AES-256-GCM pola encryptedText) dan tidak pernah dikembalikan ke client.
+export const kukerhubPaymentConfig = pgTable(
+	"kukerhub_payment_config",
+	{
+		id: id(),
+		organizationId: org(),
+		environment: text("environment").notNull().default("sandbox"),
+		apiKey: encryptedText("apiKey"),
+		webhookSigningSecret: encryptedText("webhookSigningSecret"),
+		createdAt: created(),
+		updatedAt: text("updatedAt")
+			.notNull()
+			.$defaultFn(() => new Date().toISOString()),
+	},
+	(table) => [
+		uniqueIndex("kukerhub_payment_config_organizationId_unique").on(
+			table.organizationId,
+		),
+	],
+);

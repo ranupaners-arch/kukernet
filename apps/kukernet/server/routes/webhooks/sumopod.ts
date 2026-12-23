@@ -35,7 +35,7 @@ export default async function handler(
 		return;
 	}
 	const rawBody = Buffer.concat(chunks).toString("utf8");
-	if (!verifySumopodWebhook(rawBody, req.headers)) {
+	if (!(await verifySumopodWebhook(rawBody, req.headers))) {
 		sendJson(res, 401, { ok: false, error: "invalid_signature" });
 		return;
 	}

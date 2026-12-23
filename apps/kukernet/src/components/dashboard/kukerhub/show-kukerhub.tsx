@@ -131,6 +131,22 @@ export function ShowKukerHub({
 			setQrisMessages((m) => ({ ...m, [variables.id]: error.message })),
 	});
 	const meteringCreate = api.kukerhub.meteringCreate.useMutation(opts);
+	const [payMsg, setPayMsg] = useState("");
+	const paymentConfigSave = api.kukerhub.paymentConfigSave.useMutation({
+		onSuccess: () => {
+			utils.kukerhub.summary.invalidate();
+			setForm((f) => ({ ...f, payApiKey: "", payWebhookSecret: "" }));
+			setPayMsg("Konfigurasi QRIS tersimpan terenkripsi.");
+		},
+		onError: (e) => setPayMsg(e.message),
+	});
+	const paymentConfigDelete = api.kukerhub.paymentConfigDelete.useMutation({
+		onSuccess: () => {
+			utils.kukerhub.summary.invalidate();
+			setPayMsg("Konfigurasi QRIS dihapus.");
+		},
+		onError: (e) => setPayMsg(e.message),
+	});
 	const ticketCreate = api.kukerhub.ticketCreate.useMutation(opts);
 	const ticketStatus = api.kukerhub.ticketStatus.useMutation(opts);
 
@@ -1096,7 +1112,7 @@ export function ShowKukerHub({
 			[
 				"QRIS Sumopod",
 				s.sumopodQrisConfigured,
-				`Environment ${s.payment.environment} · host ${s.payment.baseUrlHost} · webhook secret ${s.payment.webhookSecretConfigured ? "terisi" : "belum diisi"} · webhook token ${s.payment.webhookTokenConfigured ? "terisi" : "belum diisi"}. ${s.payment.configured ? "Buat QRIS dari section Tagihan; lunas otomatis lewat webhook /api/webhooks/sumopod." : "SUMOPOD_PAYMENT_API_KEY belum diisi, pembayaran masih dicatat manual."}`,
+				`Environment ${s.payment.environment} · host ${s.payment.baseUrlHost} · webhook secret ${s.payment.webhookSecretConfigured ? "terisi" : "belum diisi"} · webhook token ${s.payment.webhookTokenConfigured ? "terisi" : "belum diisi"}. ${s.payment.configured ? "Buat QRIS dari section Tagihan; lunas otomatis lewat webhook /api/webhooks/sumopod." : "Isi kunci QRIS di form Konfigurasi QRIS Sumopod di halaman ini."}`,
 			],
 			[
 				"Provider adapter",
@@ -1114,35 +1130,127 @@ export function ShowKukerHub({
 				"Domain masih dicatat manual.",
 			],
 		];
+		const payEnv = get("payEnv", s.payment.environment);
 		body = (
-			<Card>
-				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
-					<CardTitle>Status sambungan</CardTitle>
-					<CardDescription>
-						Modul lokal berfungsi penuh untuk pencatatan. Sambungan provider di
-						bawah ini yang belum ada.
-					</CardDescription>
-				</CardHeader>
-				<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
-					{rows.map(([label, ready, note], i) => (
-						<div key={label}>
-							{i > 0 ? <Separator /> : null}
-							<div className="flex items-center justify-between gap-3 py-3">
-								<div className="min-w-0">
-									<p className="text-sm font-medium">{label}</p>
-									<p className="text-xs text-muted-foreground">{note}</p>
-								</div>
-								<Badge
-									variant={ready ? "default" : "outline"}
-									className="shrink-0 whitespace-nowrap"
-								>
-									{ready ? "Tersambung" : "Belum diset"}
-								</Badge>
-							</div>
+			<div className="grid gap-4 lg:grid-cols-[380px_1fr]">
+				<Card>
+					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+						<CardTitle>Konfigurasi QRIS Sumopod</CardTitle>
+						<CardDescription>
+							Kunci disimpan terenkripsi di database server dan tidak pernah
+							ditampilkan lagi. Kosongkan kolom untuk mempertahankan nilai lama.
+						</CardDescription>
+					</CardHeader>
+					<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
+						<p className="text-sm text-muted-foreground">
+							Status:{" "}
+							{s.payment.configured
+								? `terisi (${s.payment.apiKeyMasked ?? "••••"})`
+								: "belum diisi"}{" "}
+							· webhook secret:{" "}
+							{s.payment.webhookSecretConfigured
+								? `terisi (${s.payment.webhookSecretMasked ?? "••••"})`
+								: "belum diisi"}{" "}
+							· sumber: {s.payment.source}
+						</p>
+						<Field label="Environment">
+							<select
+								className={selectCls}
+								value={payEnv}
+								onChange={(e) => set("payEnv", e.target.value)}
+							>
+								<option value="sandbox">Sandbox (uji, tanpa uang asli)</option>
+								<option value="live">Live (uang asli)</option>
+							</select>
+						</Field>
+						{payEnv === "live" ? (
+							<p className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
+								Peringatan: environment live memakai uang asli. Pastikan kunci
+								yang ditempel adalah kunci live dan webhook sudah diarahkan ke
+								/api/webhooks/sumopod.
+							</p>
+						) : null}
+						<Field label="API key Sumopod">
+							<Input
+								type="password"
+								autoComplete="off"
+								placeholder={
+									s.payment.configured
+										? "Sudah terisi, isi untuk mengganti"
+										: "Tempel API key sandbox"
+								}
+								value={get("payApiKey")}
+								onChange={(e) => set("payApiKey", e.target.value)}
+							/>
+						</Field>
+						<Field label="Webhook signing secret">
+							<Input
+								type="password"
+								autoComplete="off"
+								placeholder={
+									s.payment.webhookSecretConfigured
+										? "Sudah terisi, isi untuk mengganti"
+										: "Tempel whsec_..."
+								}
+								value={get("payWebhookSecret")}
+								onChange={(e) => set("payWebhookSecret", e.target.value)}
+							/>
+						</Field>
+						<div className="flex flex-wrap gap-2">
+							<Button
+								disabled={paymentConfigSave.isPending}
+								onClick={() =>
+									paymentConfigSave.mutate({
+										environment: payEnv === "live" ? "live" : "sandbox",
+										apiKey: get("payApiKey") || undefined,
+										webhookSigningSecret: get("payWebhookSecret") || undefined,
+									})
+								}
+							>
+								Simpan konfigurasi
+							</Button>
+							<Button
+								variant="outline"
+								disabled={paymentConfigDelete.isPending}
+								onClick={() => paymentConfigDelete.mutate()}
+							>
+								Hapus konfigurasi
+							</Button>
 						</div>
-					))}
-				</CardContent>
-			</Card>
+						{payMsg ? (
+							<p className="text-sm text-muted-foreground">{payMsg}</p>
+						) : null}
+					</CardContent>
+				</Card>
+				<Card>
+					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+						<CardTitle>Status sambungan</CardTitle>
+						<CardDescription>
+							Modul lokal berfungsi penuh untuk pencatatan. Sambungan provider
+							di bawah ini yang belum ada.
+						</CardDescription>
+					</CardHeader>
+					<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+						{rows.map(([label, ready, note], i) => (
+							<div key={label}>
+								{i > 0 ? <Separator /> : null}
+								<div className="flex items-center justify-between gap-3 py-3">
+									<div className="min-w-0">
+										<p className="text-sm font-medium">{label}</p>
+										<p className="text-xs text-muted-foreground">{note}</p>
+									</div>
+									<Badge
+										variant={ready ? "default" : "outline"}
+										className="shrink-0 whitespace-nowrap"
+									>
+										{ready ? "Tersambung" : "Belum diset"}
+									</Badge>
+								</div>
+							</div>
+						))}
+					</CardContent>
+				</Card>
+			</div>
 		);
 	}
 

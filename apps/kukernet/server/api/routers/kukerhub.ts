@@ -7,6 +7,7 @@ import {
 	kukerhubDomains,
 	kukerhubInvoices,
 	kukerhubMetering,
+	kukerhubPaymentConfig,
 	kukerhubPlans,
 	kukerhubServices,
 	kukerhubTickets,
@@ -33,8 +34,10 @@ const idInput = z.object({ id: z.string().min(1) });
 const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 export const kukerhubRouter = createTRPCRouter({
-	summary: ownerProcedure.query(() => {
-		const payment = getSumopodPaymentConfig();
+	summary: ownerProcedure.query(async ({ ctx }) => {
+		const payment = await getSumopodPaymentConfig(
+			ctx.session.activeOrganizationId,
+		);
 		return {
 			module: "kukerhub" as const,
 			status: "local" as const,
@@ -48,6 +51,9 @@ export const kukerhubRouter = createTRPCRouter({
 				baseUrlHost: payment.baseUrlHost,
 				webhookSecretConfigured: payment.webhookSecretConfigured,
 				webhookTokenConfigured: payment.webhookTokenConfigured,
+				source: payment.source,
+				apiKeyMasked: payment.apiKeyMasked,
+				webhookSecretMasked: payment.webhookSecretMasked,
 			},
 			providerConfigured: Boolean(process.env.KUKERHUB_PROVIDER_URL),
 			registrarConfigured: Boolean(process.env.KUKERHUB_REGISTRAR_URL),
@@ -378,7 +384,7 @@ export const kukerhubRouter = createTRPCRouter({
 					message: "Tagihan sudah lunas.",
 				});
 			}
-			const config = getSumopodPaymentConfig();
+			const config = await getSumopodPaymentConfig(org);
 			const base = {
 				environment: config.environment,
 				paymentOrderId: invoice.paymentOrderId,
@@ -395,7 +401,7 @@ export const kukerhubRouter = createTRPCRouter({
 					reused: false,
 					error: null,
 					message:
-						"QRIS Sumopod belum dikonfigurasi: SUMOPOD_PAYMENT_API_KEY belum diisi.",
+						"QRIS Sumopod belum dikonfigurasi: isi kunci di section Pengaturan KukerHub.",
 				};
 			}
 			// Pakai ulang payment pending yang belum kedaluwarsa agar klik
@@ -423,6 +429,7 @@ export const kukerhubRouter = createTRPCRouter({
 				created = await createSumopodPayment({
 					orderId,
 					amountRupiah: invoice.amountRupiah,
+					organizationId: org,
 				});
 			} catch (error) {
 				return {
@@ -489,6 +496,62 @@ export const kukerhubRouter = createTRPCRouter({
 				.returning();
 			return row;
 		}),
+
+	paymentConfigSave: ownerProcedure
+		.input(
+			z.object({
+				environment: z.enum(["sandbox", "live"]),
+				apiKey: z.string().trim().max(500).optional(),
+				webhookSigningSecret: z.string().trim().max(500).optional(),
+			}),
+		)
+		.mutation(async ({ input, ctx }) => {
+			const org = ctx.session.activeOrganizationId;
+			const [existing] = await db
+				.select()
+				.from(kukerhubPaymentConfig)
+				.where(eq(kukerhubPaymentConfig.organizationId, org))
+				.limit(1);
+			const values = {
+				environment: input.environment,
+				// Kosong = pertahankan nilai lama, tidak pernah ditampilkan lagi.
+				apiKey: input.apiKey ? input.apiKey : (existing?.apiKey ?? null),
+				webhookSigningSecret: input.webhookSigningSecret
+					? input.webhookSigningSecret
+					: (existing?.webhookSigningSecret ?? null),
+				updatedAt: new Date().toISOString(),
+			};
+			if (existing) {
+				await db
+					.update(kukerhubPaymentConfig)
+					.set(values)
+					.where(eq(kukerhubPaymentConfig.id, existing.id));
+			} else {
+				await db
+					.insert(kukerhubPaymentConfig)
+					.values({ organizationId: org, ...values });
+			}
+			const payment = await getSumopodPaymentConfig(org);
+			return {
+				environment: payment.environment,
+				configured: payment.configured,
+				webhookSecretConfigured: payment.webhookSecretConfigured,
+				source: payment.source,
+				apiKeyMasked: payment.apiKeyMasked,
+				webhookSecretMasked: payment.webhookSecretMasked,
+			};
+		}),
+	paymentConfigDelete: ownerProcedure.mutation(async ({ ctx }) => {
+		await db
+			.delete(kukerhubPaymentConfig)
+			.where(
+				eq(
+					kukerhubPaymentConfig.organizationId,
+					ctx.session.activeOrganizationId,
+				),
+			);
+		return { deleted: true as const };
+	}),
 
 	ticketCreate: ownerProcedure
 		.input(
