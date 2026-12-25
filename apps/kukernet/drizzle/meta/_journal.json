@@ -1576,6 +1576,13 @@
       "when": 1798003503169,
       "tag": "0224_mobile_push_token",
       "breakpoints": true
+    },
+    {
+      "idx": 225,
+      "version": "7",
+      "when": 1798168076246,
+      "tag": "0225_kukerkey_admin_config",
+      "breakpoints": true
     }
   ]
 }

@@ -1,7 +1,9 @@
 import type { inferRouterOutputs } from "@trpc/server";
 import { ArrowRight, KeyRound } from "lucide-react";
+import { useState } from "react";
 import type { AppRouter } from "@/server/api/root";
 import { Badge } from "~/components/ui/badge";
+import { Button } from "~/components/ui/button";
 import {
 	Card,
 	CardContent,
@@ -9,6 +11,8 @@ import {
 	CardHeader,
 	CardTitle,
 } from "~/components/ui/card";
+import { Input } from "~/components/ui/input";
+import { Label } from "~/components/ui/label";
 import { Separator } from "~/components/ui/separator";
 import {
 	Table,
@@ -84,6 +88,87 @@ function ConnectionsCard({ data }: { data: Dashboard }) {
 					label="QRIS Sumopod"
 					ready={data.connections.sumopodQrisConfigured}
 				/>
+			</CardContent>
+		</Card>
+	);
+}
+
+function AdminConfigCard({ data }: { data: Dashboard }) {
+	const utils = api.useUtils();
+	const [adminApiKey, setAdminApiKey] = useState("");
+	const [msg, setMsg] = useState("");
+	const invalidate = () => {
+		utils.kukerkey.dashboard.invalidate();
+		utils.kukerkey.summary.invalidate();
+	};
+	const adminConfigSave = api.kukerkey.adminConfigSave.useMutation({
+		onSuccess: () => {
+			invalidate();
+			setAdminApiKey("");
+			setMsg("Konfigurasi Admin API tersimpan terenkripsi.");
+		},
+		onError: (e) => setMsg(e.message),
+	});
+	const adminConfigDelete = api.kukerkey.adminConfigDelete.useMutation({
+		onSuccess: () => {
+			invalidate();
+			setMsg("Konfigurasi Admin API dihapus.");
+		},
+		onError: (e) => setMsg(e.message),
+	});
+	const configured = data.connections.adminApiConfigured;
+	return (
+		<Card>
+			<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+				<CardTitle>Konfigurasi Admin API KukerKey</CardTitle>
+				<CardDescription className="leading-5">
+					Kunci disimpan terenkripsi di database server dan tidak pernah
+					ditampilkan lagi. Kosongkan kolom untuk mempertahankan nilai lama.
+				</CardDescription>
+			</CardHeader>
+			<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
+				<p className="text-sm text-muted-foreground">
+					Status:{" "}
+					{configured
+						? `terisi (${data.connections.adminApiKeyMasked ?? "••••"})`
+						: "belum diisi"}{" "}
+					· host {data.connections.adminApiBaseUrlHost} · sumber:{" "}
+					{data.connections.adminApiSource}
+				</p>
+				<div className="flex min-w-0 flex-col gap-1.5">
+					<Label className="text-xs">Admin API key KukerKey</Label>
+					<Input
+						type="password"
+						autoComplete="off"
+						placeholder={
+							configured
+								? "Sudah terisi, isi untuk mengganti"
+								: "Tempel Admin API key"
+						}
+						value={adminApiKey}
+						onChange={(e) => setAdminApiKey(e.target.value)}
+					/>
+				</div>
+				<div className="flex flex-wrap gap-2">
+					<Button
+						disabled={adminConfigSave.isPending}
+						onClick={() =>
+							adminConfigSave.mutate({
+								adminApiKey: adminApiKey || undefined,
+							})
+						}
+					>
+						Simpan konfigurasi
+					</Button>
+					<Button
+						variant="outline"
+						disabled={adminConfigDelete.isPending}
+						onClick={() => adminConfigDelete.mutate()}
+					>
+						Hapus konfigurasi
+					</Button>
+				</div>
+				{msg ? <p className="text-sm text-muted-foreground">{msg}</p> : null}
 			</CardContent>
 		</Card>
 	);
@@ -573,20 +658,25 @@ export function ShowKukerKey({
 					<p className="mt-1 max-w-xl text-sm leading-5 text-muted-foreground">
 						{data.configured
 							? "Data read-only dari Admin API KukerKey. Perubahan tetap dilakukan di dashboard SumoRouter."
-							: "Admin API KukerKey belum dikonfigurasi di server KukerNet, jadi belum ada data yang ditampilkan."}
+							: "Admin API KukerKey belum dikonfigurasi, jadi belum ada data yang ditampilkan. Tempel kuncinya di section Pengaturan."}
 					</p>
 				</div>
 			</header>
 
-			{!data.configured ? (
+			{section === "pengaturan" ? (
+				<div className="grid gap-4 lg:grid-cols-[380px_1fr]">
+					<AdminConfigCard data={data} />
+					<ConnectionsCard data={data} />
+				</div>
+			) : !data.configured ? (
 				<div className="grid gap-4 xl:grid-cols-2">
 					<Card>
 						<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 							<CardTitle>Belum dikonfigurasi</CardTitle>
 							<CardDescription className="leading-5">
-								Isi KUKERKEY_ADMIN_API_KEY di environment server KukerNet untuk
-								menampilkan data asli di halaman ini. Kuncinya hanya dibaca
-								server dan tidak pernah dikirim ke browser.
+								Tempel Admin API key KukerKey di section Pengaturan untuk
+								menampilkan data asli di halaman ini. Kuncinya disimpan
+								terenkripsi di server dan tidak pernah dikirim ke browser.
 							</CardDescription>
 						</CardHeader>
 					</Card>
@@ -611,13 +701,10 @@ export function ShowKukerKey({
 					<ConnectionsCard data={data} />
 					<Card>
 						<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
-							<CardTitle>
-								{section === "support" ? "Support" : "Pengaturan"}
-							</CardTitle>
+							<CardTitle>Support</CardTitle>
 							<CardDescription className="leading-5">
-								{section === "support"
-									? "Keluhan pelanggan saat ini masuk lewat WhatsApp dan email, belum ada antrean support di KukerNet."
-									: "Pengaturan KukerKey saat ini masih di dashboard SumoRouter. Di sini hanya status sambungan yang ditampilkan."}
+								"Keluhan pelanggan saat ini masuk lewat WhatsApp dan email,
+								belum ada antrean support di KukerNet."
 							</CardDescription>
 						</CardHeader>
 					</Card>

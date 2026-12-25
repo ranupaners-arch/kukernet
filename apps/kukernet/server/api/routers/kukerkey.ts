@@ -1,3 +1,11 @@
+import { eq } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "@/server/db";
+import { kukerkeyAdminConfig } from "@/server/db/schema";
+import {
+	getKukerKeyAdminConfig,
+	resolveKukerKeyAdminConfig,
+} from "@/server/utils/kukerkey-admin";
 import { createTRPCRouter, ownerProcedure } from "../trpc";
 
 const sections = [
@@ -27,21 +35,12 @@ const str = (value: unknown): string =>
 const bool = (value: unknown): boolean => value === true;
 const rupiah = (nano: unknown): number => num(nano) / 1e9;
 
-function config() {
-	return {
-		baseUrl: (
-			process.env.KUKERKEY_ADMIN_API_URL ||
-			"https://api.kukerjain.dev/api/admin"
-		).replace(/\/$/, ""),
-		apiKey: process.env.KUKERKEY_ADMIN_API_KEY || "",
-	};
-}
-
 async function fetchPart<T>(
+	baseUrl: string,
+	apiKey: string,
 	path: string,
 	parse: (data: unknown) => T,
 ): Promise<{ ok: true; data: T } | { ok: false; error: string }> {
-	const { baseUrl, apiKey } = config();
 	try {
 		const response = await fetch(`${baseUrl}${path}`, {
 			headers: { Authorization: `Bearer ${apiKey}` },
@@ -153,23 +152,41 @@ const parsePayments = (data: unknown) => {
 };
 
 export const kukerkeyRouter = createTRPCRouter({
-	summary: ownerProcedure.query(() => ({
-		module: "kukerkey" as const,
-		status: "foundation" as const,
-		sections,
-		adapterConfigured: Boolean(process.env.KUKERKEY_ADAPTER_URL),
-		axonhubConfigured: Boolean(process.env.AXONHUB_BASE_URL),
-		sumopodQrisConfigured: Boolean(process.env.SUMOPOD_PAYMENT_API_KEY),
-		adminApiConfigured: Boolean(config().apiKey),
-	})),
-	dashboard: ownerProcedure.query(async () => {
+	summary: ownerProcedure.query(async ({ ctx }) => {
+		const admin = await getKukerKeyAdminConfig(
+			ctx.session.activeOrganizationId,
+		);
+		return {
+			module: "kukerkey" as const,
+			status: "foundation" as const,
+			sections,
+			adapterConfigured: Boolean(process.env.KUKERKEY_ADAPTER_URL),
+			axonhubConfigured: Boolean(process.env.AXONHUB_BASE_URL),
+			sumopodQrisConfigured: Boolean(process.env.SUMOPOD_PAYMENT_API_KEY),
+			adminApiConfigured: admin.configured,
+			// Info konfigurasi Admin API non-secret saja.
+			adminApi: {
+				configured: admin.configured,
+				baseUrlHost: admin.baseUrlHost,
+				source: admin.source,
+				adminApiKeyMasked: admin.adminApiKeyMasked,
+			},
+		};
+	}),
+	dashboard: ownerProcedure.query(async ({ ctx }) => {
+		const admin = await resolveKukerKeyAdminConfig(
+			ctx.session.activeOrganizationId,
+		);
 		const connections = {
 			adapterConfigured: Boolean(process.env.KUKERKEY_ADAPTER_URL),
 			axonhubConfigured: Boolean(process.env.AXONHUB_BASE_URL),
 			sumopodQrisConfigured: Boolean(process.env.SUMOPOD_PAYMENT_API_KEY),
-			adminApiConfigured: Boolean(config().apiKey),
+			adminApiConfigured: admin.configured,
+			adminApiBaseUrlHost: admin.baseUrlHost,
+			adminApiSource: admin.source,
+			adminApiKeyMasked: admin.adminApiKeyMasked,
 		};
-		if (!connections.adminApiConfigured) {
+		if (!admin.configured) {
 			return {
 				configured: false as const,
 				sections,
@@ -182,10 +199,20 @@ export const kukerkeyRouter = createTRPCRouter({
 			};
 		}
 		const [analytics, users, models, payments] = await Promise.all([
-			fetchPart("/analytics", parseAnalytics),
-			fetchPart("/users?limit=100", parseUsers),
-			fetchPart("/models", parseModels),
-			fetchPart("/payments?limit=20", parsePayments),
+			fetchPart(admin.baseUrl, admin.adminApiKey, "/analytics", parseAnalytics),
+			fetchPart(
+				admin.baseUrl,
+				admin.adminApiKey,
+				"/users?limit=100",
+				parseUsers,
+			),
+			fetchPart(admin.baseUrl, admin.adminApiKey, "/models", parseModels),
+			fetchPart(
+				admin.baseUrl,
+				admin.adminApiKey,
+				"/payments?limit=20",
+				parsePayments,
+			),
 		]);
 		const errors: Record<string, string> = {};
 		if (!analytics.ok) errors.analytics = analytics.error;
@@ -202,5 +229,55 @@ export const kukerkeyRouter = createTRPCRouter({
 			payments: payments.ok ? payments.data : null,
 			errors,
 		};
+	}),
+
+	adminConfigSave: ownerProcedure
+		.input(
+			z.object({
+				adminApiKey: z.string().trim().max(500).optional(),
+			}),
+		)
+		.mutation(async ({ input, ctx }) => {
+			const org = ctx.session.activeOrganizationId;
+			const [existing] = await db
+				.select()
+				.from(kukerkeyAdminConfig)
+				.where(eq(kukerkeyAdminConfig.organizationId, org))
+				.limit(1);
+			const values = {
+				// Kosong = pertahankan nilai lama, tidak pernah ditampilkan lagi.
+				adminApiKey: input.adminApiKey
+					? input.adminApiKey
+					: (existing?.adminApiKey ?? null),
+				updatedAt: new Date().toISOString(),
+			};
+			if (existing) {
+				await db
+					.update(kukerkeyAdminConfig)
+					.set(values)
+					.where(eq(kukerkeyAdminConfig.id, existing.id));
+			} else {
+				await db
+					.insert(kukerkeyAdminConfig)
+					.values({ organizationId: org, ...values });
+			}
+			const admin = await getKukerKeyAdminConfig(org);
+			return {
+				configured: admin.configured,
+				baseUrlHost: admin.baseUrlHost,
+				source: admin.source,
+				adminApiKeyMasked: admin.adminApiKeyMasked,
+			};
+		}),
+	adminConfigDelete: ownerProcedure.mutation(async ({ ctx }) => {
+		await db
+			.delete(kukerkeyAdminConfig)
+			.where(
+				eq(
+					kukerkeyAdminConfig.organizationId,
+					ctx.session.activeOrganizationId,
+				),
+			);
+		return { deleted: true as const };
 	}),
 });
