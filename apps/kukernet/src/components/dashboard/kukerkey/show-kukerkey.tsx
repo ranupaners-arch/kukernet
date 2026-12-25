@@ -1,7 +1,18 @@
 import type { inferRouterOutputs } from "@trpc/server";
-import { ArrowRight, KeyRound } from "lucide-react";
-import { useState } from "react";
+import { KeyRound } from "lucide-react";
+import { useEffect, useState } from "react";
 import type { AppRouter } from "@/server/api/root";
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+	AlertDialogTrigger,
+} from "~/components/ui/alert-dialog";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -23,11 +34,9 @@ import {
 	TableRow,
 } from "~/components/ui/table";
 import {
-	KUKERKEY_SECTIONS,
 	type KukerKeySection,
 	kukerKeySectionLabel,
 } from "~/lib/kuker-sections";
-import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
 type Dashboard = inferRouterOutputs<AppRouter>["kukerkey"]["dashboard"];
@@ -83,11 +92,6 @@ function ConnectionsCard({ data }: { data: Dashboard }) {
 				/>
 				<Separator />
 				<StatusRow label="AxonHub" ready={data.connections.axonhubConfigured} />
-				<Separator />
-				<StatusRow
-					label="QRIS Sumopod"
-					ready={data.connections.sumopodQrisConfigured}
-				/>
 			</CardContent>
 		</Card>
 	);
@@ -133,13 +137,18 @@ function AdminConfigCard({ data }: { data: Dashboard }) {
 						? `terisi (${data.connections.adminApiKeyMasked ?? "••••"})`
 						: "belum diisi"}{" "}
 					· host {data.connections.adminApiBaseUrlHost} · sumber:{" "}
-					{data.connections.adminApiSource}
+					{data.connections.adminApiSource === "database"
+						? "form ini"
+						: data.connections.adminApiSource === "env"
+							? "pengaturan server"
+							: "belum ada"}
 				</p>
 				<div className="flex min-w-0 flex-col gap-1.5">
 					<Label className="text-xs">Admin API key KukerKey</Label>
 					<Input
 						type="password"
 						autoComplete="off"
+						aria-label="Admin API key KukerKey"
 						placeholder={
 							configured
 								? "Sudah terisi, isi untuk mengganti"
@@ -160,13 +169,32 @@ function AdminConfigCard({ data }: { data: Dashboard }) {
 					>
 						Simpan konfigurasi
 					</Button>
-					<Button
-						variant="outline"
-						disabled={adminConfigDelete.isPending}
-						onClick={() => adminConfigDelete.mutate()}
-					>
-						Hapus konfigurasi
-					</Button>
+					<AlertDialog>
+						<AlertDialogTrigger asChild>
+							<Button
+								variant="outline"
+								disabled={adminConfigDelete.isPending || !configured}
+							>
+								Hapus konfigurasi
+							</Button>
+						</AlertDialogTrigger>
+						<AlertDialogContent>
+							<AlertDialogHeader>
+								<AlertDialogTitle>Hapus kunci Admin API?</AlertDialogTitle>
+								<AlertDialogDescription>
+									Kunci yang tersimpan tidak bisa dilihat lagi nilainya. Setelah
+									dihapus, data KukerKey berhenti tampil sampai kunci ditempel
+									ulang.
+								</AlertDialogDescription>
+							</AlertDialogHeader>
+							<AlertDialogFooter>
+								<AlertDialogCancel>Batal</AlertDialogCancel>
+								<AlertDialogAction onClick={() => adminConfigDelete.mutate()}>
+									Hapus konfigurasi
+								</AlertDialogAction>
+							</AlertDialogFooter>
+						</AlertDialogContent>
+					</AlertDialog>
 				</div>
 				{msg ? <p className="text-sm text-muted-foreground">{msg}</p> : null}
 			</CardContent>
@@ -215,7 +243,11 @@ function Ringkasan({ data }: { data: Dashboard }) {
 		<div className="flex flex-col gap-4">
 			<PartError message={data.errors.analytics} />
 			<div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-				<StatCard label="Total user" value={fmtNum(data.users?.length ?? 0)} />
+				<StatCard
+					label="Total pengguna"
+					value={fmtNum(data.users?.length ?? 0)}
+					hint="akun terdaftar"
+				/>
 				<StatCard
 					label="Request hari ini"
 					value={fmtNum(today?.requests ?? 0)}
@@ -226,7 +258,7 @@ function Ringkasan({ data }: { data: Dashboard }) {
 					value={fmtNum(last7.reduce((sum, row) => sum + row.requests, 0))}
 				/>
 				<StatCard
-					label="Revenue tercatat"
+					label="Pendapatan total tercatat"
 					value={fmtIdr(data.analytics?.totals.revenueIdr ?? 0)}
 					hint={`Modal ${fmtIdr(data.analytics?.totals.upstreamCostIdr ?? 0)}`}
 				/>
@@ -279,6 +311,15 @@ function Ringkasan({ data }: { data: Dashboard }) {
 					</CardContent>
 				</Card>
 			</div>
+			<Card>
+				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+					<CardTitle>Paket masih dikelola di SumoRouter</CardTitle>
+					<CardDescription className="leading-5">
+						Paket token dan Kuota Gratis Harian belum dipindah ke KukerNet, jadi
+						pengelolaannya tetap di dashboard SumoRouter.
+					</CardDescription>
+				</CardHeader>
+			</Card>
 		</div>
 	);
 }
@@ -290,7 +331,7 @@ function UserSection({ data }: { data: Dashboard }) {
 			<PartError message={data.errors.users} />
 			<Card>
 				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
-					<CardTitle>User terdaftar</CardTitle>
+					<CardTitle>Pengguna terdaftar</CardTitle>
 					<CardDescription>
 						{fmtNum(data.users?.length ?? 0)} akun. API key tidak ditampilkan.
 					</CardDescription>
@@ -345,51 +386,35 @@ function UserSection({ data }: { data: Dashboard }) {
 	);
 }
 
-function ModelSection({ data }: { data: Dashboard }) {
-	return (
-		<div className="flex flex-col gap-4">
-			<PartError message={data.errors.models} />
-			<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-				{(data.models ?? []).map((model) => (
-					<Card key={model.slug}>
-						<CardContent className="p-4">
-							<p className="break-all text-sm font-medium leading-snug">
-								{model.slug}
-							</p>
-							<p className="mt-1 text-xs text-muted-foreground">
-								{model.providers.join(", ") || "Provider tidak tercatat"}
-							</p>
-							<div className="mt-3 flex flex-wrap gap-1.5">
-								<Badge variant={model.servable ? "default" : "outline"}>
-									{model.servable ? "Servable" : "Tidak servable"}
-								</Badge>
-								{model.isFree && <Badge variant="secondary">Gratis</Badge>}
-								{model.uncensored && (
-									<Badge variant="secondary">Uncensored</Badge>
-								)}
-								{model.zdr && <Badge variant="outline">ZDR</Badge>}
-							</div>
-						</CardContent>
-					</Card>
-				))}
-			</div>
-		</div>
-	);
-}
-
-function HargaSection({ data }: { data: Dashboard }) {
-	const models = [...(data.models ?? [])].sort(
-		(a, b) => a.inputPriceIdr - b.inputPriceIdr,
-	);
+function ModelHargaSection({ data }: { data: Dashboard }) {
+	const [query, setQuery] = useState("");
+	const models = [...(data.models ?? [])]
+		.sort((a, b) => a.inputPriceIdr - b.inputPriceIdr)
+		.filter((model) => {
+			const q = query.trim().toLowerCase();
+			if (!q) return true;
+			return (
+				model.slug.toLowerCase().includes(q) ||
+				model.providers.join(", ").toLowerCase().includes(q)
+			);
+		});
 	return (
 		<div className="flex flex-col gap-4">
 			<PartError message={data.errors.models} />
 			<Card>
 				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
-					<CardTitle>Harga jual per 1M token</CardTitle>
+					<CardTitle>Model &amp; Harga</CardTitle>
 					<CardDescription>
-						Harga yang dilihat pelanggan di katalog, urut dari input termurah.
+						{fmtNum(models.length)} dari {fmtNum(data.models?.length ?? 0)}{" "}
+						model. Harga jual per 1M token yang dilihat pelanggan, urut dari
+						input termurah.
 					</CardDescription>
+					<Input
+						className="mt-2 max-w-sm"
+						placeholder="Cari model atau provider"
+						value={query}
+						onChange={(e) => setQuery(e.target.value)}
+					/>
 				</CardHeader>
 				<CardContent className="p-0">
 					<div className="overflow-x-auto">
@@ -397,20 +422,47 @@ function HargaSection({ data }: { data: Dashboard }) {
 							<TableHeader>
 								<TableRow>
 									<TableHead>Model</TableHead>
-									<TableHead className="text-right">Input</TableHead>
-									<TableHead className="text-right">Output</TableHead>
+									<TableHead className="hidden md:table-cell">
+										Provider
+									</TableHead>
+									<TableHead className="hidden sm:table-cell">Label</TableHead>
+									<TableHead className="text-right">Input / 1M</TableHead>
+									<TableHead className="text-right">Output / 1M</TableHead>
 								</TableRow>
 							</TableHeader>
 							<TableBody>
 								{models.map((model) => (
 									<TableRow key={model.slug}>
-										<TableCell className="max-w-56 break-all font-medium">
+										<TableCell className="max-w-36 break-all font-medium sm:max-w-56">
 											{model.slug}
-											{model.isFree && (
-												<Badge className="ml-2" variant="secondary">
-													Gratis
+											<span className="mt-1 flex flex-wrap gap-1 sm:hidden">
+												{model.isFree && (
+													<Badge variant="secondary">Gratis</Badge>
+												)}
+												{model.uncensored && (
+													<Badge variant="secondary">Uncensored</Badge>
+												)}
+												{model.zdr && <Badge variant="outline">ZDR</Badge>}
+											</span>
+										</TableCell>
+										<TableCell className="hidden max-w-44 break-words md:table-cell">
+											{model.providers.join(", ") || "Provider tidak tercatat"}
+										</TableCell>
+										<TableCell className="hidden sm:table-cell">
+											<span className="flex flex-wrap gap-1">
+												<Badge variant={model.servable ? "default" : "outline"}>
+													{model.servable
+														? "Bisa dipakai"
+														: "Tidak bisa dipakai"}
 												</Badge>
-											)}
+												{model.isFree && (
+													<Badge variant="secondary">Gratis</Badge>
+												)}
+												{model.uncensored && (
+													<Badge variant="secondary">Uncensored</Badge>
+												)}
+												{model.zdr && <Badge variant="outline">ZDR</Badge>}
+											</span>
 										</TableCell>
 										<TableCell className="whitespace-nowrap text-right">
 											{fmtIdr(model.inputPriceIdr)}
@@ -423,6 +475,11 @@ function HargaSection({ data }: { data: Dashboard }) {
 							</TableBody>
 						</Table>
 					</div>
+					{models.length === 0 && (
+						<p className="p-4 text-sm text-muted-foreground">
+							Tidak ada model yang cocok dengan pencarian.
+						</p>
+					)}
 				</CardContent>
 			</Card>
 		</div>
@@ -509,7 +566,7 @@ function UsageSection({ data }: { data: Dashboard }) {
 					label="Request 14 hari"
 					value={fmtNum(series.reduce((sum, row) => sum + row.requests, 0))}
 				/>
-				<StatCard label="Revenue 14 hari" value={fmtIdr(revenue)} />
+				<StatCard label="Pendapatan 14 hari" value={fmtIdr(revenue)} />
 				<StatCard label="Modal 14 hari" value={fmtIdr(cost)} />
 				<StatCard label="Margin 14 hari" value={fmtIdr(revenue - cost)} />
 			</div>
@@ -565,7 +622,7 @@ function UsageSection({ data }: { data: Dashboard }) {
 							<TableBody>
 								{topModels.map((model) => (
 									<TableRow key={model.slug}>
-										<TableCell className="max-w-56 break-all font-medium">
+										<TableCell className="max-w-36 break-all font-medium sm:max-w-56">
 											{model.slug}
 										</TableCell>
 										<TableCell className="text-right">
@@ -588,54 +645,15 @@ function UsageSection({ data }: { data: Dashboard }) {
 	);
 }
 
-function PaketSection({ data }: { data: Dashboard }) {
-	return (
-		<div className="grid gap-4 xl:grid-cols-2">
-			<Card>
-				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
-					<CardTitle>Paket dan kuota masih di SumoRouter</CardTitle>
-					<CardDescription className="leading-5">
-						Paket token dan Kuota Gratis Harian saat ini dikelola di dashboard
-						SumoRouter, belum dipindah ke KukerNet. Halaman ini tidak
-						menampilkan data paket supaya tidak mengarang angka.
-					</CardDescription>
-				</CardHeader>
-				<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
-					<ol className="grid grid-cols-2 gap-2 text-sm sm:flex sm:flex-wrap sm:items-center">
-						{["Pelanggan", "Adapter KukerKey", "AxonHub", "Provider"].map(
-							(item, index, items) => (
-								<li
-									key={item}
-									className="flex min-w-0 items-center gap-2 sm:gap-2"
-								>
-									<span className="flex min-h-11 w-full min-w-0 flex-col justify-center rounded-md border px-3 py-2 leading-snug sm:w-auto sm:min-h-0">
-										<span className="font-medium sm:font-normal">{item}</span>
-									</span>
-									{index < items.length - 1 && (
-										<ArrowRight className="hidden size-4 shrink-0 text-muted-foreground sm:block" />
-									)}
-								</li>
-							),
-						)}
-					</ol>
-					<p className="mt-4 text-sm leading-6 text-muted-foreground">
-						Nanti saldo, paket, kuota gratis, harga, modal, dan margin dijaga
-						adapter sebelum request diteruskan. Sampai adapter tersambung,
-						pengelolaan paket tetap di tempat yang sekarang.
-					</p>
-				</CardContent>
-			</Card>
-			<ConnectionsCard data={data} />
-		</div>
-	);
-}
-
 export function ShowKukerKey({
 	section = "ringkasan",
 }: {
 	section?: KukerKeySection;
 }) {
 	const { data, isLoading, error } = api.kukerkey.dashboard.useQuery();
+	useEffect(() => {
+		document.title = `KukerKey · ${kukerKeySectionLabel(section)} · KukerNet`;
+	}, [section]);
 	if (isLoading)
 		return <p className="text-sm text-muted-foreground">Memuat KukerKey...</p>;
 	if (error || !data)
@@ -651,14 +669,14 @@ export function ShowKukerKey({
 						<h1 className="text-[22px] leading-tight font-semibold sm:text-2xl">
 							KukerKey · {kukerKeySectionLabel(section)}
 						</h1>
-						<Badge variant="secondary">
-							{data.configured ? "Data asli" : "Belum dikonfigurasi"}
-						</Badge>
+						{data.configured && <Badge variant="secondary">Data asli</Badge>}
 					</div>
 					<p className="mt-1 max-w-xl text-sm leading-5 text-muted-foreground">
-						{data.configured
-							? "Data read-only dari Admin API KukerKey. Perubahan tetap dilakukan di dashboard SumoRouter."
-							: "Admin API KukerKey belum dikonfigurasi, jadi belum ada data yang ditampilkan. Tempel kuncinya di section Pengaturan."}
+						{section === "pengaturan"
+							? "Tempel kunci Admin API KukerKey di form di bawah supaya data asli tampil di KukerNet."
+							: data.configured
+								? "Data read-only dari Admin API KukerKey. Perubahan tetap dilakukan di dashboard SumoRouter."
+								: "Belum ada data yang ditampilkan."}
 					</p>
 				</div>
 			</header>
@@ -674,11 +692,18 @@ export function ShowKukerKey({
 						<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 							<CardTitle>Belum dikonfigurasi</CardTitle>
 							<CardDescription className="leading-5">
-								Tempel Admin API key KukerKey di section Pengaturan untuk
-								menampilkan data asli di halaman ini. Kuncinya disimpan
-								terenkripsi di server dan tidak pernah dikirim ke browser.
+								Tempel Admin API key KukerKey untuk menampilkan data asli di
+								halaman ini. Kuncinya disimpan terenkripsi di server dan tidak
+								pernah dikirim ke browser.
 							</CardDescription>
 						</CardHeader>
+						<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+							<Button asChild>
+								<a href="/dashboard/kukerkey?section=pengaturan">
+									Tempel Admin API key
+								</a>
+							</Button>
+						</CardContent>
 					</Card>
 					<ConnectionsCard data={data} />
 				</div>
@@ -687,55 +712,12 @@ export function ShowKukerKey({
 			) : section === "user" ? (
 				<UserSection data={data} />
 			) : section === "model-provider" ? (
-				<ModelSection data={data} />
-			) : section === "harga" ? (
-				<HargaSection data={data} />
-			) : section === "paket-kuota" ? (
-				<PaketSection data={data} />
+				<ModelHargaSection data={data} />
 			) : section === "pembayaran" ? (
 				<PembayaranSection data={data} />
-			) : section === "usage-margin" ? (
-				<UsageSection data={data} />
 			) : (
-				<div className="grid gap-4 xl:grid-cols-2">
-					<ConnectionsCard data={data} />
-					<Card>
-						<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
-							<CardTitle>Support</CardTitle>
-							<CardDescription className="leading-5">
-								"Keluhan pelanggan saat ini masuk lewat WhatsApp dan email,
-								belum ada antrean support di KukerNet."
-							</CardDescription>
-						</CardHeader>
-					</Card>
-				</div>
+				<UsageSection data={data} />
 			)}
-
-			<section>
-				<h2 className="mb-3 text-base font-medium">Area pengelolaan</h2>
-				<div className="overflow-hidden rounded-xl border">
-					{data.sections.map((item, index) => (
-						<div key={item}>
-							{index > 0 && <Separator />}
-							<div
-								aria-current={item === section ? "page" : undefined}
-								className={cn(
-									"grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3",
-									item === section && "bg-primary/10 text-primary",
-								)}
-							>
-								<span className="min-w-0 text-sm leading-snug font-medium">
-									{KUKERKEY_SECTIONS.find((entry) => entry.slug === item)
-										?.label || item}
-								</span>
-								<span className="text-right text-xs leading-snug text-muted-foreground sm:text-sm">
-									{item === section ? "Aktif" : "Di sidebar"}
-								</span>
-							</div>
-						</div>
-					))}
-				</div>
-			</section>
 		</div>
 	);
 }

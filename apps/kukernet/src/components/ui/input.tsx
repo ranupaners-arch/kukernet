@@ -106,6 +106,8 @@ function Input({
 						type="button"
 						className="hover:text-foreground focus:outline-none"
 						onClick={() => setShowPassword(!showPassword)}
+						aria-label={showPassword ? "Sembunyikan" : "Tampilkan"}
+						title={showPassword ? "Sembunyikan" : "Tampilkan"}
 						tabIndex={-1}
 					>
 						{showPassword ? (

@@ -1,7 +1,18 @@
 import type { inferRouterOutputs } from "@trpc/server";
 import { Server } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import type { AppRouter } from "@/server/api/root";
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+} from "~/components/ui/alert-dialog";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -16,11 +27,9 @@ import { Label } from "~/components/ui/label";
 import { Progress } from "~/components/ui/progress";
 import { Separator } from "~/components/ui/separator";
 import {
-	KUKERHUB_SECTIONS,
 	type KukerHubSection,
 	kukerHubSectionLabel,
 } from "~/lib/kuker-sections";
-import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
 type Dash = inferRouterOutputs<AppRouter>["kukerhub"]["dashboard"];
@@ -48,18 +57,27 @@ const selectCls =
 
 function Field({
 	label,
+	required,
 	children,
 }: {
 	label: string;
+	required?: boolean;
 	children: React.ReactNode;
 }) {
 	return (
 		<div className="flex min-w-0 flex-col gap-1.5">
-			<Label className="text-xs">{label}</Label>
+			<Label className="text-xs">
+				{label}
+				{required ? <span className="text-destructive"> *</span> : null}
+			</Label>
 			{children}
 		</div>
 	);
 }
+function FormReason({ children }: { children: React.ReactNode }) {
+	return <p className="text-xs text-muted-foreground">{children}</p>;
+}
+const emailValid = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 function Empty({ text }: { text: string }) {
 	return (
 		<p className="py-6 text-center text-sm text-muted-foreground">{text}</p>
@@ -69,7 +87,7 @@ function StatusBadge({ status }: { status: string }) {
 	const label: Record<string, string> = {
 		active: "Aktif",
 		inactive: "Nonaktif",
-		suspended: "Suspend",
+		suspended: "Ditangguhkan",
 		stopped: "Berhenti",
 		paid: "Lunas",
 		unpaid: "Belum dibayar",
@@ -104,17 +122,43 @@ export function ShowKukerHub({
 	const summary = api.kukerhub.summary.useQuery();
 	const dash = api.kukerhub.dashboard.useQuery();
 	const invalidate = () => utils.kukerhub.dashboard.invalidate();
-	const opts = { onSuccess: invalidate };
-	const customerCreate = api.kukerhub.customerCreate.useMutation(opts);
-	const customerUpdate = api.kukerhub.customerUpdate.useMutation(opts);
-	const planCreate = api.kukerhub.planCreate.useMutation(opts);
-	const planUpdate = api.kukerhub.planUpdate.useMutation(opts);
-	const serviceCreate = api.kukerhub.serviceCreate.useMutation(opts);
-	const serviceStatus = api.kukerhub.serviceStatus.useMutation(opts);
-	const domainCreate = api.kukerhub.domainCreate.useMutation(opts);
-	const domainStatus = api.kukerhub.domainStatus.useMutation(opts);
-	const invoiceCreate = api.kukerhub.invoiceCreate.useMutation(opts);
-	const invoiceStatus = api.kukerhub.invoiceStatus.useMutation(opts);
+	const opts = (success: string) => ({
+		onSuccess: () => {
+			invalidate();
+			toast.success(success);
+		},
+		onError: (e: { message: string }) => toast.error(e.message),
+	});
+	const customerCreate = api.kukerhub.customerCreate.useMutation(
+		opts("Pelanggan tersimpan."),
+	);
+	const customerUpdate = api.kukerhub.customerUpdate.useMutation(
+		opts("Pelanggan diperbarui."),
+	);
+	const planCreate = api.kukerhub.planCreate.useMutation(
+		opts("Paket tersimpan."),
+	);
+	const planUpdate = api.kukerhub.planUpdate.useMutation(
+		opts("Paket diperbarui."),
+	);
+	const serviceCreate = api.kukerhub.serviceCreate.useMutation(
+		opts("Layanan dibuat."),
+	);
+	const serviceStatus = api.kukerhub.serviceStatus.useMutation(
+		opts("Status layanan diperbarui."),
+	);
+	const domainCreate = api.kukerhub.domainCreate.useMutation(
+		opts("Domain tersimpan."),
+	);
+	const domainStatus = api.kukerhub.domainStatus.useMutation(
+		opts("Status domain diperbarui."),
+	);
+	const invoiceCreate = api.kukerhub.invoiceCreate.useMutation(
+		opts("Tagihan dibuat."),
+	);
+	const invoiceStatus = api.kukerhub.invoiceStatus.useMutation(
+		opts("Status tagihan diperbarui."),
+	);
 	const [qrisMessages, setQrisMessages] = useState<Record<string, string>>({});
 	const invoiceCreateQris = api.kukerhub.invoiceCreateQris.useMutation({
 		onSuccess: (result, variables) => {
@@ -130,27 +174,52 @@ export function ShowKukerHub({
 		onError: (error, variables) =>
 			setQrisMessages((m) => ({ ...m, [variables.id]: error.message })),
 	});
-	const meteringCreate = api.kukerhub.meteringCreate.useMutation(opts);
+	const meteringCreate = api.kukerhub.meteringCreate.useMutation(
+		opts("Catatan pemakaian tersimpan."),
+	);
 	const [payMsg, setPayMsg] = useState("");
 	const paymentConfigSave = api.kukerhub.paymentConfigSave.useMutation({
 		onSuccess: () => {
 			utils.kukerhub.summary.invalidate();
 			setForm((f) => ({ ...f, payApiKey: "", payWebhookSecret: "" }));
 			setPayMsg("Konfigurasi QRIS tersimpan terenkripsi.");
+			toast.success("Konfigurasi QRIS tersimpan terenkripsi.");
 		},
-		onError: (e) => setPayMsg(e.message),
+		onError: (e) => {
+			setPayMsg(e.message);
+			toast.error(e.message);
+		},
 	});
 	const paymentConfigDelete = api.kukerhub.paymentConfigDelete.useMutation({
 		onSuccess: () => {
 			utils.kukerhub.summary.invalidate();
 			setPayMsg("Konfigurasi QRIS dihapus.");
+			toast.success("Konfigurasi QRIS dihapus.");
 		},
-		onError: (e) => setPayMsg(e.message),
+		onError: (e) => {
+			setPayMsg(e.message);
+			toast.error(e.message);
+		},
 	});
-	const ticketCreate = api.kukerhub.ticketCreate.useMutation(opts);
-	const ticketStatus = api.kukerhub.ticketStatus.useMutation(opts);
+	const ticketCreate = api.kukerhub.ticketCreate.useMutation(
+		opts("Tiket dibuat."),
+	);
+	const ticketStatus = api.kukerhub.ticketStatus.useMutation(
+		opts("Status tiket diperbarui."),
+	);
 
 	const [form, setForm] = useState<Record<string, string>>({});
+	const [editingCustomer, setEditingCustomer] = useState<string | null>(null);
+	const [editingPlan, setEditingPlan] = useState<string | null>(null);
+	useEffect(() => {
+		document.title = `KukerHub · ${kukerHubSectionLabel(section)} · KukerNet`;
+	}, [section]);
+	const [confirm, setConfirm] = useState<{
+		title: string;
+		description: string;
+		actionLabel: string;
+		onConfirm: () => void;
+	} | null>(null);
 	const get = (k: string, fallback = "") => form[k] ?? fallback;
 	const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
 	const num = (k: string) => Number.parseInt(get(k, "0"), 10) || 0;
@@ -181,31 +250,39 @@ export function ShowKukerHub({
 				</h1>
 				<Badge variant="secondary">Lokal</Badge>
 			</div>
-			<p className="mt-1 max-w-xl text-sm leading-5 text-muted-foreground">
-				Data pelanggan, paket, layanan, domain, tagihan, dan metering dikelola
-				di database KukerNet. Provisioning VPS dan registrar domain asli belum
-				tersambung provider.
-			</p>
+			{section === "ringkasan" && (
+				<p className="mt-1 max-w-xl text-sm leading-5 text-muted-foreground">
+					Data pelanggan, paket, layanan, domain, tagihan, dan pemakaian
+					dikelola di database KukerNet. Provisioning VPS dan registrar domain
+					asli belum tersambung provider.
+				</p>
+			)}
 		</header>
 	);
 
 	let body: React.ReactNode = null;
 
 	if (section === "ringkasan") {
-		const cards = [
-			["Pelanggan aktif", String(d.stats.customers)],
-			["Layanan aktif", String(d.stats.activeServices)],
+		const cards: Array<[string, string, boolean]> = [
+			["Pelanggan aktif", String(d.stats.customers), false],
+			["Layanan aktif", String(d.stats.activeServices), false],
 			[
 				"Tagihan belum dibayar",
 				`${d.stats.unpaidInvoices} · ${fmtIdr(d.stats.unpaidAmount)}`,
+				d.stats.unpaidInvoices > 0,
 			],
-			["Pendapatan bulan ini", fmtIdr(d.stats.revenueThisMonth)],
+			["Pendapatan bulan ini", fmtIdr(d.stats.revenueThisMonth), false],
 		];
 		body = (
 			<div className="flex flex-col gap-4">
 				<div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-					{cards.map(([label, value]) => (
-						<Card key={label}>
+					{cards.map(([label, value, accent]) => (
+						<Card
+							key={label}
+							className={
+								accent ? "border-destructive/50 bg-destructive/5" : undefined
+							}
+						>
 							<CardContent className="p-4">
 								<p className="text-xs text-muted-foreground">{label}</p>
 								<p className="mt-1 text-lg leading-snug font-semibold break-words">
@@ -250,8 +327,9 @@ export function ShowKukerHub({
 							<p>{d.stats.unpaidInvoices} tagihan belum dibayar.</p>
 							<p>{d.stats.openTickets} tiket support belum selesai.</p>
 							<p className="text-muted-foreground">
-								QRIS dan provisioning otomatis belum tersambung, pembayaran dan
-								layanan dicatat manual di sini.
+								{s.payment.configured
+									? `QRIS Sumopod ${s.payment.environment} tersambung, tagihan bisa dibayar lewat QRIS. Provisioning otomatis belum tersambung, layanan masih dicatat manual.`
+									: "QRIS Sumopod belum dikonfigurasi, isi kuncinya di section QRIS Sumopod. Sementara itu pembayaran dan layanan dicatat manual di sini."}
 							</p>
 						</CardContent>
 					</Card>
@@ -282,21 +360,47 @@ export function ShowKukerHub({
 											{fmtDate(c.createdAt)}
 										</p>
 									</div>
-									<div className="flex items-center gap-2">
+									<div className="flex flex-wrap items-center gap-2">
 										<StatusBadge status={c.status} />
 										<Button
 											size="sm"
 											variant="outline"
-											onClick={() =>
-												customerUpdate.mutate({
-													id: c.id,
-													name: c.name,
-													email: c.email,
-													phone: c.phone ?? undefined,
-													notes: c.notes ?? undefined,
-													status: c.status === "active" ? "inactive" : "active",
-												})
-											}
+											onClick={() => {
+												setEditingCustomer(c.id);
+												setForm((f) => ({
+													...f,
+													cName: c.name,
+													cEmail: c.email,
+													cPhone: c.phone ?? "",
+												}));
+											}}
+										>
+											Edit
+										</Button>
+										<Button
+											size="sm"
+											variant="outline"
+											onClick={() => {
+												const toggle = () =>
+													customerUpdate.mutate({
+														id: c.id,
+														name: c.name,
+														email: c.email,
+														phone: c.phone ?? undefined,
+														notes: c.notes ?? undefined,
+														status:
+															c.status === "active" ? "inactive" : "active",
+													});
+												if (c.status === "active") {
+													setConfirm({
+														title: `Nonaktifkan ${c.name}?`,
+														description:
+															"Pelanggan ditandai nonaktif. Datanya tidak dihapus dan bisa diaktifkan lagi.",
+														actionLabel: "Nonaktifkan",
+														onConfirm: toggle,
+													});
+												} else toggle();
+											}}
 										>
 											{c.status === "active" ? "Nonaktifkan" : "Aktifkan"}
 										</Button>
@@ -308,16 +412,18 @@ export function ShowKukerHub({
 				</Card>
 				<Card>
 					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
-						<CardTitle>Tambah pelanggan</CardTitle>
+						<CardTitle>
+							{editingCustomer ? "Edit pelanggan" : "Tambah pelanggan"}
+						</CardTitle>
 					</CardHeader>
 					<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
-						<Field label="Nama">
+						<Field label="Nama" required>
 							<Input
 								value={get("cName")}
 								onChange={(e) => set("cName", e.target.value)}
 							/>
 						</Field>
-						<Field label="Email">
+						<Field label="Email" required>
 							<Input
 								value={get("cEmail")}
 								onChange={(e) => set("cEmail", e.target.value)}
@@ -331,29 +437,60 @@ export function ShowKukerHub({
 						</Field>
 						<Button
 							disabled={
-								!get("cName") || !get("cEmail") || customerCreate.isPending
+								!get("cName").trim() ||
+								!emailValid(get("cEmail")) ||
+								customerCreate.isPending ||
+								customerUpdate.isPending
 							}
-							onClick={() =>
-								customerCreate.mutate(
-									{
-										name: get("cName"),
-										email: get("cEmail"),
-										phone: get("cPhone") || undefined,
-									},
-									{
-										onSuccess: () =>
-											setForm((f) => ({
-												...f,
-												cName: "",
-												cEmail: "",
-												cPhone: "",
-											})),
-									},
-								)
-							}
+							onClick={() => {
+								const done = () => {
+									setEditingCustomer(null);
+									setForm((f) => ({ ...f, cName: "", cEmail: "", cPhone: "" }));
+								};
+								if (editingCustomer) {
+									const current = d.customers.find(
+										(c) => c.id === editingCustomer,
+									);
+									customerUpdate.mutate(
+										{
+											id: editingCustomer,
+											name: get("cName").trim(),
+											email: get("cEmail").trim(),
+											phone: get("cPhone") || undefined,
+											notes: current?.notes ?? undefined,
+											status:
+												current?.status === "inactive" ? "inactive" : "active",
+										},
+										{ onSuccess: done },
+									);
+								} else {
+									customerCreate.mutate(
+										{
+											name: get("cName").trim(),
+											email: get("cEmail").trim(),
+											phone: get("cPhone") || undefined,
+										},
+										{ onSuccess: done },
+									);
+								}
+							}}
 						>
-							Simpan pelanggan
+							{editingCustomer ? "Simpan perubahan" : "Simpan pelanggan"}
 						</Button>
+						{editingCustomer && (
+							<Button
+								variant="outline"
+								onClick={() => {
+									setEditingCustomer(null);
+									setForm((f) => ({ ...f, cName: "", cEmail: "", cPhone: "" }));
+								}}
+							>
+								Batal edit
+							</Button>
+						)}
+						{!get("cName").trim() || !emailValid(get("cEmail")) ? (
+							<FormReason>Isi nama dan email yang valid dulu.</FormReason>
+						) : null}
 					</CardContent>
 				</Card>
 			</div>
@@ -391,24 +528,54 @@ export function ShowKukerHub({
 										Bandwidth {p.bandwidthGb} GB · Storage {p.storageGb} GB ·
 										CPU {p.cpuCores} core
 									</p>
-									<Button
-										size="sm"
-										variant="outline"
-										onClick={() =>
-											planUpdate.mutate({
-												id: p.id,
-												name: p.name,
-												priceRupiah: p.priceRupiah,
-												specs: p.specs ?? undefined,
-												bandwidthGb: p.bandwidthGb,
-												storageGb: p.storageGb,
-												cpuCores: p.cpuCores,
-												active: p.active === "yes" ? "no" : "yes",
-											})
-										}
-									>
-										{p.active === "yes" ? "Nonaktifkan" : "Aktifkan"}
-									</Button>
+									<div className="flex flex-wrap gap-2">
+										<Button
+											size="sm"
+											variant="outline"
+											onClick={() => {
+												setEditingPlan(p.id);
+												setForm((f) => ({
+													...f,
+													pName: p.name,
+													pPrice: String(p.priceRupiah),
+													pSpecs: p.specs ?? "",
+													pBw: String(p.bandwidthGb),
+													pDisk: String(p.storageGb),
+													pCpu: String(p.cpuCores),
+												}));
+											}}
+										>
+											Edit
+										</Button>
+										<Button
+											size="sm"
+											variant="outline"
+											onClick={() => {
+												const toggle = () =>
+													planUpdate.mutate({
+														id: p.id,
+														name: p.name,
+														priceRupiah: p.priceRupiah,
+														specs: p.specs ?? undefined,
+														bandwidthGb: p.bandwidthGb,
+														storageGb: p.storageGb,
+														cpuCores: p.cpuCores,
+														active: p.active === "yes" ? "no" : "yes",
+													});
+												if (p.active === "yes") {
+													setConfirm({
+														title: `Nonaktifkan paket ${p.name}?`,
+														description:
+															"Paket ditandai nonaktif. Layanan yang sudah memakai paket ini tidak berubah.",
+														actionLabel: "Nonaktifkan",
+														onConfirm: toggle,
+													});
+												} else toggle();
+											}}
+										>
+											{p.active === "yes" ? "Nonaktifkan" : "Aktifkan"}
+										</Button>
+									</div>
 								</CardContent>
 							</Card>
 						))
@@ -416,16 +583,16 @@ export function ShowKukerHub({
 				</div>
 				<Card>
 					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
-						<CardTitle>Tambah paket</CardTitle>
+						<CardTitle>{editingPlan ? "Edit paket" : "Tambah paket"}</CardTitle>
 					</CardHeader>
 					<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
-						<Field label="Nama paket">
+						<Field label="Nama paket" required>
 							<Input
 								value={get("pName")}
 								onChange={(e) => set("pName", e.target.value)}
 							/>
 						</Field>
-						<Field label="Harga per bulan (Rp)">
+						<Field label="Harga per bulan (Rp)" required>
 							<Input
 								type="number"
 								value={get("pPrice")}
@@ -440,7 +607,7 @@ export function ShowKukerHub({
 							/>
 						</Field>
 						<div className="grid grid-cols-3 gap-2">
-							<Field label="BW GB">
+							<Field label="Bandwidth GB">
 								<Input
 									type="number"
 									value={get("pBw")}
@@ -463,31 +630,74 @@ export function ShowKukerHub({
 							</Field>
 						</div>
 						<Button
-							disabled={!get("pName") || planCreate.isPending}
-							onClick={() =>
-								planCreate.mutate(
-									{
-										name: get("pName"),
-										priceRupiah: num("pPrice"),
-										specs: get("pSpecs") || undefined,
-										bandwidthGb: num("pBw"),
-										storageGb: num("pDisk"),
-										cpuCores: num("pCpu"),
-									},
-									{
-										onSuccess: () =>
-											setForm((f) => ({
-												...f,
-												pName: "",
-												pPrice: "",
-												pSpecs: "",
-											})),
-									},
-								)
+							disabled={
+								!get("pName").trim() ||
+								num("pPrice") <= 0 ||
+								planCreate.isPending ||
+								planUpdate.isPending
 							}
+							onClick={() => {
+								const done = () => {
+									setEditingPlan(null);
+									setForm((f) => ({
+										...f,
+										pName: "",
+										pPrice: "",
+										pSpecs: "",
+										pBw: "",
+										pDisk: "",
+										pCpu: "",
+									}));
+								};
+								const values = {
+									name: get("pName").trim(),
+									priceRupiah: num("pPrice"),
+									specs: get("pSpecs") || undefined,
+									bandwidthGb: num("pBw"),
+									storageGb: num("pDisk"),
+									cpuCores: num("pCpu"),
+								};
+								if (editingPlan) {
+									const current = d.plans.find((p) => p.id === editingPlan);
+									planUpdate.mutate(
+										{
+											id: editingPlan,
+											...values,
+											active: current?.active === "no" ? "no" : "yes",
+										},
+										{ onSuccess: done },
+									);
+								} else {
+									planCreate.mutate(values, { onSuccess: done });
+								}
+							}}
 						>
-							Simpan paket
+							{editingPlan ? "Simpan perubahan" : "Simpan paket"}
 						</Button>
+						{editingPlan && (
+							<Button
+								variant="outline"
+								onClick={() => {
+									setEditingPlan(null);
+									setForm((f) => ({
+										...f,
+										pName: "",
+										pPrice: "",
+										pSpecs: "",
+										pBw: "",
+										pDisk: "",
+										pCpu: "",
+									}));
+								}}
+							>
+								Batal edit
+							</Button>
+						)}
+						{!get("pName").trim() || num("pPrice") <= 0 ? (
+							<FormReason>
+								Isi nama paket dan harga di atas Rp0 dulu.
+							</FormReason>
+						) : null}
 					</CardContent>
 				</Card>
 			</div>
@@ -524,14 +734,28 @@ export function ShowKukerHub({
 												key={st}
 												size="sm"
 												variant={x.status === st ? "default" : "outline"}
-												onClick={() =>
-													serviceStatus.mutate({ id: x.id, status: st })
-												}
+												onClick={() => {
+													if (st === "stopped" && x.status !== "stopped") {
+														setConfirm({
+															title: `Hentikan layanan ${x.label}?`,
+															description:
+																"Status layanan dicatat berhenti. Data layanan tidak dihapus.",
+															actionLabel: "Berhenti",
+															onConfirm: () =>
+																serviceStatus.mutate({
+																	id: x.id,
+																	status: st,
+																}),
+														});
+													} else {
+														serviceStatus.mutate({ id: x.id, status: st });
+													}
+												}}
 											>
 												{st === "active"
 													? "Aktif"
 													: st === "suspended"
-														? "Suspend"
+														? "Ditangguhkan"
 														: "Berhenti"}
 											</Button>
 										))}
@@ -729,8 +953,8 @@ export function ShowKukerHub({
 						<CardTitle>Tagihan ({d.invoices.length})</CardTitle>
 						<CardDescription>
 							{s.payment.configured
-								? `QRIS Sumopod ${s.payment.environment} tersambung (${s.payment.baseUrlHost}). Tagihan lunas otomatis lewat webhook.`
-								: "QRIS Sumopod belum dikonfigurasi: SUMOPOD_PAYMENT_API_KEY belum diisi. Pembayaran masih dicatat manual."}
+								? `QRIS Sumopod ${s.payment.environment} tersambung. Tagihan lunas otomatis lewat webhook.`
+								: "QRIS Sumopod belum dikonfigurasi. Isi kuncinya di section QRIS Sumopod, sementara itu pembayaran dicatat manual."}
 						</CardDescription>
 					</CardHeader>
 					<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
@@ -752,13 +976,25 @@ export function ShowKukerHub({
 										<div className="flex flex-wrap items-center gap-2">
 											<StatusBadge status={x.status} />
 											{x.status !== "paid" ? (
-												<Button
-													size="sm"
-													disabled={invoiceCreateQris.isPending}
-													onClick={() => invoiceCreateQris.mutate({ id: x.id })}
-												>
-													Buat QRIS {s.payment.environment}
-												</Button>
+												<span className="flex flex-col gap-1">
+													<Button
+														size="sm"
+														disabled={
+															invoiceCreateQris.isPending ||
+															!s.payment.configured
+														}
+														onClick={() =>
+															invoiceCreateQris.mutate({ id: x.id })
+														}
+													>
+														Buat QRIS {s.payment.environment}
+													</Button>
+													{!s.payment.configured && (
+														<span className="text-xs text-muted-foreground">
+															Isi kunci QRIS dulu di section QRIS Sumopod.
+														</span>
+													)}
+												</span>
 											) : null}
 											<Button
 												size="sm"
@@ -843,7 +1079,7 @@ export function ShowKukerHub({
 								))}
 							</select>
 						</Field>
-						<Field label="Jumlah (Rp)">
+						<Field label="Jumlah (Rp)" required>
 							<Input
 								type="number"
 								value={get("iAmount")}
@@ -858,7 +1094,11 @@ export function ShowKukerHub({
 							/>
 						</Field>
 						<Button
-							disabled={d.services.length === 0 || invoiceCreate.isPending}
+							disabled={
+								d.services.length === 0 ||
+								num("iAmount") <= 0 ||
+								invoiceCreate.isPending
+							}
 							onClick={() =>
 								invoiceCreate.mutate({
 									serviceId: get("iService", d.services[0]?.id ?? ""),
@@ -869,6 +1109,20 @@ export function ShowKukerHub({
 						>
 							Buat tagihan
 						</Button>
+						{d.services.length === 0 ? (
+							<FormReason>
+								Buat{" "}
+								<a
+									className="text-primary underline underline-offset-2"
+									href="/dashboard/kukerhub?section=layanan"
+								>
+									layanan
+								</a>{" "}
+								dulu.
+							</FormReason>
+						) : num("iAmount") <= 0 ? (
+							<FormReason>Isi jumlah tagihan di atas Rp0 dulu.</FormReason>
+						) : null}
 					</CardContent>
 				</Card>
 			</div>
@@ -880,7 +1134,7 @@ export function ShowKukerHub({
 					{d.services.length === 0 ? (
 						<Card>
 							<CardContent className="p-4">
-								<Empty text="Belum ada layanan untuk dimetering." />
+								<Empty text="Belum ada layanan untuk dicatat pemakaiannya." />
 							</CardContent>
 						</Card>
 					) : (
@@ -931,7 +1185,7 @@ export function ShowKukerHub({
 						})
 					)}
 					<p className="text-xs text-muted-foreground">
-						Metering otomatis belum ada, angka dicatat manual.
+						Pencatatan pemakaian otomatis belum ada, angka dicatat manual.
 					</p>
 				</div>
 				<Card>
@@ -959,7 +1213,7 @@ export function ShowKukerHub({
 							/>
 						</Field>
 						<div className="grid grid-cols-3 gap-2">
-							<Field label="BW GB">
+							<Field label="Bandwidth GB">
 								<Input
 									type="number"
 									value={get("mBw")}
@@ -995,6 +1249,18 @@ export function ShowKukerHub({
 						>
 							Simpan catatan
 						</Button>
+						{d.services.length === 0 ? (
+							<FormReason>
+								Buat{" "}
+								<a
+									className="text-primary underline underline-offset-2"
+									href="/dashboard/kukerhub?section=layanan"
+								>
+									layanan
+								</a>{" "}
+								dulu.
+							</FormReason>
+						) : null}
 					</CardContent>
 				</Card>
 			</div>
@@ -1068,7 +1334,7 @@ export function ShowKukerHub({
 								))}
 							</select>
 						</Field>
-						<Field label="Subjek">
+						<Field label="Subjek" required>
 							<Input
 								value={get("tSubject")}
 								onChange={(e) => set("tSubject", e.target.value)}
@@ -1098,6 +1364,9 @@ export function ShowKukerHub({
 						>
 							Buat tiket
 						</Button>
+						{!get("tSubject") ? (
+							<FormReason>Isi subjek tiket dulu.</FormReason>
+						) : null}
 					</CardContent>
 				</Card>
 			</div>
@@ -1112,7 +1381,7 @@ export function ShowKukerHub({
 			[
 				"QRIS Sumopod",
 				s.sumopodQrisConfigured,
-				`Environment ${s.payment.environment} · host ${s.payment.baseUrlHost} · webhook secret ${s.payment.webhookSecretConfigured ? "terisi" : "belum diisi"} · webhook token ${s.payment.webhookTokenConfigured ? "terisi" : "belum diisi"}. ${s.payment.configured ? "Buat QRIS dari section Tagihan; lunas otomatis lewat webhook /api/webhooks/sumopod." : "Isi kunci QRIS di form Konfigurasi QRIS Sumopod di halaman ini."}`,
+				`Lingkungan ${s.payment.environment} · webhook secret ${s.payment.webhookSecretConfigured ? "terisi" : "belum diisi"} · webhook token ${s.payment.webhookTokenConfigured ? "terisi" : "belum diisi"}. ${s.payment.configured ? "Buat QRIS dari section Tagihan; lunas otomatis lewat webhook /api/webhooks/sumopod." : "Isi kunci QRIS di form Konfigurasi QRIS Sumopod di halaman ini."}`,
 			],
 			[
 				"Provider adapter",
@@ -1151,9 +1420,14 @@ export function ShowKukerHub({
 							{s.payment.webhookSecretConfigured
 								? `terisi (${s.payment.webhookSecretMasked ?? "••••"})`
 								: "belum diisi"}{" "}
-							· sumber: {s.payment.source}
+							· sumber:{" "}
+							{s.payment.source === "database"
+								? "form ini"
+								: s.payment.source === "env"
+									? "pengaturan server"
+									: "belum ada"}
 						</p>
-						<Field label="Environment">
+						<Field label="Lingkungan">
 							<select
 								className={selectCls}
 								value={payEnv}
@@ -1165,7 +1439,7 @@ export function ShowKukerHub({
 						</Field>
 						{payEnv === "live" ? (
 							<p className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
-								Peringatan: environment live memakai uang asli. Pastikan kunci
+								Peringatan: lingkungan live memakai uang asli. Pastikan kunci
 								yang ditempel adalah kunci live dan webhook sudah diarahkan ke
 								/api/webhooks/sumopod.
 							</p>
@@ -1174,6 +1448,7 @@ export function ShowKukerHub({
 							<Input
 								type="password"
 								autoComplete="off"
+								aria-label="API key Sumopod"
 								placeholder={
 									s.payment.configured
 										? "Sudah terisi, isi untuk mengganti"
@@ -1187,6 +1462,7 @@ export function ShowKukerHub({
 							<Input
 								type="password"
 								autoComplete="off"
+								aria-label="Webhook signing secret"
 								placeholder={
 									s.payment.webhookSecretConfigured
 										? "Sudah terisi, isi untuk mengganti"
@@ -1211,8 +1487,18 @@ export function ShowKukerHub({
 							</Button>
 							<Button
 								variant="outline"
-								disabled={paymentConfigDelete.isPending}
-								onClick={() => paymentConfigDelete.mutate()}
+								disabled={
+									paymentConfigDelete.isPending || !s.payment.configured
+								}
+								onClick={() =>
+									setConfirm({
+										title: "Hapus konfigurasi QRIS?",
+										description:
+											"Kunci QRIS yang tersimpan tidak bisa dilihat lagi nilainya. Setelah dihapus, tagihan tidak bisa dibayar lewat QRIS sampai kunci ditempel ulang.",
+										actionLabel: "Hapus konfigurasi",
+										onConfirm: () => paymentConfigDelete.mutate(),
+									})
+								}
 							>
 								Hapus konfigurasi
 							</Button>
@@ -1258,27 +1544,32 @@ export function ShowKukerHub({
 		<div className="flex min-w-0 flex-col gap-5 sm:gap-6">
 			{header}
 			{body}
-			<section>
-				<h2 className="mb-3 text-base font-medium">Area pengelolaan</h2>
-				<div className="grid grid-cols-2 gap-2 xl:grid-cols-3">
-					{KUKERHUB_SECTIONS.map((item) => (
-						<div
-							key={item.slug}
-							aria-current={item.slug === section ? "page" : undefined}
-							className={cn(
-								"flex min-h-11 min-w-0 items-center justify-between gap-2 rounded-lg border px-3 py-2.5 text-sm leading-snug font-medium last:col-span-2 sm:px-4 sm:py-3 xl:last:col-span-1",
-								item.slug === section &&
-									"border-primary bg-primary/10 text-primary",
-							)}
+			<AlertDialog
+				open={confirm !== null}
+				onOpenChange={(open) => {
+					if (!open) setConfirm(null);
+				}}
+			>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>{confirm?.title}</AlertDialogTitle>
+						<AlertDialogDescription>
+							{confirm?.description}
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogCancel>Batal</AlertDialogCancel>
+						<AlertDialogAction
+							onClick={() => {
+								confirm?.onConfirm();
+								setConfirm(null);
+							}}
 						>
-							<span>{item.label}</span>
-							{item.slug === section && (
-								<span className="shrink-0 text-xs">Aktif</span>
-							)}
-						</div>
-					))}
-				</div>
-			</section>
+							{confirm?.actionLabel}
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
 		</div>
 	);
 }

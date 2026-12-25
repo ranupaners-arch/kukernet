@@ -1,12 +1,15 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { ShowKukerKey } from "~/components/dashboard/kukerkey/show-kukerkey";
-import { isKukerKeySection, type KukerKeySection } from "~/lib/kuker-sections";
+import {
+	type KukerKeySection,
+	resolveKukerKeySection,
+} from "~/lib/kuker-sections";
 
 export const Route = createFileRoute("/dashboard/kukerkey")({
 	validateSearch: (
 		search: Record<string, unknown>,
 	): { section?: KukerKeySection } => ({
-		section: isKukerKeySection(search.section) ? search.section : undefined,
+		section: resolveKukerKeySection(search.section),
 	}),
 	beforeLoad: async ({ context }) => {
 		const user = await context.trpc.user.get.fetch().catch(() => null);

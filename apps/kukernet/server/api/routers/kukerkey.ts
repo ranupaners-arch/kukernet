@@ -12,11 +12,8 @@ const sections = [
 	"ringkasan",
 	"user",
 	"model-provider",
-	"harga",
-	"paket-kuota",
 	"pembayaran",
 	"usage-margin",
-	"support",
 	"pengaturan",
 ] as const;
 

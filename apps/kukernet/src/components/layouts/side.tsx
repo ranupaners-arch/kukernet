@@ -574,7 +574,7 @@ function findActiveNavItem(
 	navItems: NavItem[],
 	pathname: string,
 	searchStr?: string,
-): SingleNavItem | undefined {
+): { item: SingleNavItem; parentTitle?: string } | undefined {
 	const found = navItems.find((item) =>
 		item.isSingle !== false
 			? isActiveRoute({
@@ -593,18 +593,20 @@ function findActiveNavItem(
 				),
 	);
 
-	if (found?.isSingle !== false) {
-		return found;
+	if (!found) return undefined;
+	if (found.isSingle !== false) {
+		return { item: found };
 	}
 
-	return found?.items.find((subItem) =>
+	const subItem = found.items.find((entry) =>
 		isActiveRoute({
-			itemUrl: subItem.url,
+			itemUrl: entry.url,
 			pathname,
 			searchStr,
-			itemSearch: subItem.search,
+			itemSearch: entry.search,
 		}),
 	);
+	return subItem ? { item: subItem, parentTitle: found.title } : undefined;
 }
 
 function SidebarNavItem({
@@ -650,7 +652,7 @@ function SidebarNavItem({
 					<SidebarMenuButton
 						asChild
 						tooltip={item.title}
-						className={cn(isActive && "bg-border")}
+						className={cn(isActive && "bg-primary/15 font-medium text-primary")}
 					>
 						<Link
 							to={item.url}
@@ -688,7 +690,10 @@ function SidebarNavItem({
 											<SidebarMenuSubButton
 												asChild
 												isActive={isSubActive}
-												className={cn(isSubActive && "bg-border")}
+												className={cn(
+													isSubActive &&
+														"bg-primary/15 font-medium text-primary",
+												)}
 											>
 												<Link
 													to={subItem.url}
@@ -1142,11 +1147,12 @@ export default function Page({ children }: Props) {
 		whitelabeling,
 	});
 
-	const activeItem = findActiveNavItem(
+	const activeNav = findActiveNavItem(
 		[...filteredHome, ...filteredSettings],
 		pathname,
 		searchStr,
 	);
+	const activeItem = activeNav?.item;
 
 	if (!isLoaded) {
 		return <div className="w-full h-screen bg-background" />; // Placeholder mientras se carga
@@ -1271,7 +1277,9 @@ export default function Page({ children }: Props) {
 													search={activeItem?.search}
 													className="flex items-center gap-1.5"
 												>
-													{activeItem?.title}
+													{activeNav?.parentTitle
+														? `${activeNav.parentTitle} / ${activeItem?.title}`
+														: activeItem?.title}
 												</Link>
 											</BreadcrumbLink>
 										</BreadcrumbItem>
