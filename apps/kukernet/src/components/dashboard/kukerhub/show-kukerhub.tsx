@@ -350,14 +350,6 @@ export function ShowKukerHub({
 				</h1>
 				<Badge variant="secondary">Lokal</Badge>
 			</div>
-			{section === "ringkasan" && (
-				<p className="mt-1 max-w-xl text-sm leading-5 text-muted-foreground">
-					Data pelanggan, paket, layanan, domain, tagihan, dan pemakaian
-					dikelola di database KukerNet. Cek domain lewat RDAP registry asli,
-					provisioning container lewat KukerNet sendiri; pembelian domain belum
-					tersambung registrar.
-				</p>
-			)}
 		</header>
 	);
 
@@ -406,7 +398,7 @@ export function ShowKukerHub({
 						</CardHeader>
 						<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
 							{d.services.length === 0 ? (
-								<Empty text="Belum ada layanan. Buat pelanggan dan paket dulu, lalu layanan." />
+								<Empty text="Belum ada layanan." />
 							) : (
 								d.services.slice(0, 5).map((x) => (
 									<div
@@ -435,8 +427,8 @@ export function ShowKukerHub({
 							<p>{d.stats.openTickets} tiket support belum selesai.</p>
 							<p className="text-muted-foreground">
 								{s.payment.configured
-									? `QRIS Sumopod ${s.payment.environment} tersambung, tagihan bisa dibayar lewat QRIS. ${s.provisioning.health.note}`
-									: `QRIS Sumopod belum dikonfigurasi, isi kuncinya di section QRIS Sumopod. ${s.provisioning.health.note}`}
+									? `QRIS Sumopod ${s.payment.environment} tersambung.`
+									: "QRIS Sumopod belum dikonfigurasi. Isi kunci di Pengaturan."}
 							</p>
 						</CardContent>
 					</Card>
@@ -502,7 +494,7 @@ export function ShowKukerHub({
 													setConfirm({
 														title: `Nonaktifkan ${c.name}?`,
 														description:
-															"Pelanggan ditandai nonaktif. Datanya tidak dihapus dan bisa diaktifkan lagi.",
+															"Ditandai nonaktif, data tetap, bisa diaktifkan lagi.",
 														actionLabel: "Nonaktifkan",
 														onConfirm: toggle,
 													});
@@ -518,7 +510,7 @@ export function ShowKukerHub({
 												setConfirm({
 													title: `Hapus pelanggan ${c.name}?`,
 													description:
-														"Catatan pelanggan dihapus permanen. Pelanggan yang masih punya layanan tidak bisa dihapus.",
+														"Dihapus permanen. Yang masih punya layanan tidak bisa dihapus.",
 													actionLabel: "Hapus",
 													onConfirm: () => customerDelete.mutate({ id: c.id }),
 												})
@@ -688,7 +680,7 @@ export function ShowKukerHub({
 													setConfirm({
 														title: `Nonaktifkan paket ${p.name}?`,
 														description:
-															"Paket ditandai nonaktif. Layanan yang sudah memakai paket ini tidak berubah.",
+															"Ditandai nonaktif. Layanan pemakai tidak berubah.",
 														actionLabel: "Nonaktifkan",
 														onConfirm: toggle,
 													});
@@ -704,7 +696,7 @@ export function ShowKukerHub({
 												setConfirm({
 													title: `Hapus paket ${p.name}?`,
 													description:
-														"Paket dihapus permanen. Paket yang masih dipakai layanan tidak bisa dihapus.",
+														"Dihapus permanen. Yang masih dipakai layanan tidak bisa dihapus.",
 													actionLabel: "Hapus",
 													onConfirm: () => planDelete.mutate({ id: p.id }),
 												})
@@ -845,10 +837,7 @@ export function ShowKukerHub({
 				<Card>
 					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 						<CardTitle>Layanan ({d.services.length})</CardTitle>
-						<CardDescription>
-							Provisioning membuat container KukerNet untuk layanan ini.{" "}
-							{s.provisioning.health.note}
-						</CardDescription>
+						<CardDescription>{s.provisioning.health.note}</CardDescription>
 					</CardHeader>
 					<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
 						{d.services.length === 0 ? (
@@ -927,7 +916,7 @@ export function ShowKukerHub({
 														setConfirm({
 															title: `Terminate container ${x.label}?`,
 															description:
-																"Container pelanggan dihapus dari KukerNet. Catatan layanan, tagihan, dan pemakaian tetap ada.",
+																"Container dihapus. Catatan layanan/tagihan/pemakaian tetap.",
 															actionLabel: "Terminate",
 															onConfirm: () =>
 																serviceProvision.mutate({
@@ -951,7 +940,7 @@ export function ShowKukerHub({
 														setConfirm({
 															title: `Hentikan layanan ${x.label}?`,
 															description:
-																"Status layanan dicatat berhenti. Container tidak otomatis dihapus, pakai Terminate untuk itu.",
+																"Dicatat berhenti. Container tidak ikut terhapus.",
 															actionLabel: "Berhenti",
 															onConfirm: () =>
 																serviceStatus.mutate({
@@ -995,7 +984,7 @@ export function ShowKukerHub({
 												setConfirm({
 													title: `Hapus layanan ${x.label}?`,
 													description:
-														"Catatan layanan beserta tagihan dan pemakaiannya dihapus permanen. Layanan yang masih ter-provisioning harus di-terminate dulu.",
+														"Catatan + tagihan + pemakaian dihapus permanen. Terminate dulu bila masih ter-provisioning.",
 													actionLabel: "Hapus",
 													onConfirm: () => serviceDelete.mutate({ id: x.id }),
 												})
@@ -1119,9 +1108,7 @@ export function ShowKukerHub({
 					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 						<CardTitle>Cek ketersediaan domain (RDAP)</CardTitle>
 						<CardDescription>
-							Dicek langsung ke RDAP registry asli, tanpa akun registrar.
-							Pembelian dan transfer domain belum tersambung, jadi domain yang
-							tersedia tetap harus dibeli di registrar pilihanmu.
+							Pembelian/transfer belum tersambung, beli manual di registrar.
 						</CardDescription>
 					</CardHeader>
 					<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
@@ -1179,9 +1166,8 @@ export function ShowKukerHub({
 									{domainCheckResult.note}
 								</p>
 								<p className="mt-1 text-xs text-muted-foreground">
-									Sumber RDAP registry, dicek{" "}
-									{fmtDate(domainCheckResult.checkedAt)}. Pembelian belum
-									tersambung di KukerHub.
+									RDAP · {fmtDate(domainCheckResult.checkedAt)} · pembelian
+									belum tersambung.
 								</p>
 							</div>
 						) : null}
@@ -1191,10 +1177,6 @@ export function ShowKukerHub({
 					<Card>
 						<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 							<CardTitle>Domain tercatat ({d.domains.length})</CardTitle>
-							<CardDescription>
-								Domain milik pelanggan yang dicatat di sini. Cek RDAP per domain
-								mengisi registrar dan tanggal kedaluwarsa dari registry.
-							</CardDescription>
 						</CardHeader>
 						<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
 							{d.domains.length === 0 ? (
@@ -1264,7 +1246,7 @@ export function ShowKukerHub({
 													setConfirm({
 														title: `Hapus catatan domain ${x.domain}?`,
 														description:
-															"Hanya catatan di KukerHub yang dihapus, domain aslinya di registrar tidak berubah.",
+															"Hanya catatan KukerHub. Domain di registrar tidak berubah.",
 														actionLabel: "Hapus",
 														onConfirm: () => domainDelete.mutate({ id: x.id }),
 													})
@@ -1365,8 +1347,8 @@ export function ShowKukerHub({
 						<CardTitle>Tagihan ({d.invoices.length})</CardTitle>
 						<CardDescription>
 							{s.payment.configured
-								? `QRIS Sumopod ${s.payment.environment} tersambung. Tagihan lunas otomatis lewat webhook.`
-								: "QRIS Sumopod belum dikonfigurasi. Isi kuncinya di section QRIS Sumopod, sementara itu pembayaran dicatat manual."}
+								? `QRIS Sumopod ${s.payment.environment} tersambung.`
+								: "QRIS belum dikonfigurasi, pembayaran manual. Isi kunci di Pengaturan."}
 						</CardDescription>
 					</CardHeader>
 					<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
@@ -1403,7 +1385,7 @@ export function ShowKukerHub({
 													</Button>
 													{!s.payment.configured && (
 														<span className="text-xs text-muted-foreground">
-															Isi kunci QRIS dulu di section QRIS Sumopod.
+															Isi kunci QRIS di Pengaturan dulu.
 														</span>
 													)}
 												</span>
@@ -1446,7 +1428,7 @@ export function ShowKukerHub({
 															setConfirm({
 																title: `Hapus tagihan ${fmtIdr(x.amountRupiah)}?`,
 																description:
-																	"Tagihan yang belum dibayar dihapus permanen. Tagihan lunas tidak bisa dihapus.",
+																	"Dihapus permanen. Tagihan lunas tidak bisa dihapus.",
 																actionLabel: "Hapus",
 																onConfirm: () =>
 																	invoiceDelete.mutate({ id: x.id }),
@@ -1604,7 +1586,7 @@ export function ShowKukerHub({
 					{d.services.length === 0 ? (
 						<Card>
 							<CardContent className="p-4">
-								<Empty text="Belum ada layanan untuk dicatat pemakaiannya." />
+								<Empty text="Belum ada layanan." />
 							</CardContent>
 						</Card>
 					) : (
@@ -1731,9 +1713,7 @@ export function ShowKukerHub({
 						<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 							<CardTitle>Catatan pemakaian ({d.metering.length})</CardTitle>
 							<CardDescription>
-								Entri per layanan per periode dijumlahkan kolektor metering
-								menjadi grafik dan status kuota di atas. Sumber pemakaian
-								otomatis belum tersambung, angka dicatat manual.
+								Sumber otomatis belum tersambung, dicatat manual.
 							</CardDescription>
 						</CardHeader>
 						<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
@@ -1778,7 +1758,7 @@ export function ShowKukerHub({
 												onClick={() =>
 													setConfirm({
 														title: "Hapus catatan pemakaian?",
-														description: `Catatan ${serviceLabel(m.serviceId)} periode ${m.period} dihapus dan agregasi kuota dihitung ulang.`,
+														description: `Catatan ${serviceLabel(m.serviceId)} ${m.period} dihapus, kuota dihitung ulang.`,
 														actionLabel: "Hapus",
 														onConfirm: () =>
 															meteringDelete.mutate({ id: m.id }),
@@ -2058,35 +2038,27 @@ export function ShowKukerHub({
 		);
 	} else {
 		const rows: Array<[string, boolean, string]> = [
-			[
-				"Paymenter",
-				s.paymenterConfigured,
-				"Order dan tagihan pelanggan belum lewat Paymenter.",
-			],
+			["Paymenter", s.paymenterConfigured, ""],
 			[
 				"QRIS Sumopod",
 				s.sumopodQrisConfigured,
-				`Lingkungan ${s.payment.environment} · webhook secret ${s.payment.webhookSecretConfigured ? "terisi" : "belum diisi"} · webhook token ${s.payment.webhookTokenConfigured ? "terisi" : "belum diisi"}. ${s.payment.configured ? "Buat QRIS dari section Tagihan; lunas otomatis lewat webhook /api/webhooks/sumopod." : "Isi kunci QRIS di form Konfigurasi QRIS Sumopod di halaman ini."}`,
+				`${s.payment.environment} · secret ${s.payment.webhookSecretConfigured ? "terisi" : "belum diisi"} · token ${s.payment.webhookTokenConfigured ? "terisi" : "belum diisi"}${s.payment.configured ? "" : " · isi kunci di form ini"}`,
 			],
 			[
 				"Provisioning container KukerNet",
 				s.provisioning.health.connected,
-				`Adapter ${s.provisioning.adapter}: create, suspend, unsuspend, terminate container per layanan dari section Layanan. ${s.provisioning.health.note}`,
+				s.provisioning.health.note,
 			],
-			[
-				"Cek domain RDAP",
-				s.rdapCheckConnected,
-				"Ketersediaan, registrar, dan kedaluwarsa domain dicek langsung ke RDAP registry asli dari section Domain, tanpa akun registrar.",
-			],
+			["Cek domain RDAP", s.rdapCheckConnected, ""],
 			[
 				"Pembelian domain",
 				s.domainPurchaseConnected,
-				"Belum tersambung. Butuh akun registrar (mis. Cloudflare Registrar atau reseller API) beserta saldo dan kredensial API-nya; sampai itu ada, domain tersedia dibeli manual di registrar.",
+				"Butuh akun registrar + saldo + kredensial API. Sementara beli manual.",
 			],
 			[
 				"Metering otomatis",
 				false,
-				"Pemakaian dicatat manual per layanan per periode, lalu kolektor metering mengagregasi jadi grafik dan peringatan kuota di section Kuota & Metering. Sumber otomatis dari container belum tersambung.",
+				"Catatan manual. Sumber otomatis belum tersambung.",
 			],
 		];
 		const payEnv = get("payEnv", s.payment.environment);
@@ -2096,8 +2068,8 @@ export function ShowKukerHub({
 					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 						<CardTitle>Konfigurasi QRIS Sumopod</CardTitle>
 						<CardDescription>
-							Kunci disimpan terenkripsi di database server dan tidak pernah
-							ditampilkan lagi. Kosongkan kolom untuk mempertahankan nilai lama.
+							Kunci terenkripsi, tidak ditampilkan lagi. Kosongkan kolom = nilai
+							lama.
 						</CardDescription>
 					</CardHeader>
 					<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
@@ -2129,8 +2101,7 @@ export function ShowKukerHub({
 						</Field>
 						{payEnv === "live" ? (
 							<p className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
-								Peringatan: lingkungan live memakai uang asli. Pastikan kunci
-								yang ditempel adalah kunci live dan webhook sudah diarahkan ke
+								Live = uang asli. Pastikan kunci live dan webhook ke
 								/api/webhooks/sumopod.
 							</p>
 						) : null}
@@ -2184,7 +2155,7 @@ export function ShowKukerHub({
 									setConfirm({
 										title: "Hapus konfigurasi QRIS?",
 										description:
-											"Kunci QRIS yang tersimpan tidak bisa dilihat lagi nilainya. Setelah dihapus, tagihan tidak bisa dibayar lewat QRIS sampai kunci ditempel ulang.",
+											"Nilai kunci tidak bisa dilihat lagi. QRIS mati sampai kunci ditempel ulang.",
 										actionLabel: "Hapus konfigurasi",
 										onConfirm: () => paymentConfigDelete.mutate(),
 									})
@@ -2201,10 +2172,6 @@ export function ShowKukerHub({
 				<Card>
 					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 						<CardTitle>Status sambungan</CardTitle>
-						<CardDescription>
-							Sambungan yang sudah jalan dan yang masih menunggu input dari
-							luar.
-						</CardDescription>
 					</CardHeader>
 					<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
 						{rows.map(([label, ready, note], i) => (
@@ -2213,7 +2180,9 @@ export function ShowKukerHub({
 								<div className="flex items-center justify-between gap-3 py-3">
 									<div className="min-w-0">
 										<p className="text-sm font-medium">{label}</p>
-										<p className="text-xs text-muted-foreground">{note}</p>
+										{note ? (
+											<p className="text-xs text-muted-foreground">{note}</p>
+										) : null}
 									</div>
 									<Badge
 										variant={ready ? "default" : "outline"}
@@ -2230,11 +2199,8 @@ export function ShowKukerHub({
 					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 						<CardTitle>Keamanan endpoint publik</CardTitle>
 						<CardDescription>
-							Webhook Sumopod dibatasi 60 permintaan/menit per IP dan tanda
-							tangannya wajib valid; cek domain dibatasi 30/menit. Path umpan
-							(honeypot) seperti file env dan login admin palsu hanya mencatat
-							pemindainya, tidak menyentuh data. Serangan terbaru tercatat di
-							bawah ini.
+							Webhook 60/menit per IP, tanda tangan wajib valid. Cek domain
+							30/menit. Honeypot hanya mencatat pemindai.
 						</CardDescription>
 					</CardHeader>
 					<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">

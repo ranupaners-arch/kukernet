@@ -160,9 +160,8 @@ export function UserActions({
 					<DialogHeader>
 						<DialogTitle>Ubah saldo {user.name || user.email}</DialogTitle>
 						<DialogDescription>
-							Saldo sekarang {fmtIdr(user.balanceIdr)}. Isi jumlah positif untuk
-							menambah, negatif untuk mengurangi. Tercatat di ledger adapter dan
-							audit.
+							Saldo {fmtIdr(user.balanceIdr)}. Positif menambah, negatif
+							mengurangi.
 						</DialogDescription>
 					</DialogHeader>
 					<div className="flex flex-col gap-3">
@@ -210,8 +209,8 @@ export function UserActions({
 				}
 				description={
 					user.disabled
-						? "Pengguna bisa login dan memakai API key lagi."
-						: "Pengguna tidak bisa login, sesi dicabut, dan API key ditolak. Saldo dan data tetap tersimpan di adapter."
+						? "Bisa login dan pakai API key lagi."
+						: "Login dan API key ditolak, sesi dicabut. Saldo/data tetap."
 				}
 				disabled={status.isPending}
 				variant={user.disabled ? "outline" : "destructive"}
@@ -259,7 +258,7 @@ export function ModelActions({
 					<DialogHeader>
 						<DialogTitle>Markup {model.slug}</DialogTitle>
 						<DialogDescription>
-							Harga jual dihitung adapter dari modal upstream. Modal input{" "}
+							Modal input{" "}
 							{model.costInputIdr != null
 								? `${fmtIdr(model.costInputIdr)} / 1M`
 								: "belum diketahui"}
@@ -281,7 +280,7 @@ export function ModelActions({
 						<ConfirmButton
 							label="Simpan markup"
 							title="Konfirmasi markup model"
-							description={`Markup ${model.slug} menjadi ${markup}% di atas modal. Harga jual pelanggan berubah seketika di adapter.`}
+							description={`Markup ${model.slug} ${markup}% di atas modal. Harga jual berubah seketika.`}
 							confirmLabel="Ya, simpan"
 							disabled={update.isPending || markup === ""}
 							variant="default"
@@ -300,8 +299,8 @@ export function ModelActions({
 				title={`${model.active ? "Nonaktifkan" : "Aktifkan"} ${model.slug}?`}
 				description={
 					model.active
-						? "Model hilang dari katalog pelanggan dan request ditolak adapter."
-						: "Model tampil lagi di katalog pelanggan dengan harga jual adapter."
+						? "Hilang dari katalog, request ditolak."
+						: "Tampil lagi di katalog."
 				}
 				disabled={update.isPending}
 				onConfirm={() =>
@@ -348,8 +347,7 @@ export function PackageForm({ pkg, enabled }: { pkg?: Pkg; enabled: boolean }) {
 						{pkg ? `Ubah ${pkg.name}` : "Paket token baru"}
 					</DialogTitle>
 					<DialogDescription>
-						Paket milik adapter. Perubahan harga tidak mengubah paket yang sudah
-						dibeli pelanggan.
+						Harga baru tidak mengubah paket yang sudah dibeli.
 					</DialogDescription>
 				</DialogHeader>
 				<div className="grid gap-3 sm:grid-cols-2">
@@ -491,8 +489,8 @@ export function ProviderActions({
 					title={`Buat channel AxonHub ${provider.name}?`}
 					description={
 						provider.keyConfigured
-							? `Key ${provider.keyHint} terisi di server adapter. Channel dibuat dari katalog model provider ini dan diaktifkan; failover antar channel ditangani AxonHub.`
-							: `Key ${provider.keyHint} belum diset di server adapter, jadi channel belum bisa dibuat dan provider ini belum tersambung.`
+							? `Key ${provider.keyHint} terisi. Channel dibuat dan diaktifkan.`
+							: `Key ${provider.keyHint} belum diset. Channel belum bisa dibuat.`
 					}
 					confirmLabel="Ya, buat channel"
 					disabled={provision.isPending}
@@ -554,7 +552,7 @@ export function PaymentActions({
 					<ConfirmButton
 						label="Tandai lunas"
 						title={`Tandai lunas ${payment.orderId}?`}
-						description={`Saldo ${payment.email} ditambah ${fmtIdr(payment.amountIdr)} lewat ledger adapter, sekali saja. Lakukan hanya bila pembayaran QRIS benar-benar masuk.`}
+						description={`Saldo ${payment.email} +${fmtIdr(payment.amountIdr)}, sekali saja. Pastikan QRIS benar-benar masuk.`}
 						confirmLabel="Ya, tandai lunas"
 						disabled={markPaid.isPending}
 						onConfirm={() =>
@@ -653,7 +651,7 @@ export function TicketActions({
 				<ConfirmButton
 					label="Tutup"
 					title="Tutup tiket ini?"
-					description="Tiket ditandai selesai di adapter. Pelanggan bisa membuka tiket baru bila perlu."
+					description="Tiket ditandai selesai."
 					disabled={status.isPending}
 					onConfirm={() => status.mutate({ id: ticket.id, status: "closed" })}
 				/>
@@ -711,10 +709,7 @@ export function MarketingActions({ data }: { data: Dashboard }) {
 				<DialogContent>
 					<DialogHeader>
 						<DialogTitle>Kupon saldo baru</DialogTitle>
-						<DialogDescription>
-							Pelanggan menebus kode ini sekali per akun, saldo masuk lewat
-							ledger adapter.
-						</DialogDescription>
+						<DialogDescription>Sekali per akun.</DialogDescription>
 					</DialogHeader>
 					<div className="grid gap-3 sm:grid-cols-3">
 						<Field label="Kode">
@@ -771,9 +766,7 @@ export function MarketingActions({ data }: { data: Dashboard }) {
 				<DialogContent>
 					<DialogHeader>
 						<DialogTitle>Pengumuman baru</DialogTitle>
-						<DialogDescription>
-							Tampil ke pelanggan lewat API adapter.
-						</DialogDescription>
+						<DialogDescription>Tampil ke pelanggan.</DialogDescription>
 					</DialogHeader>
 					<div className="flex flex-col gap-3">
 						<Field label="Judul">
@@ -888,9 +881,7 @@ export function PlaygroundSection({ data }: { data: Dashboard }) {
 				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 					<CardTitle>Playground</CardTitle>
 					<CardDescription>
-						Playground berjalan lewat adapter router sendiri. Sambungkan adapter
-						di Pengaturan dulu; mode legacy SumoRouter baca-saja tidak memakai
-						key pelanggan.
+						Adapter belum tersambung. Sambungkan di Pengaturan.
 					</CardDescription>
 				</CardHeader>
 			</Card>
@@ -903,10 +894,9 @@ export function PlaygroundSection({ data }: { data: Dashboard }) {
 				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 					<CardTitle>Playground</CardTitle>
 					<CardDescription>
-						Chat lewat AxonHub dengan key playground adapter. Biaya ditanggung
-						owner dan tercatat di log adapter, saldo pelanggan tidak bergerak.
+						Biaya owner, saldo pelanggan tidak bergerak.
 						{data.settings && !data.settings.playgroundConfigured
-							? " Key playground belum diset di server adapter (KUKERKEY_PLAYGROUND_AXONHUB_KEY)."
+							? " Key playground belum diset (KUKERKEY_PLAYGROUND_AXONHUB_KEY)."
 							: ""}
 					</CardDescription>
 				</CardHeader>
@@ -1021,8 +1011,7 @@ export function FreeQuotaSection({ data }: { data: Dashboard }) {
 				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 					<CardTitle>Kuota Token Gratis</CardTitle>
 					<CardDescription>
-						Kuota gratis milik adapter. Sambungkan adapter di Pengaturan dulu;
-						mode legacy tidak punya endpoint kuota.
+						Adapter belum tersambung. Sambungkan di Pengaturan.
 					</CardDescription>
 				</CardHeader>
 			</Card>
@@ -1055,8 +1044,7 @@ export function FreeQuotaSection({ data }: { data: Dashboard }) {
 				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 					<CardTitle>Aturan kuota gratis</CardTitle>
 					<CardDescription>
-						Urutan hak pakai adapter: model Rp0, kuota gratis, paket, lalu
-						saldo.
+						Urutan: model Rp0 → kuota gratis → paket → saldo.
 					</CardDescription>
 				</CardHeader>
 				<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
@@ -1103,9 +1091,6 @@ export function FreeQuotaSection({ data }: { data: Dashboard }) {
 			<Card>
 				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 					<CardTitle>Pengguna</CardTitle>
-					<CardDescription>
-						Sisa kuota hari ini per pengguna dari log adapter.
-					</CardDescription>
 				</CardHeader>
 				<CardContent className="p-0">
 					<div className="overflow-x-auto">
@@ -1170,8 +1155,7 @@ export function MonitorSection({ data }: { data: Dashboard }) {
 				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 					<CardTitle>Monitor Model</CardTitle>
 					<CardDescription>
-						Monitor membaca log adapter dan channel AxonHub. Sambungkan adapter
-						di Pengaturan dulu.
+						Adapter belum tersambung. Sambungkan di Pengaturan.
 					</CardDescription>
 				</CardHeader>
 			</Card>
@@ -1212,8 +1196,7 @@ export function MonitorSection({ data }: { data: Dashboard }) {
 				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 					<CardTitle>Channel AxonHub</CardTitle>
 					<CardDescription>
-						Channel yang benar-benar ada di AxonHub. Provider menunggu key belum
-						punya channel dan tidak diklaim tersambung.
+						{fmtNum(monitor.channels.length)} channel.
 					</CardDescription>
 				</CardHeader>
 				<CardContent className="p-0">
@@ -1265,9 +1248,7 @@ export function MonitorSection({ data }: { data: Dashboard }) {
 			<Card>
 				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 					<CardTitle>Kesehatan model</CardTitle>
-					<CardDescription>
-						Request, error, dan latensi rata-rata 7 hari dari log adapter.
-					</CardDescription>
+					<CardDescription>7 hari terakhir.</CardDescription>
 				</CardHeader>
 				<CardContent className="p-0">
 					<div className="overflow-x-auto">
@@ -1348,7 +1329,7 @@ export function AdapterSettingsSection({ data }: { data: Dashboard }) {
 	const sync = api.kukerkey.modelSyncFromUpstream.useMutation({
 		onSuccess: () => {
 			invalidate();
-			setMsg("Katalog modal tersinkron, harga jual dihitung markup adapter.");
+			setMsg("Katalog tersinkron.");
 		},
 		onError: (e) => setMsg(e.message),
 	});
@@ -1361,12 +1342,12 @@ export function AdapterSettingsSection({ data }: { data: Dashboard }) {
 					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 						<CardTitle>Katalog dan harga jual</CardTitle>
 						<CardDescription>
-							Sumber katalog {settings.catalog.source}
+							{settings.catalog.source}
 							{settings.catalog.generatedAt
 								? ` · ${fmtDate(settings.catalog.generatedAt)}`
-								: ""}
-							. {fmtNum(settings.catalog.activeModels)} model aktif dari{" "}
-							{fmtNum(settings.catalog.models)},{" "}
+								: ""}{" "}
+							· {fmtNum(settings.catalog.activeModels)}/
+							{fmtNum(settings.catalog.models)} aktif ·{" "}
 							{fmtNum(settings.catalog.missingCost)} tanpa modal (tidak dijual).
 						</CardDescription>
 					</CardHeader>
@@ -1382,7 +1363,7 @@ export function AdapterSettingsSection({ data }: { data: Dashboard }) {
 							<ConfirmButton
 								label="Simpan markup"
 								title="Konfirmasi markup bawaan"
-								description={`Harga jual semua model hasil sinkron dihitung modal + ${markup}%, kecuali model dengan markup sendiri.`}
+								description={`Harga jual = modal + ${markup}%, kecuali markup sendiri.`}
 								confirmLabel="Ya, simpan"
 								disabled={update.isPending}
 								variant="default"
@@ -1393,7 +1374,7 @@ export function AdapterSettingsSection({ data }: { data: Dashboard }) {
 							<ConfirmButton
 								label="Sinkron katalog modal"
 								title="Sinkron katalog dari upstream?"
-								description="Modal model dibaca dari katalog upstream legacy (baca-saja), lalu harga jual dihitung ulang adapter dengan markup sendiri. Tidak ada tulis ke SumoRouter."
+								description="Modal dari upstream legacy (baca-saja), harga jual dihitung ulang. Tidak ada tulis ke SumoRouter."
 								confirmLabel="Ya, sinkron"
 								disabled={sync.isPending}
 								onConfirm={() => sync.mutate({ markupPercent: Number(markup) })}
@@ -1407,9 +1388,6 @@ export function AdapterSettingsSection({ data }: { data: Dashboard }) {
 				<Card>
 					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 						<CardTitle>Pembayaran dan playground</CardTitle>
-						<CardDescription>
-							QRIS Sumopod hanya pembayaran; saldo dan ledger milik adapter.
-						</CardDescription>
 					</CardHeader>
 					<CardContent className="flex flex-col p-4 pt-0 sm:p-6 sm:pt-0">
 						<SettingLine

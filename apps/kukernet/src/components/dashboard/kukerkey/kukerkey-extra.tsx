@@ -98,12 +98,6 @@ export function NotConnected({
 				</div>
 				<CardDescription className="leading-5">{reason}</CardDescription>
 			</CardHeader>
-			<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
-				<p className="text-sm text-muted-foreground">
-					Halaman ini kerangka jujur, tidak ada data palsu. Pengelolaannya tetap
-					di dashboard SumoRouter sampai sambungannya ada.
-				</p>
-			</CardContent>
 		</Card>
 	);
 }
@@ -136,10 +130,7 @@ export function PaketSection({ data }: { data: Dashboard }) {
 		<div className="flex flex-col gap-4">
 			<PartError message={data.errors.packages} />
 			{isAdapter(data) && (
-				<div className="flex flex-wrap items-center justify-between gap-2">
-					<p className="text-sm text-muted-foreground">
-						Paket token milik adapter, dijual dari saldo pelanggan.
-					</p>
+				<div className="flex flex-wrap items-center justify-end gap-2">
 					<PackageForm enabled={isAdapter(data)} />
 				</div>
 			)}
@@ -169,9 +160,7 @@ export function PaketSection({ data }: { data: Dashboard }) {
 				))}
 			</div>
 			{(data.packages?.length ?? 0) === 0 && (
-				<p className="text-sm text-muted-foreground">
-					Belum ada paket token tercatat.
-				</p>
+				<p className="text-sm text-muted-foreground">Belum ada paket.</p>
 			)}
 		</div>
 	);
@@ -191,7 +180,7 @@ export function VirtualKeysSection({ data }: { data: Dashboard }) {
 			<PartError message={data.errors.virtualKeys} />
 			<SectionCard
 				title="Virtual Keys"
-				description={`${fmtNum(keys.length)} dari ${fmtNum(data.virtualKeys?.length ?? 0)} key. Hanya prefix ter-mask yang ditampilkan.`}
+				description={`${fmtNum(keys.length)} dari ${fmtNum(data.virtualKeys?.length ?? 0)} key · prefix ter-mask.`}
 				search={
 					<Input
 						className="mt-2 max-w-sm"
@@ -264,8 +253,8 @@ export function ProviderSection({ data }: { data: Dashboard }) {
 				title="Provider"
 				description={
 					isAdapter(data)
-						? `${fmtNum(data.providers?.length ?? 0)} channel AxonHub disiapkan dari daftar provider KukerKey. Sumopod upstream terbukti; provider lain menunggu key provider dan belum diklaim tersambung.`
-						: `${fmtNum(data.providers?.length ?? 0)} provider legacy SumoRouter, baca-saja.`
+						? `${fmtNum(data.providers?.length ?? 0)} provider · Sumopod terbukti, lain menunggu key.`
+						: `${fmtNum(data.providers?.length ?? 0)} provider legacy, baca-saja.`
 				}
 			>
 				<div className="overflow-x-auto">
@@ -342,7 +331,7 @@ export function ProviderSection({ data }: { data: Dashboard }) {
 			</SectionCard>
 			{isAdapter(data) && data.excludedProviders.length > 0 && (
 				<p className="text-sm text-muted-foreground">
-					Sengaja tidak dipakai:{" "}
+					Tidak dipakai:{" "}
 					{data.excludedProviders
 						.map((item) => `${item.slug} (${item.reason})`)
 						.join("; ")}
@@ -366,7 +355,7 @@ export function RequestLogsSection({ data }: { data: Dashboard }) {
 			<PartError message={data.errors.logs} />
 			<SectionCard
 				title="Request Logs"
-				description={`${fmtNum(logs.length)} request terakhir. Biaya user dan modal provider per request.`}
+				description={`${fmtNum(logs.length)} request terakhir.`}
 				search={
 					<Input
 						className="mt-2 max-w-sm"
@@ -445,7 +434,7 @@ export function TiketSection({ data }: { data: Dashboard }) {
 			<PartError message={data.errors.tickets} />
 			<SectionCard
 				title="Tiket Support"
-				description={`Total ${fmtNum(data.tickets?.total ?? 0)} tiket tercatat.`}
+				description={`${fmtNum(data.tickets?.total ?? 0)} tiket.`}
 			>
 				<div className="overflow-x-auto">
 					<Table>
@@ -493,9 +482,7 @@ export function TiketSection({ data }: { data: Dashboard }) {
 					</Table>
 				</div>
 				{(data.tickets?.items.length ?? 0) === 0 && (
-					<p className="p-4 text-sm text-muted-foreground">
-						Belum ada tiket support tercatat.
-					</p>
+					<p className="p-4 text-sm text-muted-foreground">Belum ada tiket.</p>
 				)}
 			</SectionCard>
 		</div>
@@ -531,7 +518,7 @@ export function MarketingSection({ data }: { data: Dashboard }) {
 					hint={`Bonus ${fmtIdr(marketing?.affiliates.bonusIdr ?? 0)}`}
 				/>
 			</div>
-			<SectionCard title="Kupon" description="Kode kupon yang terdaftar.">
+			<SectionCard title="Kupon">
 				<div className="overflow-x-auto">
 					<Table>
 						<TableHeader>
@@ -583,9 +570,7 @@ export function MarketingSection({ data }: { data: Dashboard }) {
 					</Table>
 				</div>
 				{(marketing?.coupons.length ?? 0) === 0 && (
-					<p className="p-4 text-sm text-muted-foreground">
-						Belum ada kupon tercatat.
-					</p>
+					<p className="p-4 text-sm text-muted-foreground">Belum ada kupon.</p>
 				)}
 			</SectionCard>
 			<SectionCard title="Pengumuman">
@@ -615,7 +600,7 @@ export function MarketingSection({ data }: { data: Dashboard }) {
 					))}
 					{(marketing?.announcements.length ?? 0) === 0 && (
 						<p className="text-sm text-muted-foreground">
-							Belum ada pengumuman tercatat.
+							Belum ada pengumuman.
 						</p>
 					)}
 				</div>
@@ -636,7 +621,7 @@ export function SystemLogsSection({ data }: { data: Dashboard }) {
 			<PartError message={data.errors.audit} />
 			<SectionCard
 				title="System Logs"
-				description={`${fmtNum(audit.length)} aktivitas admin terakhir dari audit log.`}
+				description={`${fmtNum(audit.length)} aktivitas admin terakhir.`}
 				search={
 					<Input
 						className="mt-2 max-w-sm"
@@ -680,7 +665,7 @@ export function SystemLogsSection({ data }: { data: Dashboard }) {
 			{data.security && (
 				<SectionCard
 					title="Keamanan adapter"
-					description={`Rate limit per IP/key, honeypot terisolasi, dan log serangan adapter. ${fmtNum(data.security.eventsTotal)} kejadian tercatat, ${fmtNum(data.security.blockedIps.length)} IP sedang diblokir sementara.`}
+					description={`${fmtNum(data.security.eventsTotal)} kejadian · ${fmtNum(data.security.blockedIps.length)} IP diblokir sementara.`}
 				>
 					<div className="flex flex-col gap-3 p-4 sm:p-6">
 						<div className="flex flex-wrap gap-1.5">
@@ -691,7 +676,7 @@ export function SystemLogsSection({ data }: { data: Dashboard }) {
 							))}
 							{data.security.eventsTotal === 0 && (
 								<span className="text-sm text-muted-foreground">
-									Belum ada kejadian keamanan tercatat.
+									Belum ada kejadian keamanan.
 								</span>
 							)}
 						</div>
@@ -786,8 +771,7 @@ export function PengaturanSistemSection({ data }: { data: Dashboard }) {
 	return (
 		<div className="flex flex-col gap-4">
 			<p className="text-sm text-muted-foreground">
-				Tampilan legacy SumoRouter baca-saja selama masa pindah. Pengaturan yang
-				berlaku untuk dashboard dan saldo ada di adapter.
+				Legacy, baca-saja. Pengaturan berlaku ada di adapter.
 			</p>
 			<div className="grid gap-4 xl:grid-cols-2">
 				<SettingsCard title="Metode login">

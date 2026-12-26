@@ -88,12 +88,12 @@ function ConnectionsCard({ data }: { data: Dashboard }) {
 			<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 				<CardTitle>Sambungan</CardTitle>
 				<CardDescription className="leading-5">
-					Status konfigurasi server. Nilai rahasia tidak pernah ditampilkan.
+					Nilai rahasia tidak ditampilkan.
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
 				<StatusRow
-					label="Adapter router sendiri (sumber utama)"
+					label="Adapter router sendiri"
 					ready={data.connections.adapterConfigured}
 				/>
 				<Separator />
@@ -102,7 +102,7 @@ function ConnectionsCard({ data }: { data: Dashboard }) {
 					ready={data.connections.legacyConfigured}
 				/>
 				<Separator />
-				<StatusRow label="Sumber data tampil" ready={data.configured} />
+				<StatusRow label="Sumber data" ready={data.configured} />
 			</CardContent>
 		</Card>
 	);
@@ -138,9 +138,8 @@ function AdapterConfigCard({ data }: { data: Dashboard }) {
 			<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 				<CardTitle>Adapter router sendiri</CardTitle>
 				<CardDescription className="leading-5">
-					Sumber utama dashboard, saldo, paket, kuota, dan harga jual. Token
-					admin adapter disimpan terenkripsi dan tidak pernah ditampilkan lagi.
-					Kosongkan kolom untuk mempertahankan nilai lama.
+					Token terenkripsi, tidak ditampilkan lagi. Kosongkan kolom = nilai
+					lama.
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
@@ -210,9 +209,8 @@ function AdapterConfigCard({ data }: { data: Dashboard }) {
 							<AlertDialogHeader>
 								<AlertDialogTitle>Hapus konfigurasi adapter?</AlertDialogTitle>
 								<AlertDialogDescription>
-									Dashboard berhenti membaca adapter dan jatuh ke legacy
-									baca-saja bila kuncinya masih ada. Data di adapter tidak
-									dihapus.
+									Dashboard jatuh ke legacy baca-saja bila kuncinya ada. Data
+									adapter tidak dihapus.
 								</AlertDialogDescription>
 							</AlertDialogHeader>
 							<AlertDialogFooter>
@@ -259,9 +257,8 @@ function AdminConfigCard({ data }: { data: Dashboard }) {
 			<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 				<CardTitle>SumoRouter legacy (baca-saja)</CardTitle>
 				<CardDescription className="leading-5">
-					Hanya fallback tampilan selama masa pindah dan sumber katalog modal
-					saat sinkron harga. Dashboard dan saldo tidak lagi bergantung ke
-					SumoRouter, dan tidak ada tulis dari KukerNet ke sana.
+					Fallback baca-saja + sumber katalog modal. Tidak ada tulis ke
+					SumoRouter.
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
@@ -331,7 +328,6 @@ function Ringkasan({ data }: { data: Dashboard }) {
 				<StatCard
 					label="Total pengguna"
 					value={fmtNum(data.users?.length ?? 0)}
-					hint="akun terdaftar"
 				/>
 				<StatCard
 					label="Request hari ini"
@@ -361,9 +357,6 @@ function Ringkasan({ data }: { data: Dashboard }) {
 					</CardHeader>
 					<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
 						<p className="text-3xl font-semibold">{fmtNum(models.length)}</p>
-						<p className="mt-1 text-sm text-muted-foreground">
-							model tampil di katalog pelanggan.
-						</p>
 					</CardContent>
 				</Card>
 				<Card>
@@ -391,26 +384,12 @@ function Ringkasan({ data }: { data: Dashboard }) {
 							</div>
 						) : (
 							<p className="text-sm text-muted-foreground">
-								Belum ada pembayaran tercatat.
+								Belum ada pembayaran.
 							</p>
 						)}
 					</CardContent>
 				</Card>
 			</div>
-			<Card>
-				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
-					<CardTitle>
-						{isAdapter(data)
-							? "Dashboard dan saldo milik adapter"
-							: "Masih membaca SumoRouter legacy"}
-					</CardTitle>
-					<CardDescription className="leading-5">
-						{isAdapter(data)
-							? "User, saldo, ledger, paket, kuota gratis, harga jual, dan dashboard dikelola adapter router sendiri. Sumopod dan provider lain hanya upstream model lewat AxonHub, QRIS Sumopod hanya pembayaran."
-							: "Adapter belum tersambung, tampilan ini baca-saja dari SumoRouter legacy. Sambungkan adapter di Pengaturan untuk mengelola saldo, paket, kuota, dan harga dari KukerNet."}
-					</CardDescription>
-				</CardHeader>
-			</Card>
 		</div>
 	);
 }
@@ -425,10 +404,8 @@ function UserSection({ data }: { data: Dashboard }) {
 					<CardTitle>Pengguna terdaftar</CardTitle>
 					<CardDescription>
 						{fmtNum(data.users?.length ?? 0)} akun
-						{isAdapter(data)
-							? " di adapter. Saldo dan status bisa diubah dari sini dengan konfirmasi."
-							: " dari SumoRouter legacy, baca-saja."}{" "}
-						API key tidak ditampilkan.
+						{isAdapter(data) ? " · adapter" : " · legacy, baca-saja"} · API key
+						disembunyikan.
 					</CardDescription>
 				</CardHeader>
 				<CardContent className="p-0 sm:p-0">
@@ -515,8 +492,7 @@ function ModelHargaSection({ data }: { data: Dashboard }) {
 					<CardTitle>Model &amp; Harga</CardTitle>
 					<CardDescription>
 						{fmtNum(models.length)} dari {fmtNum(data.models?.length ?? 0)}{" "}
-						model. Harga per 1M token: modal upstream dan harga jual adapter
-						(markup sendiri), urut dari input termurah.
+						model · harga per 1M token, urut input termurah.
 					</CardDescription>
 					<Input
 						className="mt-2 max-w-sm"
@@ -607,7 +583,7 @@ function ModelHargaSection({ data }: { data: Dashboard }) {
 					</div>
 					{models.length === 0 && (
 						<p className="p-4 text-sm text-muted-foreground">
-							Tidak ada model yang cocok dengan pencarian.
+							Tidak ada model cocok.
 						</p>
 					)}
 				</CardContent>
@@ -624,7 +600,7 @@ function PembayaranSection({ data }: { data: Dashboard }) {
 				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 					<CardTitle>Pembayaran terbaru</CardTitle>
 					<CardDescription>
-						Total {fmtNum(data.payments?.total ?? 0)} pembayaran tercatat.
+						{fmtNum(data.payments?.total ?? 0)} pembayaran.
 					</CardDescription>
 				</CardHeader>
 				<CardContent className="p-0">
@@ -680,7 +656,7 @@ function PembayaranSection({ data }: { data: Dashboard }) {
 					</div>
 					{(data.payments?.items.length ?? 0) === 0 && (
 						<p className="p-4 text-sm text-muted-foreground">
-							Belum ada pembayaran tercatat.
+							Belum ada pembayaran.
 						</p>
 					)}
 				</CardContent>
@@ -712,9 +688,6 @@ function UsageSection({ data }: { data: Dashboard }) {
 			<Card>
 				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 					<CardTitle>Model teratas</CardTitle>
-					<CardDescription>
-						Berdasarkan jumlah request tercatat.
-					</CardDescription>
 				</CardHeader>
 				<CardContent className="p-0">
 					<div className="overflow-x-auto">
@@ -787,13 +760,11 @@ export function ShowKukerKey({
 							</Badge>
 						)}
 					</div>
-					<p className="mt-1 max-w-xl text-sm leading-5 text-muted-foreground">
-						{section === "pengaturan"
-							? "Tempel kunci Admin API KukerKey di form di bawah supaya data asli tampil di KukerNet."
-							: data.configured
-								? "Data read-only dari Admin API KukerKey. Perubahan tetap dilakukan di dashboard SumoRouter."
-								: "Belum ada data yang ditampilkan."}
-					</p>
+					{section === "pengaturan" && (
+						<p className="mt-1 max-w-xl text-sm leading-5 text-muted-foreground">
+							Tempel kunci Admin API di bawah.
+						</p>
+					)}
 				</div>
 			</header>
 
@@ -819,9 +790,8 @@ export function ShowKukerKey({
 						<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 							<CardTitle>Belum dikonfigurasi</CardTitle>
 							<CardDescription className="leading-5">
-								Tempel Admin API key KukerKey untuk menampilkan data asli di
-								halaman ini. Kuncinya disimpan terenkripsi di server dan tidak
-								pernah dikirim ke browser.
+								Tempel Admin API key. Tersimpan terenkripsi, tidak dikirim ke
+								browser.
 							</CardDescription>
 						</CardHeader>
 						<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">

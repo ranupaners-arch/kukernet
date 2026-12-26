@@ -79,15 +79,11 @@ export function KukerKeyTrafficChart({
 		<Card>
 			<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 				<CardTitle>Grafik traffic {days} hari</CardTitle>
-				<CardDescription>
-					Data asli Admin API KukerKey: request dan token per hari
-					{showMoney ? ", pendapatan dan margin per hari" : ""}.
-				</CardDescription>
 			</CardHeader>
 			<CardContent className="flex flex-col gap-4 p-4 pt-0 sm:p-6 sm:pt-0">
 				{rows.length === 0 ? (
 					<p className="text-sm text-muted-foreground">
-						Belum ada data traffic tercatat dari Admin API.
+						Belum ada data traffic.
 					</p>
 				) : (
 					<>
@@ -255,9 +251,7 @@ export function KukerHubActivityChart({
 			<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 				<CardTitle>Aktivitas tercatat {days} hari</CardTitle>
 				<CardDescription>
-					Pelanggan, layanan, dan tagihan baru per hari dari data tercatat
-					KukerHub. Metering traffic otomatis belum tersambung, jadi ini bukan
-					grafik traffic jaringan.
+					Metering traffic otomatis belum tersambung.
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">

@@ -47,14 +47,10 @@ function DocCard({
 }
 
 const ENDPOINTS: [string, string, string][] = [
-	[
-		"POST",
-		"/v1/chat/completions",
-		"Chat format OpenAI, streaming SSE didukung",
-	],
-	["POST", "/v1/responses", "Responses API format OpenAI"],
-	["POST", "/v1/messages", "Messages format Anthropic, header x-api-key"],
-	["GET", "/v1/models", "Daftar model yang tersedia untuk key"],
+	["POST", "/v1/chat/completions", "Chat OpenAI, streaming SSE"],
+	["POST", "/v1/responses", "Responses OpenAI"],
+	["POST", "/v1/messages", "Messages Anthropic, x-api-key"],
+	["GET", "/v1/models", "Daftar model untuk key"],
 	["POST", "/v1/embeddings", "Embedding teks"],
 	["POST", "/v1/images/generations", "Pembuatan gambar"],
 	["POST", "/v1/audio/transcriptions", "Transkripsi audio"],
@@ -62,10 +58,10 @@ const ENDPOINTS: [string, string, string][] = [
 ];
 
 const ERRORS: [string, string][] = [
-	["401", "Key tidak ada, salah, atau sudah dicabut"],
-	["402", "Saldo habis atau paket dan kuota tidak mencukupi"],
+	["401", "Key salah/tidak ada/dicabut"],
+	["402", "Saldo/paket/kuota tidak cukup"],
 	["404", "Model atau endpoint tidak ditemukan"],
-	["429", "Melewati rate limit RPM atau TPM key"],
+	["429", "Rate limit RPM/TPM terlampaui"],
 ];
 
 export function DokumentasiSection() {
@@ -73,14 +69,13 @@ export function DokumentasiSection() {
 		<div className="flex flex-col gap-4">
 			<DocCard
 				title="Base URL dan autentikasi"
-				description="Satu key untuk semua model. Format OpenAI memakai base /v1, format Anthropic memakai root."
+				description="OpenAI: base /v1. Anthropic: root."
 			>
 				<CopyBlock
 					text={`OpenAI base URL    ${OPENAI_BASE}\nAnthropic base URL ${ANTHROPIC_BASE}\n\nAuthorization: Bearer <API_KEY>\nx-api-key: <API_KEY>   (format Anthropic)`}
 				/>
 				<p className="text-muted-foreground">
-					Key dibuat pelanggan di dashboard KukerKey, tampil utuh sekali saat
-					dibuat. Jangan menaruh key di kode publik atau repo.
+					Key tampil utuh sekali saat dibuat. Jangan taruh di kode publik/repo.
 				</p>
 			</DocCard>
 
@@ -135,51 +130,34 @@ export function DokumentasiSection() {
 
 			<DocCard
 				title="Streaming, tool calling, vision, JSON mode, reasoning"
-				description="Kemampuan mengikuti model yang dipilih, labelnya ada di halaman Model & Harga."
+				description="Sesuai label model di Model & Harga."
 			>
 				<ul className="list-disc flex flex-col gap-1 pl-5 text-muted-foreground">
 					<li>
-						Streaming: kirim <code>stream: true</code>, balasan datang sebagai
-						Server-Sent Events potongan demi potongan.
+						Streaming: <code>stream: true</code>, balasan SSE per potongan.
 					</li>
 					<li>
-						Tool calling: kirim daftar <code>tools</code>, model membalas
-						panggilan fungsi yang dijalankan aplikasi pelanggan.
+						Tool calling: kirim <code>tools</code>, model membalas panggilan
+						fungsi.
 					</li>
+					<li>Vision: model berlabel vision menerima gambar.</li>
 					<li>
-						Vision: model berlabel vision menerima gambar di isi pesan format
-						OpenAI atau Anthropic.
+						JSON mode: <code>response_format</code> pada model pendukung.
 					</li>
-					<li>
-						JSON mode: minta keluaran JSON lewat <code>response_format</code>{" "}
-						pada model yang mendukung.
-					</li>
-					<li>
-						Reasoning: model reasoning mengembalikan token berpikir, token itu
-						ikut ditagih sebagai output.
-					</li>
+					<li>Reasoning: token berpikir ditagih sebagai output.</li>
 				</ul>
 			</DocCard>
 
 			<DocCard
 				title="Penagihan dan rate limit"
-				description="Harga per 1M token input dan output, lihat halaman Model & Harga untuk angka live."
+				description="Harga per 1M token di Model & Harga."
 			>
 				<ul className="list-disc flex flex-col gap-1 pl-5 text-muted-foreground">
-					<li>
-						Token paket dipakai sebelum saldo, kuota gratis mengikuti aturan
-						paketnya.
-					</li>
-					<li>
-						Token cache ditagih mengikuti harga cache model bila provider
-						melaporkannya.
-					</li>
+					<li>Paket sebelum saldo; kuota gratis sesuai aturannya.</li>
+					<li>Cache mengikuti harga cache model bila dilaporkan provider.</li>
 					<li>Model gratis Rp0 tidak memotong saldo.</li>
-					<li>
-						Rate limit per key berupa RPM dan TPM, melewatinya membalas 429.
-						Limit key diatur saat key dibuat.
-					</li>
-					<li>Saldo habis membalas 402, top up QRIS mulai Rp10.000.</li>
+					<li>Rate limit RPM/TPM per key, lewat = 429.</li>
+					<li>Saldo habis = 402. Top up QRIS mulai Rp10.000.</li>
 				</ul>
 			</DocCard>
 
@@ -333,7 +311,7 @@ const INTEGRATIONS: Integration[] = [
 		name: "Gemini CLI",
 		kind: "Coding agent",
 		steps: [
-			"Arahkan endpoint format OpenAI ke KukerKey bila versi CLI mendukung provider kustom",
+			"Endpoint OpenAI ke KukerKey (bila CLI mendukung provider kustom)",
 			"Isi API key KukerKey dan model ID",
 		],
 		config: openAiConfig(),
@@ -439,7 +417,7 @@ export function IntegrasiSection() {
 			</div>
 			{items.length === 0 && (
 				<p className="text-sm text-muted-foreground">
-					Tidak ada integrasi yang cocok dengan pencarian.
+					Tidak ada integrasi cocok.
 				</p>
 			)}
 		</div>

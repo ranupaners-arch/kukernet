@@ -110,11 +110,11 @@ export const kukernetComposeAdapter: ProvisioningAdapter = {
 		return docker
 			? {
 					connected: true,
-					note: "Docker tersedia di server KukerNet ini, provisioning compose bisa jalan.",
+					note: "Docker tersedia.",
 				}
 			: {
 					connected: false,
-					note: "Docker tidak ditemukan di server ini, container pelanggan belum bisa dijalankan di sini. Catatan compose tetap dibuat dan statusnya jujur error sampai server tujuan punya Docker.",
+					note: "Docker tidak ditemukan di server ini, container belum bisa jalan di sini.",
 				};
 	},
 

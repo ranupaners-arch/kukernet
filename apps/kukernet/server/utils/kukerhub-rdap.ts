@@ -102,7 +102,7 @@ export async function checkDomainAvailability(
 			status: [],
 			expiresAt: null,
 			checkedAt,
-			note: "Tidak ditemukan di RDAP, kemungkinan tersedia. Kepastian hanya dari registrar saat order. Pembelian domain belum tersambung di KukerHub.",
+			note: "Tidak ditemukan di RDAP, kemungkinan tersedia. Pembelian belum tersambung.",
 			purchaseConnected: false,
 		};
 	}
@@ -126,7 +126,7 @@ export async function checkDomainAvailability(
 		status: data.status ?? [],
 		expiresAt,
 		checkedAt,
-		note: "Sudah terdaftar menurut RDAP registry.",
+		note: "Sudah terdaftar menurut RDAP.",
 		purchaseConnected: false,
 	};
 }

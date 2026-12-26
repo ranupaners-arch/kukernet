@@ -579,7 +579,7 @@ const legacyProviders = (data: unknown) =>
 		status: "legacy_sumorouter",
 		priority: 0,
 		keyConfigured: false,
-		note: "Provider di SumoRouter legacy, bukan channel AxonHub adapter.",
+		note: "Legacy SumoRouter, bukan channel AxonHub.",
 		models: [],
 	}));
 
