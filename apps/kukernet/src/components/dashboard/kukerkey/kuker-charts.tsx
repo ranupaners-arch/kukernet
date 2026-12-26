@@ -43,6 +43,7 @@ const fmtDay = (v: string) => {
 export interface KukerKeyDay {
 	bucket: string;
 	requests: number;
+	errors?: number;
 	promptTokens: number;
 	completionTokens: number;
 	revenueIdr: number;
@@ -52,11 +53,12 @@ export interface KukerKeyDay {
 const trafficConfig = {
 	requests: { label: "Request", color: "hsl(var(--chart-1))" },
 	tokens: { label: "Token", color: "hsl(var(--chart-2))" },
+	errors: { label: "Error", color: "hsl(var(--destructive))" },
 } satisfies ChartConfig;
 
 const moneyConfig = {
 	pendapatan: { label: "Pendapatan (Rp)", color: "hsl(var(--chart-1))" },
-	margin: { label: "Margin (Rp)", color: "hsl(var(--chart-2))" },
+	margin: { label: "Biaya provider (Rp)", color: "hsl(var(--chart-2))" },
 } satisfies ChartConfig;
 
 export function KukerKeyTrafficChart({
@@ -71,9 +73,10 @@ export function KukerKeyTrafficChart({
 	const rows = series.slice(-days).map((r) => ({
 		hari: fmtDay(r.bucket),
 		requests: r.requests,
+		errors: r.errors ?? 0,
 		tokens: r.promptTokens + r.completionTokens,
 		pendapatan: Math.round(r.revenueIdr),
-		margin: Math.round(r.revenueIdr - r.upstreamCostIdr),
+		margin: Math.round(r.upstreamCostIdr),
 	}));
 	return (
 		<Card>
@@ -132,6 +135,15 @@ export function KukerKeyTrafficChart({
 									isAnimationActive={false}
 								/>
 								<Area
+									yAxisId="req"
+									dataKey="errors"
+									name="Error"
+									stroke="var(--color-errors)"
+									fill="var(--color-errors)"
+									fillOpacity={0.35}
+									isAnimationActive={false}
+								/>
+								<Area
 									yAxisId="tok"
 									dataKey="tokens"
 									name="Token"
@@ -177,7 +189,7 @@ export function KukerKeyTrafficChart({
 									/>
 									<Line
 										dataKey="margin"
-										name="Margin (Rp)"
+										name="Biaya provider (Rp)"
 										stroke="var(--color-margin)"
 										strokeWidth={2}
 										dot={false}
@@ -302,6 +314,111 @@ export function KukerHubActivityChart({
 							isAnimationActive={false}
 						/>
 					</BarChart>
+				</ChartContainer>
+			</CardContent>
+		</Card>
+	);
+}
+
+const monitorConfig = {
+	requests: { label: "Request", color: "hsl(var(--chart-1))" },
+	errors: { label: "Error", color: "hsl(var(--destructive))" },
+	latency: { label: "Latensi rata-rata (ms)", color: "hsl(var(--chart-2))" },
+} satisfies ChartConfig;
+
+export function KukerKeyMonitorChart({
+	series,
+	logs,
+}: {
+	series: KukerKeyDay[];
+	logs: Array<{ createdAt: string; latencyMs: number }>;
+}) {
+	const lat = new Map<string, { sum: number; n: number }>();
+	for (const log of logs) {
+		if (!log.latencyMs) continue;
+		const k = log.createdAt.slice(0, 10);
+		const row = lat.get(k) ?? { sum: 0, n: 0 };
+		row.sum += log.latencyMs;
+		row.n += 1;
+		lat.set(k, row);
+	}
+	const rows = series.slice(-14).map((r) => {
+		const l = lat.get(r.bucket.slice(0, 10));
+		return {
+			hari: fmtDay(r.bucket),
+			requests: r.requests,
+			errors: r.errors ?? 0,
+			latency: l ? Math.round(l.sum / l.n) : 0,
+		};
+	});
+	if (rows.every((r) => r.requests === 0)) return null;
+	return (
+		<Card>
+			<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+				<CardTitle>Traffic, error, latensi 14 hari</CardTitle>
+			</CardHeader>
+			<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+				<ChartContainer
+					config={monitorConfig}
+					className="aspect-auto h-[220px] w-full min-w-0 max-w-full overflow-hidden"
+				>
+					<ComposedChart
+						data={rows}
+						margin={{ top: 8, left: 4, right: 8, bottom: 0 }}
+					>
+						<CartesianGrid vertical={false} />
+						<XAxis
+							dataKey="hari"
+							tickLine={false}
+							axisLine={false}
+							tickMargin={8}
+							minTickGap={24}
+						/>
+						<YAxis
+							yAxisId="req"
+							tickLine={false}
+							axisLine={false}
+							tickMargin={8}
+							width={40}
+							allowDecimals={false}
+						/>
+						<YAxis
+							yAxisId="ms"
+							orientation="right"
+							tickLine={false}
+							axisLine={false}
+							tickMargin={8}
+							width={48}
+							tickFormatter={(v: number) => fmtCompact(v)}
+						/>
+						<ChartTooltip content={<ChartTooltipContent />} />
+						<Legend />
+						<Bar
+							yAxisId="req"
+							dataKey="requests"
+							name="Request"
+							fill="var(--color-requests)"
+							radius={[3, 3, 0, 0]}
+							isAnimationActive={false}
+						/>
+						<Bar
+							yAxisId="req"
+							dataKey="errors"
+							name="Error"
+							fill="var(--color-errors)"
+							radius={[3, 3, 0, 0]}
+							isAnimationActive={false}
+						/>
+						<Line
+							yAxisId="ms"
+							dataKey="latency"
+							name="Latensi rata-rata (ms)"
+							stroke="var(--color-latency)"
+							strokeWidth={2}
+							dot={false}
+							isAnimationActive={false}
+						/>
+					</ComposedChart>
 				</ChartContainer>
 			</CardContent>
 		</Card>

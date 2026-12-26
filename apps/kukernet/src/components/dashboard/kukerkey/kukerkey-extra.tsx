@@ -1,4 +1,11 @@
 import type { inferRouterOutputs } from "@trpc/server";
+import {
+	CircleDollarSign,
+	type LucideIcon,
+	Megaphone,
+	TicketPercent,
+	Users,
+} from "lucide-react";
 import { useState } from "react";
 import type { AppRouter } from "@/server/api/root";
 import { Badge } from "~/components/ui/badge";
@@ -51,6 +58,32 @@ export const fmtDate = (value: string) => {
 			}).format(date);
 };
 
+export const fmtIdrPrecise = (value: number) =>
+	value !== 0 && Math.abs(value) < 1
+		? `Rp${value.toLocaleString("id-ID", { maximumFractionDigits: 4 })}`
+		: fmtIdr(value);
+
+export function StatusDot({
+	tone,
+}: {
+	tone: "green" | "yellow" | "red" | "gray";
+}) {
+	const color =
+		tone === "green"
+			? "bg-emerald-500"
+			: tone === "yellow"
+				? "bg-amber-500"
+				: tone === "red"
+					? "bg-red-500"
+					: "bg-zinc-400";
+	return (
+		<span
+			aria-hidden
+			className={`inline-block size-2 shrink-0 rounded-full ${color}`}
+		/>
+	);
+}
+
 export function PartError({ message }: { message?: string }) {
 	if (!message) return null;
 	return (
@@ -64,16 +97,21 @@ export function StatCard({
 	label,
 	value,
 	hint,
+	icon: Icon,
 }: {
 	label: string;
 	value: string;
 	hint?: string;
+	icon?: LucideIcon;
 }) {
 	return (
-		<Card>
+		<Card className="min-w-0">
 			<CardContent className="p-4 sm:p-5">
-				<p className="text-xs text-muted-foreground">{label}</p>
-				<p className="mt-1 text-xl font-semibold leading-tight sm:text-2xl">
+				<p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+					{Icon && <Icon className="size-3.5 shrink-0" />}
+					<span className="truncate">{label}</span>
+				</p>
+				<p className="mt-1 break-words text-xl font-semibold leading-tight sm:text-2xl">
 					{value}
 				</p>
 				{hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
@@ -246,87 +284,79 @@ export function VirtualKeysSection({ data }: { data: Dashboard }) {
 }
 
 export function ProviderSection({ data }: { data: Dashboard }) {
+	const lastCheck = (slug: string, name: string) => {
+		const times = (data.monitor?.models ?? [])
+			.filter(
+				(m) => m.lastAt && m.providers.some((x) => x === slug || x === name),
+			)
+			.map((m) => m.lastAt)
+			.sort();
+		return times.at(-1) ?? "";
+	};
 	return (
 		<div className="flex flex-col gap-4">
 			<PartError message={data.errors.providers} />
 			<SectionCard
 				title="Provider"
-				description={
-					isAdapter(data)
-						? `${fmtNum(data.providers?.length ?? 0)} provider · Sumopod terbukti, lain menunggu key.`
-						: `${fmtNum(data.providers?.length ?? 0)} provider legacy, baca-saja.`
-				}
+				description={`${fmtNum(data.providers?.length ?? 0)} provider${isAdapter(data) ? "" : " legacy, baca-saja"}.`}
 			>
-				<div className="overflow-x-auto">
-					<Table>
-						<TableHeader>
-							<TableRow>
-								<TableHead>Provider</TableHead>
-								<TableHead className="hidden md:table-cell">Base URL</TableHead>
-								<TableHead>Status</TableHead>
-								<TableHead className="text-right">Model aktif</TableHead>
-								<TableHead className="hidden lg:table-cell">Key</TableHead>
-								{isAdapter(data) && <TableHead>Aksi</TableHead>}
-							</TableRow>
-						</TableHeader>
-						<TableBody>
-							{(data.providers ?? []).map((provider) => (
-								<TableRow key={provider.slug}>
-									<TableCell className="max-w-44 font-medium">
-										<span className="block truncate">{provider.name}</span>
-										<span className="block truncate text-xs font-normal text-muted-foreground">
-											{provider.slug} · {provider.kind}
-										</span>
-									</TableCell>
-									<TableCell className="hidden max-w-64 truncate md:table-cell">
-										{provider.baseUrl}
-									</TableCell>
-									<TableCell>
-										<Badge
-											variant={
-												provider.status === "proven_upstream"
-													? "default"
-													: provider.status === "waiting_provider_key"
-														? "outline"
-														: "secondary"
+				<div className="flex flex-col divide-y">
+					{(data.providers ?? []).map((provider) => {
+						const proven = provider.status === "proven_upstream";
+						const checked = lastCheck(provider.slug, provider.name);
+						return (
+							<div
+								key={provider.slug}
+								className="flex min-w-0 flex-col gap-2 p-4 sm:flex-row sm:items-center sm:gap-4"
+							>
+								<div className="min-w-0 flex-1">
+									<p className="flex items-center gap-2 font-medium">
+										<StatusDot
+											tone={
+												proven || (!isAdapter(data) && provider.active)
+													? "green"
+													: provider.keyConfigured
+														? "yellow"
+														: "gray"
 											}
-										>
-											{isAdapter(data)
-												? providerStatusLabel(provider.status)
-												: provider.active
-													? "Aktif"
-													: "Nonaktif"}
-										</Badge>
-										{isAdapter(data) && (
-											<span className="block text-xs text-muted-foreground">
-												prioritas {provider.priority}
-												{provider.note ? ` · ${provider.note}` : ""}
-											</span>
-										)}
-									</TableCell>
-									<TableCell className="text-right">
-										{fmtNum(provider.activeModels)}
-									</TableCell>
-									<TableCell className="hidden lg:table-cell">
-										{provider.keyHint || "-"}
-										{isAdapter(data) && (
-											<span className="block text-xs text-muted-foreground">
-												{provider.keyConfigured ? "terisi" : "belum diset"}
-											</span>
-										)}
-									</TableCell>
-									{isAdapter(data) && (
-										<TableCell>
-											<ProviderActions
-												provider={provider}
-												enabled={isAdapter(data)}
-											/>
-										</TableCell>
-									)}
-								</TableRow>
-							))}
-						</TableBody>
-					</Table>
+										/>
+										<span className="truncate" title={provider.name}>
+											{provider.name}
+										</span>
+									</p>
+									<p
+										className="truncate pl-4 text-xs text-muted-foreground"
+										title={provider.baseUrl}
+									>
+										{provider.slug} · {provider.baseUrl}
+									</p>
+									<p className="pl-4 text-xs text-muted-foreground">
+										{fmtNum(provider.activeModels)} model aktif · key{" "}
+										{provider.keyConfigured ? "terisi" : "belum diset"}
+										{checked ? ` · terakhir dicek ${fmtDate(checked)}` : ""}
+									</p>
+								</div>
+								<Badge
+									className="shrink-0 self-start sm:self-center"
+									variant={proven ? "default" : "outline"}
+								>
+									{isAdapter(data)
+										? providerStatusLabel(provider.status)
+										: provider.active
+											? "Aktif"
+											: "Nonaktif"}
+								</Badge>
+								{isAdapter(data) && (
+									<div className="shrink-0">
+										<ProviderActions
+											provider={provider}
+											enabled={isAdapter(data)}
+										/>
+									</div>
+								)}
+							</div>
+						);
+					})}
 				</div>
 			</SectionCard>
 			{isAdapter(data) && data.excludedProviders.length > 0 && (
@@ -343,28 +373,54 @@ export function ProviderSection({ data }: { data: Dashboard }) {
 
 export function RequestLogsSection({ data }: { data: Dashboard }) {
 	const [query, setQuery] = useState("");
-	const logs = (data.logs ?? []).filter((log) => {
+	const [tab, setTab] = useState<"semua" | "sukses" | "error">("semua");
+	const all = data.logs ?? [];
+	const sukses = all.filter((l) => l.statusCode >= 200 && l.statusCode < 300);
+	const error = all.filter((l) => !(l.statusCode >= 200 && l.statusCode < 300));
+	const base = tab === "sukses" ? sukses : tab === "error" ? error : all;
+	const logs = base.filter((log) => {
 		const q = query.trim().toLowerCase();
 		if (!q) return true;
 		return `${log.model} ${log.provider} ${log.userEmail} ${log.statusCode}`
 			.toLowerCase()
 			.includes(q);
 	});
+	const fmtLatency = (ms: number) =>
+		ms <= 0
+			? "-"
+			: ms >= 1000
+				? `${(ms / 1000).toLocaleString("id-ID", { maximumFractionDigits: 1 })} s`
+				: `${fmtNum(ms)} ms`;
 	return (
 		<div className="flex flex-col gap-4">
 			<PartError message={data.errors.logs} />
-			<SectionCard
-				title="Request Logs"
-				description={`${fmtNum(logs.length)} request terakhir.`}
-				search={
-					<Input
-						className="mt-2 max-w-sm"
-						placeholder="Cari model, provider, user, status"
-						value={query}
-						onChange={(e) => setQuery(e.target.value)}
-					/>
-				}
-			>
+			<div className="flex flex-wrap items-center gap-3">
+				<div className="flex rounded-md border p-0.5">
+					{(
+						[
+							["semua", `Semua (${all.length})`],
+							["sukses", `Sukses (${sukses.length})`],
+							["error", `Error (${error.length})`],
+						] as const
+					).map(([key, label]) => (
+						<button
+							key={key}
+							type="button"
+							onClick={() => setTab(key)}
+							className={`rounded px-3 py-1.5 text-sm ${tab === key ? "bg-muted font-medium" : "text-muted-foreground"}`}
+						>
+							{label}
+						</button>
+					))}
+				</div>
+				<Input
+					className="max-w-sm"
+					placeholder="Cari model, provider, user, status"
+					value={query}
+					onChange={(e) => setQuery(e.target.value)}
+				/>
+			</div>
+			<SectionCard title="Request Logs">
 				<div className="overflow-x-auto">
 					<Table>
 						<TableHeader>
@@ -372,57 +428,78 @@ export function RequestLogsSection({ data }: { data: Dashboard }) {
 								<TableHead>Waktu</TableHead>
 								<TableHead>Model</TableHead>
 								<TableHead className="hidden md:table-cell">User</TableHead>
+								<TableHead className="text-right">Latensi</TableHead>
+								<TableHead className="text-right">Revenue</TableHead>
+								<TableHead className="text-right">Profit</TableHead>
 								<TableHead>Status</TableHead>
-								<TableHead className="hidden text-right sm:table-cell">
-									Token
-								</TableHead>
-								<TableHead className="text-right">Margin</TableHead>
-								<TableHead className="hidden text-right lg:table-cell">
-									Latensi
-								</TableHead>
 							</TableRow>
 						</TableHeader>
 						<TableBody>
-							{logs.map((log) => (
-								<TableRow key={log.id}>
-									<TableCell className="whitespace-nowrap text-xs">
-										{fmtDate(log.createdAt)}
-									</TableCell>
-									<TableCell className="max-w-40 font-medium">
-										<span className="block break-all">{log.model}</span>
-										<span className="block truncate text-xs font-normal text-muted-foreground">
-											{log.provider}
-											{log.errorType ? ` · ${log.errorType}` : ""}
-										</span>
-									</TableCell>
-									<TableCell className="hidden max-w-48 truncate md:table-cell">
-										{log.userEmail}
-									</TableCell>
-									<TableCell>
-										<Badge
-											variant={
-												log.statusCode >= 200 && log.statusCode < 300
-													? "default"
-													: "destructive"
-											}
+							{logs.map((log) => {
+								const profit = log.revenueIdr - log.costIdr;
+								const ok = log.statusCode >= 200 && log.statusCode < 300;
+								return (
+									<TableRow key={log.id}>
+										<TableCell className="whitespace-nowrap text-xs">
+											{fmtDate(log.createdAt)}
+										</TableCell>
+										<TableCell className="max-w-40 whitespace-normal font-medium">
+											<span className="block break-all" title={log.model}>
+												{log.model}
+											</span>
+											<span className="block truncate text-xs font-normal text-muted-foreground">
+												{log.provider}
+												{log.errorType ? ` · ${log.errorType}` : ""}
+												<span className="block truncate md:hidden">
+													{log.userEmail}
+												</span>
+											</span>
+										</TableCell>
+										<TableCell className="hidden max-w-48 truncate md:table-cell">
+											{log.userEmail}
+										</TableCell>
+										<TableCell className="whitespace-nowrap text-right">
+											{fmtLatency(log.latencyMs)}
+											{log.ttftMs != null && (
+												<span className="block text-xs text-muted-foreground">
+													TTFT {fmtLatency(log.ttftMs)}
+												</span>
+											)}
+										</TableCell>
+										<TableCell className="whitespace-nowrap text-right">
+											{fmtIdrPrecise(log.revenueIdr)}
+											<span className="block text-xs text-muted-foreground">
+												{log.revenueIdr === 0 && log.costIdr === 0
+													? "Model gratis"
+													: "Pay as you go"}
+											</span>
+										</TableCell>
+										<TableCell
+											className={`whitespace-nowrap text-right font-medium ${profit > 0 ? "text-emerald-500" : profit < 0 ? "text-red-500" : ""}`}
 										>
-											{log.statusCode || "-"}
-										</Badge>
-									</TableCell>
-									<TableCell className="hidden text-right sm:table-cell">
-										{fmtNum(log.promptTokens + log.completionTokens)}
-									</TableCell>
-									<TableCell className="whitespace-nowrap text-right">
-										{fmtIdr(log.revenueIdr - log.costIdr)}
-									</TableCell>
-									<TableCell className="hidden whitespace-nowrap text-right lg:table-cell">
-										{log.latencyMs > 0 ? `${fmtNum(log.latencyMs)} ms` : "-"}
-									</TableCell>
-								</TableRow>
-							))}
+											{profit < 0 ? "-" : ""}
+											{fmtIdrPrecise(Math.abs(profit))}
+											<span className="block text-xs font-normal text-muted-foreground">
+												-{fmtIdrPrecise(log.costIdr)}
+											</span>
+										</TableCell>
+										<TableCell>
+											<span className="flex items-center gap-1.5">
+												<StatusDot tone={ok ? "green" : "red"} />
+												{log.statusCode || "-"}
+											</span>
+										</TableCell>
+									</TableRow>
+								);
+							})}
 						</TableBody>
 					</Table>
 				</div>
+				{logs.length === 0 && (
+					<p className="p-4 text-sm text-muted-foreground">
+						Tidak ada request.
+					</p>
+				)}
 			</SectionCard>
 		</div>
 	);
@@ -496,28 +573,66 @@ export function MarketingSection({ data }: { data: Dashboard }) {
 			<MarketingActions data={data} />
 			<div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
 				<StatCard
+					icon={TicketPercent}
 					label="Kupon"
 					value={fmtNum(marketing?.coupons.length ?? 0)}
 				/>
 				<StatCard
+					icon={Megaphone}
 					label="Pengumuman"
 					value={fmtNum(marketing?.announcements.length ?? 0)}
 				/>
 				<StatCard
+					icon={Users}
 					label="Afiliasi"
-					value={
-						isAdapter(data)
-							? "Belum dibangun"
-							: fmtNum(marketing?.affiliates.total ?? 0)
-					}
-					hint={isAdapter(data) ? "di adapter" : undefined}
+					value={fmtNum(marketing?.affiliates.total ?? 0)}
+					hint={`${fmtNum(marketing?.affiliates.clicks ?? 0)} klik · ${fmtNum(marketing?.affiliates.registrants ?? 0)} daftar`}
 				/>
 				<StatCard
+					icon={CircleDollarSign}
 					label="Komisi afiliasi"
 					value={fmtIdr(marketing?.affiliates.commissionIdr ?? 0)}
-					hint={`Bonus ${fmtIdr(marketing?.affiliates.bonusIdr ?? 0)}`}
+					hint={`Pending ${fmtIdr(marketing?.affiliates.pendingIdr ?? 0)} · cair ${fmtIdr(marketing?.affiliates.paidIdr ?? 0)}`}
 				/>
 			</div>
+			<SectionCard title="Afiliasi teratas">
+				<div className="flex flex-col divide-y">
+					{(marketing?.affiliates.items ?? [])
+						.filter(
+							(a) => a.clicks > 0 || a.registrants > 0 || a.pendingIdr > 0,
+						)
+						.slice(0, 10)
+						.map((a) => (
+							<div
+								key={a.code}
+								className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 p-4 text-sm"
+							>
+								<span
+									className="min-w-0 flex-1 truncate font-medium"
+									title={a.email}
+								>
+									{a.name || a.email}{" "}
+									<span className="font-normal text-muted-foreground">
+										· {a.code}
+									</span>
+								</span>
+								<span className="text-muted-foreground">
+									{fmtNum(a.clicks)} klik · {fmtNum(a.registrants)} daftar
+								</span>
+								<span className="font-medium">
+									{fmtIdr(a.availableIdr + a.pendingIdr)}
+								</span>
+							</div>
+						))}
+					{(marketing?.affiliates.items ?? []).every(
+						(a) => a.clicks === 0 && a.registrants === 0 && a.pendingIdr === 0,
+					) && (
+						<p className="p-4 text-sm text-muted-foreground">
+							Belum ada aktivitas afiliasi.
+						</p>
+					)}
+				</div>
+			</SectionCard>
 			<SectionCard title="Kupon">
 				<div className="overflow-x-auto">
 					<Table>

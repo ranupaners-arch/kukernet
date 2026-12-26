@@ -99,10 +99,12 @@ const parseAdapterAnalytics = (data: unknown) => {
 		})),
 		users: asArray(root.users).map((row) => ({
 			id: str(row.id),
+			name: str(row.name),
 			email: str(row.email),
 			requests: num(row.requests),
 			tokens: num(row.tokens),
 			revenueIdr: num(row.revenue_idr),
+			upstreamCostIdr: num(row.upstream_cost_idr),
 		})),
 	};
 };
@@ -231,6 +233,7 @@ const parseAdapterLogs = (data: unknown) =>
 		revenueIdr: num(row.revenue_idr),
 		costIdr: num(row.upstream_cost_idr),
 		latencyMs: num(row.latency_ms),
+		ttftMs: numOrNull(row.ttft_ms),
 		errorType: "",
 	}));
 
@@ -275,7 +278,30 @@ const parseAdapterMarketing = (data: unknown) => {
 			active: bool(row.active),
 			createdAt: str(row.created_at),
 		})),
-		affiliates: { total: 0, commissionIdr: 0, bonusIdr: 0 },
+		affiliates: (() => {
+			const affiliate = asRecord(root.affiliate);
+			const totals = asRecord(affiliate.totals);
+			return {
+				total: num(totals.affiliates),
+				commissionIdr: num(totals.pending_idr) + num(totals.paid_idr),
+				bonusIdr: 0,
+				clicks: num(totals.clicks),
+				registrants: num(totals.registrants),
+				pendingIdr: num(totals.pending_idr),
+				paidIdr: num(totals.paid_idr),
+				withdrawalsPending: num(totals.withdrawals_pending),
+				items: asArray(affiliate.items).map((row) => ({
+					name: str(row.name),
+					email: str(row.email),
+					code: str(row.code),
+					clicks: num(row.clicks),
+					registrants: num(row.registrants),
+					availableIdr: num(row.available_idr),
+					pendingIdr: num(row.pending_idr),
+					paidIdr: num(row.paid_idr),
+				})),
+			};
+		})(),
 	};
 };
 
@@ -333,6 +359,11 @@ const parseAdapterMonitor = (data: unknown) => {
 			avgLatencyMs: numOrNull(row.avg_latency_ms),
 			lastStatus: numOrNull(row.last_status),
 			lastAt: str(row.last_at),
+			lastSource: str(row.last_source),
+			buckets24h: asArray(row.buckets_24h).map((b) => ({
+				requests: num(b.requests),
+				errors: num(b.errors),
+			})),
 			health: str(row.health),
 		})),
 		basis: str(root.basis),
@@ -493,10 +524,12 @@ const legacyAnalytics = (data: unknown) => {
 		})),
 		users: asArray(root.users).map((row) => ({
 			id: str(row.id),
+			name: str(row.name),
 			email: str(row.email),
 			requests: num(row.requests),
 			tokens: num(row.tokens),
 			revenueIdr: rupiah(row.revenue_nano),
+			upstreamCostIdr: rupiah(row.upstream_cost_nano),
 		})),
 	};
 };
@@ -630,6 +663,7 @@ const legacyLogs = (data: unknown) =>
 		revenueIdr: rupiah(row.revenue_nano),
 		costIdr: rupiah(row.cost_nano),
 		latencyMs: num(row.latency_ms),
+		ttftMs: numOrNull(row.ttft_ms),
 		errorType: str(row.error_type),
 	}));
 
@@ -676,6 +710,21 @@ const legacyMarketing = (
 		total: num(asRecord(affiliates).total),
 		commissionIdr: rupiah(asRecord(affiliates).total_commission_nano),
 		bonusIdr: rupiah(asRecord(affiliates).total_bonus_nano),
+		clicks: 0,
+		registrants: 0,
+		pendingIdr: 0,
+		paidIdr: 0,
+		withdrawalsPending: 0,
+		items: [] as Array<{
+			name: string;
+			email: string;
+			code: string;
+			clicks: number;
+			registrants: number;
+			availableIdr: number;
+			pendingIdr: number;
+			paidIdr: number;
+		}>,
 	},
 });
 

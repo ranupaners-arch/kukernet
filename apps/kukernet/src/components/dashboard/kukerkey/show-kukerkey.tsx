@@ -1,5 +1,12 @@
 import type { inferRouterOutputs } from "@trpc/server";
-import { KeyRound } from "lucide-react";
+import {
+	Activity,
+	CircleDollarSign,
+	KeyRound,
+	TriangleAlert,
+	Users,
+	Wallet,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import type { AppRouter } from "@/server/api/root";
 import {
@@ -53,6 +60,7 @@ import { DokumentasiSection, IntegrasiSection } from "./kukerkey-docs";
 import {
 	fmtDate,
 	fmtIdr,
+	fmtIdrPrecise,
 	fmtNum,
 	MarketingSection,
 	PaketSection,
@@ -321,27 +329,60 @@ function Ringkasan({ data }: { data: Dashboard }) {
 	const last7 = series.slice(-7);
 	const models = data.models ?? [];
 	const lastPayment = data.payments?.items[0];
+	const totals = data.analytics?.totals;
+	const errorRate = totals?.requests
+		? (totals.errors / totals.requests) * 100
+		: 0;
 	return (
 		<div className="flex flex-col gap-4">
 			<PartError message={data.errors.analytics} />
 			<div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
 				<StatCard
+					icon={Users}
 					label="Total pengguna"
 					value={fmtNum(data.users?.length ?? 0)}
 				/>
 				<StatCard
+					icon={Activity}
 					label="Request hari ini"
 					value={fmtNum(today?.requests ?? 0)}
 					hint={today ? fmtDate(today.bucket) : undefined}
 				/>
 				<StatCard
+					icon={Activity}
 					label="Request 7 hari"
 					value={fmtNum(last7.reduce((sum, row) => sum + row.requests, 0))}
 				/>
 				<StatCard
-					label="Pendapatan total tercatat"
+					icon={CircleDollarSign}
+					label="Pendapatan tercatat"
 					value={fmtIdr(data.analytics?.totals.revenueIdr ?? 0)}
 					hint={`Modal ${fmtIdr(data.analytics?.totals.upstreamCostIdr ?? 0)}`}
+				/>
+				<StatCard
+					icon={TriangleAlert}
+					label="Error rate"
+					value={`${errorRate.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%`}
+					hint={`${fmtNum(data.analytics?.totals.errors ?? 0)} error dari ${fmtNum(data.analytics?.totals.requests ?? 0)} request`}
+				/>
+				<StatCard
+					icon={Wallet}
+					label="Total saldo pengguna"
+					value={fmtIdr(data.analytics?.totals.balanceIdr ?? 0)}
+				/>
+				<StatCard
+					icon={Activity}
+					label="Playground"
+					value={fmtNum(data.analytics?.totals.playgroundRequests ?? 0)}
+					hint={`biaya ${fmtIdr(data.analytics?.totals.playgroundCostIdr ?? 0)}`}
+				/>
+				<StatCard
+					icon={CircleDollarSign}
+					label="Margin tercatat"
+					value={fmtIdr(
+						(data.analytics?.totals.revenueIdr ?? 0) -
+							(data.analytics?.totals.upstreamCostIdr ?? 0),
+					)}
 				/>
 			</div>
 			<KukerKeyTrafficChart series={series} days={14} />
@@ -515,7 +556,9 @@ function ModelHargaSection({ data }: { data: Dashboard }) {
 										Modal input / 1M
 									</TableHead>
 									<TableHead className="text-right">Jual input / 1M</TableHead>
-									<TableHead className="text-right">Jual output / 1M</TableHead>
+									<TableHead className="hidden text-right sm:table-cell">
+										Jual output / 1M
+									</TableHead>
 									{isAdapter(data) && <TableHead>Aksi</TableHead>}
 								</TableRow>
 							</TableHeader>
@@ -665,13 +708,123 @@ function PembayaranSection({ data }: { data: Dashboard }) {
 	);
 }
 
+type TopTab = "pendapatan" | "token" | "request";
+
+function TopList({
+	title,
+	rows,
+}: {
+	title: string;
+	rows: Array<{
+		key: string;
+		label: string;
+		sub?: string;
+		revenueIdr: number;
+		upstreamCostIdr: number;
+		requests: number;
+		tokens: number;
+	}>;
+}) {
+	const [tab, setTab] = useState<TopTab>("pendapatan");
+	const value = (r: (typeof rows)[number]) =>
+		tab === "pendapatan"
+			? r.revenueIdr
+			: tab === "token"
+				? r.tokens
+				: r.requests;
+	const sorted = [...rows].sort((a, b) => value(b) - value(a)).slice(0, 8);
+	const max = Math.max(0, ...sorted.map(value));
+	return (
+		<Card>
+			<CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 p-4 pb-3 sm:p-6 sm:pb-4">
+				<CardTitle>{title}</CardTitle>
+				<div className="flex rounded-md border p-0.5">
+					{(["pendapatan", "token", "request"] as TopTab[]).map((t) => (
+						<button
+							key={t}
+							type="button"
+							onClick={() => setTab(t)}
+							className={`rounded px-2.5 py-1 text-xs capitalize ${tab === t ? "bg-muted font-medium" : "text-muted-foreground"}`}
+						>
+							{t}
+						</button>
+					))}
+				</div>
+			</CardHeader>
+			<CardContent className="p-0">
+				<div className="flex flex-col divide-y">
+					{sorted.map((row, i) => {
+						const marginPct =
+							row.revenueIdr > 0
+								? ((row.revenueIdr - row.upstreamCostIdr) / row.revenueIdr) *
+									100
+								: null;
+						return (
+							<div key={row.key} className="flex min-w-0 gap-3 p-4">
+								<span className="w-5 shrink-0 text-center text-sm text-muted-foreground">
+									{i + 1}
+								</span>
+								<div className="min-w-0 flex-1">
+									<div className="flex min-w-0 items-baseline justify-between gap-3">
+										<p
+											className="min-w-0 truncate font-medium"
+											title={row.label}
+										>
+											{row.label}
+											{row.sub ? (
+												<span className="font-normal text-muted-foreground">
+													{" "}
+													· {row.sub}
+												</span>
+											) : null}
+										</p>
+										<p className="shrink-0 font-medium">
+											{tab === "pendapatan"
+												? fmtIdrPrecise(row.revenueIdr)
+												: fmtNum(value(row))}
+										</p>
+									</div>
+									<div className="mt-2 flex items-center gap-3">
+										<span className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-muted">
+											<span
+												className="block h-full rounded-full bg-blue-500"
+												style={{
+													width: `${max > 0 ? Math.max(1, (value(row) / max) * 100) : 0}%`,
+												}}
+											/>
+										</span>
+										<span className="shrink-0 text-xs text-muted-foreground">
+											{fmtNum(row.requests)} req · {fmtNum(row.tokens)} tok
+										</span>
+										{marginPct != null && (
+											<span
+												className={`shrink-0 text-xs font-medium ${marginPct >= 0 ? "text-emerald-500" : "text-red-500"}`}
+											>
+												{marginPct >= 0 ? "+" : ""}
+												{marginPct.toLocaleString("id-ID", {
+													maximumFractionDigits: 0,
+												})}
+												%
+											</span>
+										)}
+									</div>
+								</div>
+							</div>
+						);
+					})}
+					{sorted.length === 0 && (
+						<p className="p-4 text-sm text-muted-foreground">Belum ada data.</p>
+					)}
+				</div>
+			</CardContent>
+		</Card>
+	);
+}
+
 function UsageSection({ data }: { data: Dashboard }) {
 	const series = (data.analytics?.series ?? []).slice(-14);
 	const revenue = series.reduce((sum, row) => sum + row.revenueIdr, 0);
 	const cost = series.reduce((sum, row) => sum + row.upstreamCostIdr, 0);
-	const topModels = [...(data.analytics?.models ?? [])]
-		.sort((a, b) => b.requests - a.requests)
-		.slice(0, 8);
 	return (
 		<div className="flex flex-col gap-4">
 			<PartError message={data.errors.analytics} />
@@ -685,45 +838,29 @@ function UsageSection({ data }: { data: Dashboard }) {
 				<StatCard label="Margin 14 hari" value={fmtIdr(revenue - cost)} />
 			</div>
 			<KukerKeyTrafficChart series={series} days={14} showMoney />
-			<Card>
-				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
-					<CardTitle>Model teratas</CardTitle>
-				</CardHeader>
-				<CardContent className="p-0">
-					<div className="overflow-x-auto">
-						<Table>
-							<TableHeader>
-								<TableRow>
-									<TableHead>Model</TableHead>
-									<TableHead className="text-right">Request</TableHead>
-									<TableHead className="hidden text-right sm:table-cell">
-										Token
-									</TableHead>
-									<TableHead className="text-right">Margin</TableHead>
-								</TableRow>
-							</TableHeader>
-							<TableBody>
-								{topModels.map((model) => (
-									<TableRow key={model.slug}>
-										<TableCell className="max-w-36 break-all font-medium sm:max-w-56">
-											{model.slug}
-										</TableCell>
-										<TableCell className="text-right">
-											{fmtNum(model.requests)}
-										</TableCell>
-										<TableCell className="hidden text-right sm:table-cell">
-											{fmtNum(model.tokens)}
-										</TableCell>
-										<TableCell className="whitespace-nowrap text-right">
-											{fmtIdr(model.revenueIdr - model.upstreamCostIdr)}
-										</TableCell>
-									</TableRow>
-								))}
-							</TableBody>
-						</Table>
-					</div>
-				</CardContent>
-			</Card>
+			<TopList
+				title="Model teratas"
+				rows={(data.analytics?.models ?? []).map((m) => ({
+					key: m.slug,
+					label: m.slug,
+					revenueIdr: m.revenueIdr,
+					upstreamCostIdr: m.upstreamCostIdr,
+					requests: m.requests,
+					tokens: m.tokens,
+				}))}
+			/>
+			<TopList
+				title="Pengguna teratas (belanja)"
+				rows={(data.analytics?.users ?? []).map((u) => ({
+					key: u.id,
+					label: u.email,
+					sub: u.name,
+					revenueIdr: u.revenueIdr,
+					upstreamCostIdr: u.upstreamCostIdr,
+					requests: u.requests,
+					tokens: u.tokens,
+				}))}
+			/>
 		</div>
 	);
 }

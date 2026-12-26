@@ -1,4 +1,5 @@
 import type { inferRouterOutputs } from "@trpc/server";
+import { Activity, Network, Server, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import type { AppRouter } from "@/server/api/root";
 import {
@@ -44,7 +45,16 @@ import {
 } from "~/components/ui/table";
 import { Textarea } from "~/components/ui/textarea";
 import { api } from "~/utils/api";
-import { fmtDate, fmtIdr, fmtNum, PartError, StatCard } from "./kukerkey-extra";
+import { KukerKeyMonitorChart } from "./kuker-charts";
+import {
+	fmtDate,
+	fmtIdr,
+	fmtIdrPrecise,
+	fmtNum,
+	PartError,
+	StatCard,
+	StatusDot,
+} from "./kukerkey-extra";
 
 type Dashboard = inferRouterOutputs<AppRouter>["kukerkey"]["dashboard"];
 type User = NonNullable<Dashboard["users"]>[number];
@@ -854,7 +864,11 @@ export function AnnouncementToggle({
 
 export function PlaygroundSection({ data }: { data: Dashboard }) {
 	const models = (data.models ?? []).filter((model) => model.active);
-	const [model, setModel] = useState(models[0]?.slug ?? "");
+	const [model, setModel] = useState(
+		models.find((m) => m.slug === "glm-5.3-flash")?.slug ??
+			models[0]?.slug ??
+			"",
+	);
 	const [system, setSystem] = useState("");
 	const [prompt, setPrompt] = useState("");
 	const [temperature, setTemperature] = useState("0.7");
@@ -868,10 +882,12 @@ export function PlaygroundSection({ data }: { data: Dashboard }) {
 		latencyMs: number;
 	} | null>(null);
 	const [msg, setMsg] = useState("");
+	const invalidate = useKukerKeyInvalidate();
 	const chat = api.kukerkey.playgroundChat.useMutation({
 		onSuccess: (value) => {
 			setResult(value);
 			setMsg("");
+			invalidate();
 		},
 		onError: (e) => setMsg(e.message),
 	});
@@ -974,8 +990,8 @@ export function PlaygroundSection({ data }: { data: Dashboard }) {
 							<p className="text-xs text-muted-foreground">
 								Token masuk {fmtNum(result.promptTokens)}, keluar{" "}
 								{fmtNum(result.completionTokens)} · modal{" "}
-								{fmtIdr(result.costIdr)} · harga jual setara{" "}
-								{fmtIdr(result.sellIdr)} · {fmtNum(result.latencyMs)} ms
+								{fmtIdrPrecise(result.costIdr)} · harga jual setara{" "}
+								{fmtIdrPrecise(result.sellIdr)} · {fmtNum(result.latencyMs)} ms
 							</p>
 						</div>
 					) : null}
@@ -1122,8 +1138,16 @@ export function FreeQuotaSection({ data }: { data: Dashboard }) {
 										<TableCell className="text-right">
 											{fmtNum(user.usedToday)}
 										</TableCell>
-										<TableCell className="text-right">
+										<TableCell className="min-w-28 text-right">
 											{fmtNum(user.remainingToday)}
+											<span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-muted">
+												<span
+													className="block h-full rounded-full bg-emerald-500"
+													style={{
+														width: `${freeQuota.config.dailyTokens > 0 ? Math.min(100, (user.remainingToday / freeQuota.config.dailyTokens) * 100) : 0}%`,
+													}}
+												/>
+											</span>
 										</TableCell>
 									</TableRow>
 								))}
@@ -1147,6 +1171,17 @@ const healthLabel = (health: string) =>
 				? "Down"
 				: "Belum ada trafik";
 
+const fmtAgo = (value: string) => {
+	const diff = Date.now() - new Date(value).getTime();
+	if (!value || Number.isNaN(diff)) return "";
+	const min = Math.max(0, Math.floor(diff / 60000));
+	if (min < 1) return "baru saja";
+	if (min < 60) return `${min} menit yang lalu`;
+	const jam = Math.floor(min / 60);
+	if (jam < 24) return `${jam} jam yang lalu`;
+	return `${Math.floor(jam / 24)} hari yang lalu`;
+};
+
 export function MonitorSection({ data }: { data: Dashboard }) {
 	const monitor = data.monitor;
 	if (!monitor) {
@@ -1161,32 +1196,44 @@ export function MonitorSection({ data }: { data: Dashboard }) {
 			</Card>
 		);
 	}
+	const active = monitor.models
+		.filter((model) => model.requests7d > 0)
+		.sort((a, b) => b.requests7d - a.requests7d);
+	const idle = monitor.models.length - active.length;
 	return (
-		<div className="flex flex-col gap-4">
+		<div className="flex min-w-0 flex-col gap-4">
 			<PartError message={data.errors.adapter} />
 			<div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
 				<StatCard
+					icon={Server}
 					label="AxonHub"
 					value={monitor.gatewayStatus === "ok" ? "Sehat" : "Tidak terjangkau"}
 				/>
-				<StatCard label="Channel" value={fmtNum(monitor.channels.length)} />
 				<StatCard
+					icon={Network}
+					label="Channel"
+					value={fmtNum(monitor.channels.length)}
+				/>
+				<StatCard
+					icon={Activity}
 					label="Model online"
-					value={fmtNum(
-						monitor.models.filter((model) => model.health === "online").length,
-					)}
+					value={fmtNum(active.filter((m) => m.health === "online").length)}
 					hint="dari log 7 hari"
 				/>
 				<StatCard
+					icon={TriangleAlert}
 					label="Model bermasalah"
 					value={fmtNum(
-						monitor.models.filter(
-							(model) => model.health === "degraded" || model.health === "down",
-						).length,
+						active.filter((m) => m.health === "degraded" || m.health === "down")
+							.length,
 					)}
+					hint={`${fmtNum(idle)} belum ada trafik`}
 				/>
 			</div>
-			<p className="text-sm text-muted-foreground">{monitor.basis}</p>
+			<KukerKeyMonitorChart
+				series={data.analytics?.series ?? []}
+				logs={data.logs ?? []}
+			/>
 			{monitor.channelsError ? (
 				<PartError
 					message={`Channel AxonHub belum terbaca: ${monitor.channelsError}`}
@@ -1200,109 +1247,149 @@ export function MonitorSection({ data }: { data: Dashboard }) {
 					</CardDescription>
 				</CardHeader>
 				<CardContent className="p-0">
-					<div className="overflow-x-auto">
-						<Table>
-							<TableHeader>
-								<TableRow>
-									<TableHead>Channel</TableHead>
-									<TableHead className="hidden md:table-cell">
-										Base URL
-									</TableHead>
-									<TableHead>Status</TableHead>
-									<TableHead className="text-right">Model</TableHead>
-								</TableRow>
-							</TableHeader>
-							<TableBody>
-								{monitor.channels.map((channel) => (
-									<TableRow key={channel.id}>
-										<TableCell className="font-medium">
+					<div className="flex flex-col divide-y">
+						{monitor.channels.map((channel) => (
+							<div
+								key={channel.id}
+								className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 p-4"
+							>
+								<div className="min-w-0 flex-1">
+									<p className="flex items-center gap-2 font-medium">
+										<StatusDot
+											tone={channel.status === "enabled" ? "green" : "gray"}
+										/>
+										<span className="truncate" title={channel.name}>
 											{channel.name}
-										</TableCell>
-										<TableCell className="hidden max-w-64 truncate md:table-cell">
-											{channel.baseUrl}
-										</TableCell>
-										<TableCell>
-											<Badge
-												variant={
-													channel.status === "enabled" ? "default" : "outline"
-												}
-											>
-												{channel.status}
-											</Badge>
-										</TableCell>
-										<TableCell className="text-right">
-											{fmtNum(channel.models.length)}
-										</TableCell>
-									</TableRow>
-								))}
-							</TableBody>
-						</Table>
+										</span>
+									</p>
+									<p
+										className="truncate pl-4 text-xs text-muted-foreground"
+										title={channel.baseUrl}
+									>
+										{channel.baseUrl}
+									</p>
+								</div>
+								<span className="text-sm text-muted-foreground">
+									{fmtNum(channel.models.length)} model
+								</span>
+								<Badge
+									className="shrink-0"
+									variant={channel.status === "enabled" ? "default" : "outline"}
+								>
+									{channel.status}
+								</Badge>
+							</div>
+						))}
+						{monitor.channels.length === 0 && (
+							<p className="p-4 text-sm text-muted-foreground">
+								Belum ada channel terbaca dari AxonHub.
+							</p>
+						)}
 					</div>
-					{monitor.channels.length === 0 && (
-						<p className="p-4 text-sm text-muted-foreground">
-							Belum ada channel terbaca dari AxonHub.
-						</p>
-					)}
 				</CardContent>
 			</Card>
 			<Card>
 				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 					<CardTitle>Kesehatan model</CardTitle>
-					<CardDescription>7 hari terakhir.</CardDescription>
+					<CardDescription>
+						Hanya model dengan request 7 hari terakhir. {fmtNum(idle)} model
+						belum ada trafik disembunyikan.
+					</CardDescription>
 				</CardHeader>
 				<CardContent className="p-0">
-					<div className="overflow-x-auto">
-						<Table>
-							<TableHeader>
-								<TableRow>
-									<TableHead>Model</TableHead>
-									<TableHead>Kesehatan</TableHead>
-									<TableHead className="text-right">Request 7 hari</TableHead>
-									<TableHead className="hidden text-right sm:table-cell">
-										Error
-									</TableHead>
-									<TableHead className="hidden text-right lg:table-cell">
-										Latensi rata-rata
-									</TableHead>
-								</TableRow>
-							</TableHeader>
-							<TableBody>
-								{monitor.models.map((model) => (
-									<TableRow key={model.slug}>
-										<TableCell className="max-w-48 break-all font-medium">
-											{model.slug}
-											<span className="block truncate text-xs font-normal text-muted-foreground">
-												{model.providers.join(", ") || "-"}
-											</span>
-										</TableCell>
-										<TableCell>
-											<Badge
-												variant={
-													model.health === "online"
-														? "default"
+					<div className="flex flex-col divide-y">
+						{active.map((model) => {
+							const success =
+								model.errorRate7d != null
+									? Math.max(0, 100 - model.errorRate7d * 100)
+									: null;
+							return (
+								<div
+									key={model.slug}
+									className="flex min-w-0 flex-col gap-2 p-4"
+								>
+									<div className="flex min-w-0 flex-wrap items-center gap-2">
+										<StatusDot
+											tone={
+												model.health === "online"
+													? "green"
+													: model.health === "degraded"
+														? "yellow"
 														: model.health === "down"
-															? "destructive"
-															: "outline"
-												}
-											>
-												{healthLabel(model.health)}
+															? "red"
+															: "gray"
+											}
+										/>
+										<span
+											className="min-w-0 flex-1 break-all font-medium"
+											title={model.slug}
+										>
+											{model.slug}
+										</span>
+										{model.providers[0] && (
+											<Badge className="shrink-0" variant="secondary">
+												<StatusDot
+													tone={model.health === "online" ? "green" : "gray"}
+												/>{" "}
+												{model.providers[0]}
 											</Badge>
-										</TableCell>
-										<TableCell className="text-right">
-											{fmtNum(model.requests7d)}
-										</TableCell>
-										<TableCell className="hidden text-right sm:table-cell">
-											{fmtNum(model.errors7d)}
-										</TableCell>
-										<TableCell className="hidden text-right lg:table-cell">
-											{model.avgLatencyMs != null
-												? `${fmtNum(model.avgLatencyMs)} ms`
-												: "-"}
-										</TableCell>
-									</TableRow>
-								))}
-							</TableBody>
-						</Table>
+										)}
+										<Badge
+											className="shrink-0"
+											variant={
+												model.health === "online"
+													? "default"
+													: model.health === "down"
+														? "destructive"
+														: "outline"
+											}
+										>
+											{healthLabel(model.health)}
+										</Badge>
+									</div>
+									<p className="pl-4 text-xs leading-5 text-muted-foreground">
+										{model.providers.join(", ") || "-"} ·{" "}
+										{fmtNum(model.requests7d)} request · error{" "}
+										{model.errorRate7d != null
+											? `${(model.errorRate7d * 100).toLocaleString("id-ID", { maximumFractionDigits: 1 })}%`
+											: "-"}
+										{success != null
+											? ` · berhasil ${success.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%`
+											: ""}
+										{model.avgLatencyMs != null
+											? ` · latensi ${fmtNum(model.avgLatencyMs)} ms`
+											: ""}
+										{model.lastAt
+											? ` · terakhir: ${model.lastSource || model.providers[0] || "-"}, ${fmtAgo(model.lastAt)}`
+											: ""}
+									</p>
+									<div
+										className="flex items-end gap-[2px] pl-4"
+										title="Uptime 24 jam terakhir, per jam"
+									>
+										{(model.buckets24h.length
+											? model.buckets24h
+											: Array.from({ length: 24 }, () => ({
+													requests: 0,
+													errors: 0,
+												}))
+										).map((b, i) => (
+											<span
+												key={i}
+												title={`${23 - i} jam lalu: ${b.requests} request, ${b.errors} error`}
+												className={`h-5 w-1.5 rounded-sm ${b.requests === 0 ? "bg-zinc-500/30" : b.errors === 0 ? "bg-emerald-500" : b.errors >= b.requests ? "bg-red-500" : "bg-amber-500"}`}
+											/>
+										))}
+									</div>
+								</div>
+							);
+						})}
+						{active.length === 0 && (
+							<p className="p-4 text-sm text-muted-foreground">
+								Belum ada request 7 hari terakhir. Model muncul di sini setelah
+								request masuk log.
+							</p>
+						)}
 					</div>
 				</CardContent>
 			</Card>

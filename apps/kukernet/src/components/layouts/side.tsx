@@ -7,30 +7,41 @@ import {
 	Bell,
 	BlocksIcon,
 	BookIcon,
+	BookOpen,
 	BotIcon,
 	Box,
 	Boxes,
+	Boxes as BoxesIcon,
+	ChartColumn,
 	ChevronRight,
 	ChevronsUpDown,
 	CircleHelp,
 	ClipboardList,
 	Clock,
+	FlaskConical,
 	Folder,
 	Forward,
 	GalleryVerticalEnd,
+	Gift,
 	GitBranch,
 	Globe,
 	HardDrive,
 	House,
 	KeyRound,
 	LayoutGrid,
+	LifeBuoy,
 	Loader2,
 	LogIn,
 	type LucideIcon,
+	Megaphone,
+	Network,
 	Package,
+	Package as PackageIcon,
 	Palette,
+	Plug,
 	ScrollText,
 	Server,
+	Settings,
 	ShieldCheck,
 	Smartphone,
 	Star,
@@ -39,8 +50,9 @@ import {
 	User,
 	Users,
 	Vault,
+	Wallet,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { toast } from "sonner";
 import type { AppRouter } from "@/server/api/root";
 import { TruncateTooltip } from "~/components/shared/truncate-tooltip";
@@ -127,6 +139,8 @@ type EnabledOpts = {
 type SingleNavItem = {
 	isSingle?: true;
 	title: string;
+	group?: string;
+	children?: SingleNavItem[];
 	url: string;
 	search?: { section: KukerKeySection | KukerHubSection };
 	icon?: LucideIcon;
@@ -164,11 +178,68 @@ type Menu = {
 	help: ExternalLink[];
 };
 
-const kukerKeyNavItems: SingleNavItem[] = KUKERKEY_SECTIONS.map((section) => ({
-	title: section.label,
+const KUKERKEY_ICONS: Record<KukerKeySection, LucideIcon> = {
+	ringkasan: LayoutGrid,
+	dokumentasi: BookOpen,
+	integrasi: Plug,
+	playground: FlaskConical,
+	"kuota-gratis": Gift,
+	paket: PackageIcon,
+	user: Users,
+	"virtual-keys": KeyRound,
+	"model-provider": BoxesIcon,
+	provider: Network,
+	monitor: Activity,
+	pembayaran: Wallet,
+	"usage-margin": ChartColumn,
+	"request-logs": ScrollText,
+	tiket: LifeBuoy,
+	marketing: Megaphone,
+	"system-logs": ClipboardList,
+	"pengaturan-sistem": Settings,
+	pengaturan: ShieldCheck,
+};
+
+const kukerKeyItem = (
+	slug: KukerKeySection,
+	group: string,
+	title?: string,
+): SingleNavItem => ({
+	title: title ?? KUKERKEY_SECTIONS.find((s) => s.slug === slug)?.label ?? slug,
 	url: "/dashboard/kukerkey",
-	search: { section: section.slug },
-}));
+	search: { section: slug },
+	icon: KUKERKEY_ICONS[slug],
+	group,
+});
+
+const kukerKeyNavItems: SingleNavItem[] = [
+	kukerKeyItem("ringkasan", "Ringkasan"),
+	kukerKeyItem("dokumentasi", "Ringkasan"),
+	kukerKeyItem("integrasi", "Ringkasan"),
+	kukerKeyItem("playground", "Ringkasan"),
+	kukerKeyItem("usage-margin", "Insight"),
+	kukerKeyItem("request-logs", "Insight"),
+	kukerKeyItem("provider", "Routing AI"),
+	kukerKeyItem("model-provider", "Routing AI"),
+	kukerKeyItem("monitor", "Routing AI"),
+	kukerKeyItem("user", "Pelanggan"),
+	kukerKeyItem("virtual-keys", "Pelanggan"),
+	kukerKeyItem("pembayaran", "Pelanggan"),
+	kukerKeyItem("tiket", "Pelanggan"),
+	{
+		...kukerKeyItem("marketing", "Pelanggan"),
+		children: [
+			kukerKeyItem("marketing", "Pelanggan", "Kupon"),
+			kukerKeyItem("paket", "Pelanggan", "Paket Token"),
+			kukerKeyItem("kuota-gratis", "Pelanggan", "Token gratis"),
+			kukerKeyItem("marketing", "Pelanggan", "Pengumuman"),
+			kukerKeyItem("marketing", "Pelanggan", "Afiliasi"),
+		],
+	},
+	kukerKeyItem("system-logs", "Sistem"),
+	kukerKeyItem("pengaturan-sistem", "Sistem"),
+	kukerKeyItem("pengaturan", "Sistem"),
+];
 
 const kukerHubNavItems: SingleNavItem[] = KUKERHUB_SECTIONS.map((section) => ({
 	title: section.label,
@@ -609,6 +680,99 @@ function findActiveNavItem(
 	return subItem ? { item: subItem, parentTitle: found.title } : undefined;
 }
 
+function SubNavItem({
+	subItem,
+	pathname,
+	searchStr,
+}: {
+	subItem: SingleNavItem;
+	pathname: string;
+	searchStr?: string;
+}) {
+	const isSubActive = isActiveRoute({
+		itemUrl: subItem.url,
+		pathname,
+		searchStr,
+		itemSearch: subItem.search,
+	});
+	const [open, setOpen] = useState(isSubActive);
+	useEffect(() => {
+		if (isSubActive) setOpen(true);
+	}, [isSubActive]);
+	if (subItem.children?.length) {
+		return (
+			<SidebarMenuSubItem>
+				<Collapsible
+					open={open}
+					onOpenChange={setOpen}
+					className="group/marketing"
+				>
+					<CollapsibleTrigger asChild>
+						<SidebarMenuSubButton
+							isActive={isSubActive}
+							className={cn(
+								isSubActive && "bg-primary/15 font-medium text-primary",
+							)}
+						>
+							{subItem.icon && (
+								<span className="mr-2">
+									<subItem.icon
+										className={cn(
+											"h-4 w-4 text-muted-foreground",
+											isSubActive && "text-primary",
+										)}
+									/>
+								</span>
+							)}
+							<span>{subItem.title}</span>
+							<ChevronRight className="ml-auto h-4 w-4 transition-transform duration-200 group-data-[state=open]/marketing:rotate-90" />
+						</SidebarMenuSubButton>
+					</CollapsibleTrigger>
+					<CollapsibleContent>
+						<SidebarMenuSub className="ml-4 border-l pl-2">
+							{subItem.children.map((child) => (
+								<SubNavItem
+									key={child.title}
+									subItem={{ ...child, icon: undefined }}
+									pathname={pathname}
+									searchStr={searchStr}
+								/>
+							))}
+						</SidebarMenuSub>
+					</CollapsibleContent>
+				</Collapsible>
+			</SidebarMenuSubItem>
+		);
+	}
+	return (
+		<SidebarMenuSubItem>
+			<SidebarMenuSubButton
+				asChild
+				isActive={isSubActive}
+				className={cn(isSubActive && "bg-primary/15 font-medium text-primary")}
+			>
+				<Link
+					to={subItem.url}
+					search={subItem.search}
+					className="flex w-full items-center"
+				>
+					{subItem.icon && (
+						<span className="mr-2">
+							<subItem.icon
+								className={cn(
+									"h-4 w-4 text-muted-foreground",
+									isSubActive && "text-primary",
+								)}
+							/>
+						</span>
+					)}
+					<span>{subItem.title}</span>
+				</Link>
+			</SidebarMenuSubButton>
+		</SidebarMenuSubItem>
+	);
+}
+
 function SidebarNavItem({
 	item,
 	pathname,
@@ -678,44 +842,25 @@ function SidebarNavItem({
 						</CollapsibleTrigger>
 						<CollapsibleContent>
 							<SidebarMenuSub>
-								{item.items?.map((subItem) => {
-									const isSubActive = isActiveRoute({
-										itemUrl: subItem.url,
-										pathname,
-										searchStr,
-										itemSearch: subItem.search,
-									});
-									return (
-										<SidebarMenuSubItem key={subItem.title}>
-											<SidebarMenuSubButton
-												asChild
-												isActive={isSubActive}
-												className={cn(
-													isSubActive &&
-														"bg-primary/15 font-medium text-primary",
-												)}
-											>
-												<Link
-													to={subItem.url}
-													search={subItem.search}
-													className="flex w-full items-center"
+								{item.items?.map((subItem, index) => (
+									<Fragment key={subItem.title}>
+										{subItem.group &&
+											subItem.group !== item.items?.[index - 1]?.group && (
+												<li
+													key={`group-${subItem.group}`}
+													className="px-2 pt-3 pb-1 text-xs font-medium text-muted-foreground"
 												>
-													{subItem.icon && (
-														<span className="mr-2">
-															<subItem.icon
-																className={cn(
-																	"h-4 w-4 text-muted-foreground",
-																	isSubActive && "text-primary",
-																)}
-															/>
-														</span>
-													)}
-													<span>{subItem.title}</span>
-												</Link>
-											</SidebarMenuSubButton>
-										</SidebarMenuSubItem>
-									);
-								})}
+													{subItem.group}
+												</li>
+											)}
+										<SubNavItem
+											key={subItem.title}
+											subItem={subItem}
+											pathname={pathname}
+											searchStr={searchStr}
+										/>
+									</Fragment>
+								))}
 							</SidebarMenuSub>
 						</CollapsibleContent>
 					</>

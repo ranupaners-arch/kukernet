@@ -8,10 +8,10 @@ export const KUKERKEY_SECTIONS = [
 	{ slug: "playground", label: "Playground" },
 	{ slug: "kuota-gratis", label: "Kuota Gratis" },
 	{ slug: "paket", label: "Paket Token" },
-	{ slug: "user", label: "Pengguna" },
+	{ slug: "user", label: "Users" },
 	{ slug: "virtual-keys", label: "Virtual Keys" },
-	{ slug: "model-provider", label: "Model & Harga" },
-	{ slug: "provider", label: "Provider" },
+	{ slug: "model-provider", label: "Kelola Model" },
+	{ slug: "provider", label: "Kelola Provider" },
 	{ slug: "monitor", label: "Monitor Model" },
 	{ slug: "pembayaran", label: "Pembayaran" },
 	{ slug: "usage-margin", label: "Pemakaian dan Margin" },
@@ -19,8 +19,8 @@ export const KUKERKEY_SECTIONS = [
 	{ slug: "tiket", label: "Tiket Support" },
 	{ slug: "marketing", label: "Marketing" },
 	{ slug: "system-logs", label: "System Logs" },
-	{ slug: "pengaturan-sistem", label: "Pengaturan Sistem" },
-	{ slug: "pengaturan", label: "Kunci Admin API" },
+	{ slug: "pengaturan-sistem", label: "Payment provider" },
+	{ slug: "pengaturan", label: "Pengaturan" },
 ] as const;
 
 export const KUKERHUB_SECTIONS = [

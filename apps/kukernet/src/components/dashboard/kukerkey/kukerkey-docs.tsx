@@ -1,3 +1,4 @@
+import { Plug } from "lucide-react";
 import { useState } from "react";
 import { Badge } from "~/components/ui/badge";
 import {
@@ -399,7 +400,10 @@ export function IntegrasiSection() {
 					<Card key={item.name}>
 						<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 							<div className="flex flex-wrap items-center gap-2">
-								<CardTitle>{item.name}</CardTitle>
+								<CardTitle className="flex items-center gap-2">
+									<Plug className="size-4 shrink-0" />
+									{item.name}
+								</CardTitle>
 								<Badge variant="secondary">{item.kind}</Badge>
 							</div>
 						</CardHeader>
