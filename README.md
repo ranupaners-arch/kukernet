@@ -1,6 +1,6 @@
 # KukerNet
 
-Satu dashboard untuk server dan bisnis AI-mu. Deploy aplikasi, atur domain dan database, jual akses API AI dengan top-up QRIS, dan kelola pelanggan, tanpa loncat antar panel.
+A PaaS for your server and AI business in one dashboard. Deploy apps, manage domains and databases, sell AI API access with QRIS top-ups, and manage customers without jumping between panels.
 
 ## Instal di server
 
