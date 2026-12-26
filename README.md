@@ -1,12 +1,6 @@
 # KukerNet
 
-Platform self-hosted untuk men-deploy aplikasi, database dan Docker Compose,
-lengkap dengan domain, SSL (Traefik), backup, monitoring, SSO, SCIM, custom
-role, audit log dan whitelabeling. Berbasis Dokploy (Apache-2.0, atribusi di
-[`LICENSE`](LICENSE) dan [`NOTICE`](NOTICE)), ditambah dua modul bisnis
-owner-only: **KukerKey** (dashboard router AI sendiri: provider, model,
-monitor uptime, users, saldo, paket, marketing, log) dan **KukerHub**
-(pelanggan, layanan, domain, tagihan QRIS, kuota). Live di `net.kukerjain.dev`. Sidebar diringkas: KukerNet 6 menu, KukerKey/KukerHub bertab.
+Dashboard server dan bisnis Kukerverse: deploy aplikasi, database, domain, SSL, backup, dan monitoring, plus KukerKey dan KukerHub di dalamnya.
 
 ## Instal di server
 
