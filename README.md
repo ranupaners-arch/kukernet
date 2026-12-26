@@ -1,6 +1,6 @@
 # KukerNet
 
-Mengelola server, deploy aplikasi, domain, database, backup, dan dashboard bisnis internal.
+Satu dashboard untuk server dan bisnis AI-mu. Deploy aplikasi, atur domain dan database, jual akses API AI dengan top-up QRIS, dan kelola pelanggan, tanpa loncat antar panel.
 
 ## Instal di server
 
