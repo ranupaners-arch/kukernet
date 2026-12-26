@@ -1,14 +1,29 @@
 import type { inferRouterOutputs } from "@trpc/server";
 import {
 	Activity,
+	BookOpen,
+	ChartColumn,
 	CircleDollarSign,
+	FlaskConical,
+	Gift,
 	KeyRound,
+	LayoutGrid,
+	Megaphone,
+	Package,
+	Plug,
+	Settings,
+	Share2,
+	TicketPercent,
 	TriangleAlert,
 	Users,
 	Wallet,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { AppRouter } from "@/server/api/root";
+import {
+	type KukerTabItem,
+	KukerTabs,
+} from "~/components/dashboard/kuker-tabs";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -41,6 +56,8 @@ import {
 	TableRow,
 } from "~/components/ui/table";
 import {
+	isKukerKeyMarketingTab,
+	isKukerKeyPengaturanTab,
 	type KukerKeySection,
 	kukerKeySectionLabel,
 } from "~/lib/kuker-sections";
@@ -865,10 +882,129 @@ function UsageSection({ data }: { data: Dashboard }) {
 	);
 }
 
+// Bar tab untuk section yang digabung jadi satu item sidebar.
+function kukerKeyTabBar(
+	section: KukerKeySection,
+	tab?: string,
+): KukerTabItem[] | null {
+	const item = (
+		label: string,
+		icon: KukerTabItem["icon"],
+		search: Record<string, string | undefined>,
+		active: boolean,
+	): KukerTabItem => ({
+		label,
+		icon,
+		to: "/dashboard/kukerkey",
+		search,
+		active,
+	});
+	if (section === "ringkasan" || section === "usage-margin") {
+		return [
+			item(
+				"Ringkasan",
+				LayoutGrid,
+				{ section: "ringkasan" },
+				section === "ringkasan",
+			),
+			item(
+				"Pemakaian dan Margin",
+				ChartColumn,
+				{ section: "usage-margin" },
+				section === "usage-margin",
+			),
+		];
+	}
+	if (
+		section === "marketing" ||
+		section === "paket" ||
+		section === "kuota-gratis"
+	) {
+		return [
+			item(
+				"Kupon",
+				TicketPercent,
+				{ section: "marketing", tab: "kupon" },
+				section === "marketing" && tab === "kupon",
+			),
+			item("Paket Token", Package, { section: "paket" }, section === "paket"),
+			item(
+				"Token gratis",
+				Gift,
+				{ section: "kuota-gratis" },
+				section === "kuota-gratis",
+			),
+			item(
+				"Pengumuman",
+				Megaphone,
+				{ section: "marketing", tab: "pengumuman" },
+				section === "marketing" && tab === "pengumuman",
+			),
+			item(
+				"Afiliasi",
+				Share2,
+				{ section: "marketing", tab: "afiliasi" },
+				section === "marketing" && tab === "afiliasi",
+			),
+		];
+	}
+	if (section === "pengaturan-sistem" || section === "pengaturan") {
+		return [
+			item(
+				"Umum",
+				Settings,
+				{ section: "pengaturan-sistem", tab: "umum" },
+				section === "pengaturan-sistem" && tab !== "payment",
+			),
+			item(
+				"Payment provider",
+				Wallet,
+				{ section: "pengaturan-sistem", tab: "payment" },
+				section === "pengaturan-sistem" && tab === "payment",
+			),
+			item(
+				"Kunci Admin API",
+				KeyRound,
+				{ section: "pengaturan" },
+				section === "pengaturan",
+			),
+		];
+	}
+	if (
+		section === "playground" ||
+		section === "dokumentasi" ||
+		section === "integrasi"
+	) {
+		return [
+			item(
+				"Playground",
+				FlaskConical,
+				{ section: "playground" },
+				section === "playground",
+			),
+			item(
+				"Dokumentasi API",
+				BookOpen,
+				{ section: "dokumentasi" },
+				section === "dokumentasi",
+			),
+			item(
+				"Integrations",
+				Plug,
+				{ section: "integrasi" },
+				section === "integrasi",
+			),
+		];
+	}
+	return null;
+}
+
 export function ShowKukerKey({
 	section = "ringkasan",
+	tab,
 }: {
 	section?: KukerKeySection;
+	tab?: string;
 }) {
 	const { data, isLoading, error } = api.kukerkey.dashboard.useQuery();
 	useEffect(() => {
@@ -884,13 +1020,13 @@ export function ShowKukerKey({
 		<div className="flex min-w-0 flex-col gap-5 sm:gap-6">
 			<header className="flex flex-wrap items-start justify-between gap-4">
 				<div>
-					<div className="flex items-center gap-2">
-						<KeyRound className="size-6" />
-						<h1 className="text-[22px] leading-tight font-semibold sm:text-2xl">
+					<div className="flex flex-wrap items-center gap-2">
+						<KeyRound className="size-6 shrink-0" />
+						<h1 className="min-w-0 text-[22px] leading-tight font-semibold sm:text-2xl">
 							KukerKey · {kukerKeySectionLabel(section)}
 						</h1>
 						{data.configured && (
-							<Badge variant="secondary">
+							<Badge variant="secondary" className="shrink-0 whitespace-nowrap">
 								{data.source === "adapter"
 									? "Adapter sendiri"
 									: "Legacy SumoRouter, baca-saja"}
@@ -904,6 +1040,11 @@ export function ShowKukerKey({
 					)}
 				</div>
 			</header>
+
+			{(() => {
+				const tabs = kukerKeyTabBar(section, tab);
+				return tabs ? <KukerTabs items={tabs} /> : null;
+			})()}
 
 			{section === "dokumentasi" ? (
 				<DokumentasiSection />
@@ -960,14 +1101,23 @@ export function ShowKukerKey({
 			) : section === "tiket" ? (
 				<TiketSection data={data} />
 			) : section === "marketing" ? (
-				<MarketingSection data={data} />
+				<MarketingSection
+					data={data}
+					tab={isKukerKeyMarketingTab(tab) ? tab : "kupon"}
+				/>
 			) : section === "system-logs" ? (
 				<SystemLogsSection data={data} />
 			) : section === "pengaturan-sistem" ? (
 				isAdapter(data) ? (
-					<AdapterSettingsSection data={data} />
+					<AdapterSettingsSection
+						data={data}
+						tab={isKukerKeyPengaturanTab(tab) ? tab : "umum"}
+					/>
 				) : (
-					<PengaturanSistemSection data={data} />
+					<PengaturanSistemSection
+						data={data}
+						tab={isKukerKeyPengaturanTab(tab) ? tab : "umum"}
+					/>
 				)
 			) : (
 				<UsageSection data={data} />

@@ -44,6 +44,10 @@ import {
 	TableRow,
 } from "~/components/ui/table";
 import { Textarea } from "~/components/ui/textarea";
+import type {
+	KukerKeyMarketingTab,
+	KukerKeyPengaturanTab,
+} from "~/lib/kuker-sections";
 import { api } from "~/utils/api";
 import { KukerKeyMonitorChart } from "./kuker-charts";
 import {
@@ -681,7 +685,14 @@ export function TicketActions({
 
 // ---------- Marketing: kupon + pengumuman ----------
 
-export function MarketingActions({ data }: { data: Dashboard }) {
+export function MarketingActions({
+	data,
+	show,
+}: {
+	data: Dashboard;
+	// Tab Marketing aktif: tombol buat hanya untuk tab itu.
+	show?: KukerKeyMarketingTab;
+}) {
 	const invalidate = useKukerKeyInvalidate();
 	const [couponOpen, setCouponOpen] = useState(false);
 	const [code, setCode] = useState("");
@@ -712,98 +723,105 @@ export function MarketingActions({ data }: { data: Dashboard }) {
 	if (!isAdapter(data)) return null;
 	return (
 		<div className="flex flex-wrap gap-2">
-			<Dialog open={couponOpen} onOpenChange={setCouponOpen}>
-				<DialogTrigger asChild>
-					<Button size="sm">Kupon baru</Button>
-				</DialogTrigger>
-				<DialogContent>
-					<DialogHeader>
-						<DialogTitle>Kupon saldo baru</DialogTitle>
-						<DialogDescription>Sekali per akun.</DialogDescription>
-					</DialogHeader>
-					<div className="grid gap-3 sm:grid-cols-3">
-						<Field label="Kode">
-							<Input
-								value={code}
-								placeholder="HEMAT5000"
-								onChange={(e) => setCode(e.target.value.toUpperCase())}
+			{(!show || show === "kupon") && (
+				<Dialog open={couponOpen} onOpenChange={setCouponOpen}>
+					<DialogTrigger asChild>
+						<Button size="sm">Kupon baru</Button>
+					</DialogTrigger>
+					<DialogContent>
+						<DialogHeader>
+							<DialogTitle>Kupon saldo baru</DialogTitle>
+							<DialogDescription>Sekali per akun.</DialogDescription>
+						</DialogHeader>
+						<div className="grid gap-3 sm:grid-cols-3">
+							<Field label="Kode">
+								<Input
+									value={code}
+									placeholder="HEMAT5000"
+									onChange={(e) => setCode(e.target.value.toUpperCase())}
+								/>
+							</Field>
+							<Field label="Nilai saldo (Rp)">
+								<Input
+									inputMode="numeric"
+									value={value}
+									onChange={(e) => setValue(e.target.value)}
+								/>
+							</Field>
+							<Field label="Maks penebusan (0 = tanpa batas)">
+								<Input
+									inputMode="numeric"
+									value={maxRedemptions}
+									onChange={(e) => setMaxRedemptions(e.target.value)}
+								/>
+							</Field>
+						</div>
+						{msg ? <p className="text-sm text-destructive">{msg}</p> : null}
+						<DialogFooter>
+							<Button variant="outline" onClick={() => setCouponOpen(false)}>
+								Batal
+							</Button>
+							<ConfirmButton
+								label="Buat kupon"
+								title="Konfirmasi kupon"
+								description={`Kupon ${code} senilai ${fmtIdr(Number(value) || 0)}${maxRedemptions ? `, maks ${maxRedemptions} penebusan` : ""}.`}
+								confirmLabel="Ya, buat"
+								disabled={couponCreate.isPending || !code || !value}
+								variant="default"
+								onConfirm={() =>
+									couponCreate.mutate({
+										code,
+										valueIdr: Number(value),
+										maxRedemptions: Number(maxRedemptions) || 0,
+									})
+								}
 							/>
-						</Field>
-						<Field label="Nilai saldo (Rp)">
-							<Input
-								inputMode="numeric"
-								value={value}
-								onChange={(e) => setValue(e.target.value)}
-							/>
-						</Field>
-						<Field label="Maks penebusan (0 = tanpa batas)">
-							<Input
-								inputMode="numeric"
-								value={maxRedemptions}
-								onChange={(e) => setMaxRedemptions(e.target.value)}
-							/>
-						</Field>
-					</div>
-					{msg ? <p className="text-sm text-destructive">{msg}</p> : null}
-					<DialogFooter>
-						<Button variant="outline" onClick={() => setCouponOpen(false)}>
-							Batal
+						</DialogFooter>
+					</DialogContent>
+				</Dialog>
+			)}
+			{(!show || show === "pengumuman") && (
+				<Dialog open={annOpen} onOpenChange={setAnnOpen}>
+					<DialogTrigger asChild>
+						<Button size="sm" variant="outline">
+							Pengumuman baru
 						</Button>
-						<ConfirmButton
-							label="Buat kupon"
-							title="Konfirmasi kupon"
-							description={`Kupon ${code} senilai ${fmtIdr(Number(value) || 0)}${maxRedemptions ? `, maks ${maxRedemptions} penebusan` : ""}.`}
-							confirmLabel="Ya, buat"
-							disabled={couponCreate.isPending || !code || !value}
-							variant="default"
-							onConfirm={() =>
-								couponCreate.mutate({
-									code,
-									valueIdr: Number(value),
-									maxRedemptions: Number(maxRedemptions) || 0,
-								})
-							}
-						/>
-					</DialogFooter>
-				</DialogContent>
-			</Dialog>
-			<Dialog open={annOpen} onOpenChange={setAnnOpen}>
-				<DialogTrigger asChild>
-					<Button size="sm" variant="outline">
-						Pengumuman baru
-					</Button>
-				</DialogTrigger>
-				<DialogContent>
-					<DialogHeader>
-						<DialogTitle>Pengumuman baru</DialogTitle>
-						<DialogDescription>Tampil ke pelanggan.</DialogDescription>
-					</DialogHeader>
-					<div className="flex flex-col gap-3">
-						<Field label="Judul">
-							<Input value={title} onChange={(e) => setTitle(e.target.value)} />
-						</Field>
-						<Field label="Isi">
-							<Textarea
-								value={body}
-								rows={4}
-								onChange={(e) => setBody(e.target.value)}
-							/>
-						</Field>
-					</div>
-					{msg ? <p className="text-sm text-destructive">{msg}</p> : null}
-					<DialogFooter>
-						<Button variant="outline" onClick={() => setAnnOpen(false)}>
-							Batal
-						</Button>
-						<Button
-							disabled={announcementCreate.isPending || !title || !body}
-							onClick={() => announcementCreate.mutate({ title, body })}
-						>
-							Terbitkan
-						</Button>
-					</DialogFooter>
-				</DialogContent>
-			</Dialog>
+					</DialogTrigger>
+					<DialogContent>
+						<DialogHeader>
+							<DialogTitle>Pengumuman baru</DialogTitle>
+							<DialogDescription>Tampil ke pelanggan.</DialogDescription>
+						</DialogHeader>
+						<div className="flex flex-col gap-3">
+							<Field label="Judul">
+								<Input
+									value={title}
+									onChange={(e) => setTitle(e.target.value)}
+								/>
+							</Field>
+							<Field label="Isi">
+								<Textarea
+									value={body}
+									rows={4}
+									onChange={(e) => setBody(e.target.value)}
+								/>
+							</Field>
+						</div>
+						{msg ? <p className="text-sm text-destructive">{msg}</p> : null}
+						<DialogFooter>
+							<Button variant="outline" onClick={() => setAnnOpen(false)}>
+								Batal
+							</Button>
+							<Button
+								disabled={announcementCreate.isPending || !title || !body}
+								onClick={() => announcementCreate.mutate({ title, body })}
+							>
+								Terbitkan
+							</Button>
+						</DialogFooter>
+					</DialogContent>
+				</Dialog>
+			)}
 		</div>
 	);
 }
@@ -1399,7 +1417,14 @@ export function MonitorSection({ data }: { data: Dashboard }) {
 
 // ---------- Pengaturan sistem adapter ----------
 
-export function AdapterSettingsSection({ data }: { data: Dashboard }) {
+export function AdapterSettingsSection({
+	data,
+	tab,
+}: {
+	data: Dashboard;
+	// umum: katalog dan harga. payment: pembayaran dan playground.
+	tab?: KukerKeyPengaturanTab;
+}) {
 	const invalidate = useKukerKeyInvalidate();
 	const settings = data.settings;
 	const [markup, setMarkup] = useState(
@@ -1424,88 +1449,97 @@ export function AdapterSettingsSection({ data }: { data: Dashboard }) {
 	return (
 		<div className="flex flex-col gap-4">
 			<p className="text-sm text-muted-foreground">{settings.boundary}</p>
-			<div className="grid gap-4 xl:grid-cols-2">
-				<Card>
-					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
-						<CardTitle>Katalog dan harga jual</CardTitle>
-						<CardDescription>
-							{settings.catalog.source}
-							{settings.catalog.generatedAt
-								? ` · ${fmtDate(settings.catalog.generatedAt)}`
-								: ""}{" "}
-							· {fmtNum(settings.catalog.activeModels)}/
-							{fmtNum(settings.catalog.models)} aktif ·{" "}
-							{fmtNum(settings.catalog.missingCost)} tanpa modal (tidak dijual).
-						</CardDescription>
-					</CardHeader>
-					<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
-						<Field label="Markup bawaan persen di atas modal">
-							<Input
-								inputMode="decimal"
-								value={markup}
-								onChange={(e) => setMarkup(e.target.value)}
-							/>
-						</Field>
-						<div className="flex flex-wrap gap-2">
-							<ConfirmButton
-								label="Simpan markup"
-								title="Konfirmasi markup bawaan"
-								description={`Harga jual = modal + ${markup}%, kecuali markup sendiri.`}
-								confirmLabel="Ya, simpan"
-								disabled={update.isPending}
-								variant="default"
-								onConfirm={() =>
-									update.mutate({ defaultMarkupPercent: Number(markup) })
+			<div
+				className={tab ? "grid max-w-3xl gap-4" : "grid gap-4 xl:grid-cols-2"}
+			>
+				{tab !== "payment" && (
+					<Card>
+						<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+							<CardTitle>Katalog dan harga jual</CardTitle>
+							<CardDescription>
+								{settings.catalog.source}
+								{settings.catalog.generatedAt
+									? ` · ${fmtDate(settings.catalog.generatedAt)}`
+									: ""}{" "}
+								· {fmtNum(settings.catalog.activeModels)}/
+								{fmtNum(settings.catalog.models)} aktif ·{" "}
+								{fmtNum(settings.catalog.missingCost)} tanpa modal (tidak
+								dijual).
+							</CardDescription>
+						</CardHeader>
+						<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
+							<Field label="Markup bawaan persen di atas modal">
+								<Input
+									inputMode="decimal"
+									value={markup}
+									onChange={(e) => setMarkup(e.target.value)}
+								/>
+							</Field>
+							<div className="flex flex-wrap gap-2">
+								<ConfirmButton
+									label="Simpan markup"
+									title="Konfirmasi markup bawaan"
+									description={`Harga jual = modal + ${markup}%, kecuali markup sendiri.`}
+									confirmLabel="Ya, simpan"
+									disabled={update.isPending}
+									variant="default"
+									onConfirm={() =>
+										update.mutate({ defaultMarkupPercent: Number(markup) })
+									}
+								/>
+								<ConfirmButton
+									label="Sinkron katalog modal"
+									title="Sinkron katalog dari upstream?"
+									description="Modal dari upstream legacy (baca-saja), harga jual dihitung ulang. Tidak ada tulis ke SumoRouter."
+									confirmLabel="Ya, sinkron"
+									disabled={sync.isPending}
+									onConfirm={() =>
+										sync.mutate({ markupPercent: Number(markup) })
+									}
+								/>
+							</div>
+							{msg ? (
+								<p className="text-sm text-muted-foreground">{msg}</p>
+							) : null}
+						</CardContent>
+					</Card>
+				)}
+				{tab !== "umum" && (
+					<Card>
+						<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+							<CardTitle>Pembayaran dan playground</CardTitle>
+						</CardHeader>
+						<CardContent className="flex flex-col p-4 pt-0 sm:p-6 sm:pt-0">
+							<SettingLine
+								label="QRIS Sumopod"
+								value={
+									settings.payment.configured
+										? `${settings.payment.environment} tersambung`
+										: "Belum dikonfigurasi di adapter"
 								}
 							/>
-							<ConfirmButton
-								label="Sinkron katalog modal"
-								title="Sinkron katalog dari upstream?"
-								description="Modal dari upstream legacy (baca-saja), harga jual dihitung ulang. Tidak ada tulis ke SumoRouter."
-								confirmLabel="Ya, sinkron"
-								disabled={sync.isPending}
-								onConfirm={() => sync.mutate({ markupPercent: Number(markup) })}
+							<Separator />
+							<SettingLine
+								label="Top up"
+								value={`${fmtIdr(settings.payment.minTopupIdr)} sampai ${fmtIdr(settings.payment.maxTopupIdr)}`}
 							/>
-						</div>
-						{msg ? (
-							<p className="text-sm text-muted-foreground">{msg}</p>
-						) : null}
-					</CardContent>
-				</Card>
-				<Card>
-					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
-						<CardTitle>Pembayaran dan playground</CardTitle>
-					</CardHeader>
-					<CardContent className="flex flex-col p-4 pt-0 sm:p-6 sm:pt-0">
-						<SettingLine
-							label="QRIS Sumopod"
-							value={
-								settings.payment.configured
-									? `${settings.payment.environment} tersambung`
-									: "Belum dikonfigurasi di adapter"
-							}
-						/>
-						<Separator />
-						<SettingLine
-							label="Top up"
-							value={`${fmtIdr(settings.payment.minTopupIdr)} sampai ${fmtIdr(settings.payment.maxTopupIdr)}`}
-						/>
-						<Separator />
-						<SettingLine
-							label="Playground"
-							value={
-								settings.playgroundConfigured
-									? "Key playground terisi"
-									: "Key playground belum diset"
-							}
-						/>
-						<Separator />
-						<SettingLine
-							label="Kuota gratis"
-							value={`${settings.freeQuota.enabled ? "Aktif" : "Mati"}, ${fmtNum(settings.freeQuota.dailyTokens)} token/hari, ${fmtNum(settings.freeQuota.trialDays)} hari`}
-						/>
-					</CardContent>
-				</Card>
+							<Separator />
+							<SettingLine
+								label="Playground"
+								value={
+									settings.playgroundConfigured
+										? "Key playground terisi"
+										: "Key playground belum diset"
+								}
+							/>
+							<Separator />
+							<SettingLine
+								label="Kuota gratis"
+								value={`${settings.freeQuota.enabled ? "Aktif" : "Mati"}, ${fmtNum(settings.freeQuota.dailyTokens)} token/hari, ${fmtNum(settings.freeQuota.trialDays)} hari`}
+							/>
+						</CardContent>
+					</Card>
+				)}
 			</div>
 		</div>
 	);

@@ -27,6 +27,10 @@ import {
 	TableHeader,
 	TableRow,
 } from "~/components/ui/table";
+import type {
+	KukerKeyMarketingTab,
+	KukerKeyPengaturanTab,
+} from "~/lib/kuker-sections";
 import {
 	AnnouncementToggle,
 	CouponToggle,
@@ -566,160 +570,194 @@ export function TiketSection({ data }: { data: Dashboard }) {
 	);
 }
 
-export function MarketingSection({ data }: { data: Dashboard }) {
+export function MarketingSection({
+	data,
+	tab,
+}: {
+	data: Dashboard;
+	// Tanpa tab tampil semua; tab kupon/pengumuman/afiliasi
+	// memfilter isi halaman ini.
+	tab?: KukerKeyMarketingTab;
+}) {
 	const marketing = data.marketing;
+	const show = (part: KukerKeyMarketingTab) => !tab || tab === part;
 	return (
 		<div className="flex flex-col gap-4">
-			<MarketingActions data={data} />
-			<div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-				<StatCard
-					icon={TicketPercent}
-					label="Kupon"
-					value={fmtNum(marketing?.coupons.length ?? 0)}
-				/>
-				<StatCard
-					icon={Megaphone}
-					label="Pengumuman"
-					value={fmtNum(marketing?.announcements.length ?? 0)}
-				/>
-				<StatCard
-					icon={Users}
-					label="Afiliasi"
-					value={fmtNum(marketing?.affiliates.total ?? 0)}
-					hint={`${fmtNum(marketing?.affiliates.clicks ?? 0)} klik · ${fmtNum(marketing?.affiliates.registrants ?? 0)} daftar`}
-				/>
-				<StatCard
-					icon={CircleDollarSign}
-					label="Komisi afiliasi"
-					value={fmtIdr(marketing?.affiliates.commissionIdr ?? 0)}
-					hint={`Pending ${fmtIdr(marketing?.affiliates.pendingIdr ?? 0)} · cair ${fmtIdr(marketing?.affiliates.paidIdr ?? 0)}`}
-				/>
+			<MarketingActions data={data} show={tab} />
+			<div
+				className={
+					tab === "afiliasi"
+						? "grid grid-cols-2 gap-3 lg:max-w-2xl"
+						: tab
+							? "grid max-w-sm gap-3"
+							: "grid grid-cols-2 gap-3 lg:grid-cols-4"
+				}
+			>
+				{show("kupon") && (
+					<StatCard
+						icon={TicketPercent}
+						label="Kupon"
+						value={fmtNum(marketing?.coupons.length ?? 0)}
+					/>
+				)}
+				{show("pengumuman") && (
+					<StatCard
+						icon={Megaphone}
+						label="Pengumuman"
+						value={fmtNum(marketing?.announcements.length ?? 0)}
+					/>
+				)}
+				{show("afiliasi") && (
+					<StatCard
+						icon={Users}
+						label="Afiliasi"
+						value={fmtNum(marketing?.affiliates.total ?? 0)}
+						hint={`${fmtNum(marketing?.affiliates.clicks ?? 0)} klik · ${fmtNum(marketing?.affiliates.registrants ?? 0)} daftar`}
+					/>
+				)}
+				{show("afiliasi") && (
+					<StatCard
+						icon={CircleDollarSign}
+						label="Komisi afiliasi"
+						value={fmtIdr(marketing?.affiliates.commissionIdr ?? 0)}
+						hint={`Pending ${fmtIdr(marketing?.affiliates.pendingIdr ?? 0)} · cair ${fmtIdr(marketing?.affiliates.paidIdr ?? 0)}`}
+					/>
+				)}
 			</div>
-			<SectionCard title="Afiliasi teratas">
-				<div className="flex flex-col divide-y">
-					{(marketing?.affiliates.items ?? [])
-						.filter(
-							(a) => a.clicks > 0 || a.registrants > 0 || a.pendingIdr > 0,
-						)
-						.slice(0, 10)
-						.map((a) => (
-							<div
-								key={a.code}
-								className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 p-4 text-sm"
-							>
-								<span
-									className="min-w-0 flex-1 truncate font-medium"
-									title={a.email}
+			{show("afiliasi") && (
+				<SectionCard title="Afiliasi teratas">
+					<div className="flex flex-col divide-y">
+						{(marketing?.affiliates.items ?? [])
+							.filter(
+								(a) => a.clicks > 0 || a.registrants > 0 || a.pendingIdr > 0,
+							)
+							.slice(0, 10)
+							.map((a) => (
+								<div
+									key={a.code}
+									className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 p-4 text-sm"
 								>
-									{a.name || a.email}{" "}
-									<span className="font-normal text-muted-foreground">
-										· {a.code}
+									<span
+										className="min-w-0 flex-1 truncate font-medium"
+										title={a.email}
+									>
+										{a.name || a.email}{" "}
+										<span className="font-normal text-muted-foreground">
+											· {a.code}
+										</span>
 									</span>
-								</span>
-								<span className="text-muted-foreground">
-									{fmtNum(a.clicks)} klik · {fmtNum(a.registrants)} daftar
-								</span>
-								<span className="font-medium">
-									{fmtIdr(a.availableIdr + a.pendingIdr)}
-								</span>
+									<span className="text-muted-foreground">
+										{fmtNum(a.clicks)} klik · {fmtNum(a.registrants)} daftar
+									</span>
+									<span className="font-medium">
+										{fmtIdr(a.availableIdr + a.pendingIdr)}
+									</span>
+								</div>
+							))}
+						{(marketing?.affiliates.items ?? []).every(
+							(a) =>
+								a.clicks === 0 && a.registrants === 0 && a.pendingIdr === 0,
+						) && (
+							<p className="p-4 text-sm text-muted-foreground">
+								Belum ada aktivitas afiliasi.
+							</p>
+						)}
+					</div>
+				</SectionCard>
+			)}
+			{show("kupon") && (
+				<SectionCard title="Kupon">
+					<div className="overflow-x-auto">
+						<Table>
+							<TableHeader>
+								<TableRow>
+									<TableHead>Kode</TableHead>
+									<TableHead>Status</TableHead>
+									<TableHead className="text-right">Terpakai</TableHead>
+									<TableHead className="hidden sm:table-cell">
+										Kedaluwarsa
+									</TableHead>
+									{isAdapter(data) && <TableHead>Aksi</TableHead>}
+								</TableRow>
+							</TableHeader>
+							<TableBody>
+								{(marketing?.coupons ?? []).map((coupon) => (
+									<TableRow key={coupon.code}>
+										<TableCell className="font-medium">
+											{coupon.code}
+											<span className="block text-xs font-normal text-muted-foreground">
+												saldo {fmtIdr(coupon.value)}
+												{coupon.maxRedemptions
+													? ` · maks ${fmtNum(coupon.maxRedemptions)}`
+													: ""}
+											</span>
+										</TableCell>
+										<TableCell>
+											<Badge variant={coupon.active ? "default" : "outline"}>
+												{coupon.active ? "Aktif" : "Nonaktif"}
+											</Badge>
+										</TableCell>
+										<TableCell className="text-right">
+											{fmtNum(coupon.used)}
+										</TableCell>
+										<TableCell className="hidden whitespace-nowrap sm:table-cell">
+											{fmtDate(coupon.expiresAt)}
+										</TableCell>
+										{isAdapter(data) && (
+											<TableCell>
+												<CouponToggle
+													code={coupon.code}
+													active={coupon.active}
+													enabled={isAdapter(data)}
+												/>
+											</TableCell>
+										)}
+									</TableRow>
+								))}
+							</TableBody>
+						</Table>
+					</div>
+					{(marketing?.coupons.length ?? 0) === 0 && (
+						<p className="p-4 text-sm text-muted-foreground">
+							Belum ada kupon.
+						</p>
+					)}
+				</SectionCard>
+			)}
+			{show("pengumuman") && (
+				<SectionCard title="Pengumuman">
+					<div className="flex flex-col p-4 pt-4 sm:p-6 sm:pt-4">
+						{(marketing?.announcements ?? []).map((item, index) => (
+							<div key={`${item.title}-${index}`}>
+								{index > 0 && <Separator className="my-3" />}
+								<div className="flex flex-wrap items-center justify-between gap-2">
+									<p className="min-w-0 truncate text-sm font-medium">
+										{item.title || "-"}
+									</p>
+									<span className="flex items-center gap-2">
+										<Badge variant={item.active ? "default" : "outline"}>
+											{item.active ? "Aktif" : "Nonaktif"}
+										</Badge>
+										<AnnouncementToggle
+											id={item.id}
+											active={item.active}
+											enabled={isAdapter(data)}
+										/>
+									</span>
+								</div>
+								<p className="text-xs text-muted-foreground">
+									{fmtDate(item.createdAt)}
+								</p>
 							</div>
 						))}
-					{(marketing?.affiliates.items ?? []).every(
-						(a) => a.clicks === 0 && a.registrants === 0 && a.pendingIdr === 0,
-					) && (
-						<p className="p-4 text-sm text-muted-foreground">
-							Belum ada aktivitas afiliasi.
-						</p>
-					)}
-				</div>
-			</SectionCard>
-			<SectionCard title="Kupon">
-				<div className="overflow-x-auto">
-					<Table>
-						<TableHeader>
-							<TableRow>
-								<TableHead>Kode</TableHead>
-								<TableHead>Status</TableHead>
-								<TableHead className="text-right">Terpakai</TableHead>
-								<TableHead className="hidden sm:table-cell">
-									Kedaluwarsa
-								</TableHead>
-								{isAdapter(data) && <TableHead>Aksi</TableHead>}
-							</TableRow>
-						</TableHeader>
-						<TableBody>
-							{(marketing?.coupons ?? []).map((coupon) => (
-								<TableRow key={coupon.code}>
-									<TableCell className="font-medium">
-										{coupon.code}
-										<span className="block text-xs font-normal text-muted-foreground">
-											saldo {fmtIdr(coupon.value)}
-											{coupon.maxRedemptions
-												? ` · maks ${fmtNum(coupon.maxRedemptions)}`
-												: ""}
-										</span>
-									</TableCell>
-									<TableCell>
-										<Badge variant={coupon.active ? "default" : "outline"}>
-											{coupon.active ? "Aktif" : "Nonaktif"}
-										</Badge>
-									</TableCell>
-									<TableCell className="text-right">
-										{fmtNum(coupon.used)}
-									</TableCell>
-									<TableCell className="hidden whitespace-nowrap sm:table-cell">
-										{fmtDate(coupon.expiresAt)}
-									</TableCell>
-									{isAdapter(data) && (
-										<TableCell>
-											<CouponToggle
-												code={coupon.code}
-												active={coupon.active}
-												enabled={isAdapter(data)}
-											/>
-										</TableCell>
-									)}
-								</TableRow>
-							))}
-						</TableBody>
-					</Table>
-				</div>
-				{(marketing?.coupons.length ?? 0) === 0 && (
-					<p className="p-4 text-sm text-muted-foreground">Belum ada kupon.</p>
-				)}
-			</SectionCard>
-			<SectionCard title="Pengumuman">
-				<div className="flex flex-col p-4 pt-4 sm:p-6 sm:pt-4">
-					{(marketing?.announcements ?? []).map((item, index) => (
-						<div key={`${item.title}-${index}`}>
-							{index > 0 && <Separator className="my-3" />}
-							<div className="flex flex-wrap items-center justify-between gap-2">
-								<p className="min-w-0 truncate text-sm font-medium">
-									{item.title || "-"}
-								</p>
-								<span className="flex items-center gap-2">
-									<Badge variant={item.active ? "default" : "outline"}>
-										{item.active ? "Aktif" : "Nonaktif"}
-									</Badge>
-									<AnnouncementToggle
-										id={item.id}
-										active={item.active}
-										enabled={isAdapter(data)}
-									/>
-								</span>
-							</div>
-							<p className="text-xs text-muted-foreground">
-								{fmtDate(item.createdAt)}
+						{(marketing?.announcements.length ?? 0) === 0 && (
+							<p className="text-sm text-muted-foreground">
+								Belum ada pengumuman.
 							</p>
-						</div>
-					))}
-					{(marketing?.announcements.length ?? 0) === 0 && (
-						<p className="text-sm text-muted-foreground">
-							Belum ada pengumuman.
-						</p>
-					)}
-				</div>
-			</SectionCard>
+						)}
+					</div>
+				</SectionCard>
+			)}
 		</div>
 	);
 }
@@ -870,7 +908,14 @@ function SettingsCard({
 	);
 }
 
-export function PengaturanSistemSection({ data }: { data: Dashboard }) {
+export function PengaturanSistemSection({
+	data,
+	tab,
+}: {
+	data: Dashboard;
+	// umum: login/branding/email. payment: kartu Payment provider.
+	tab?: KukerKeyPengaturanTab;
+}) {
 	const settings = data.systemSettings;
 	if (!settings) {
 		return (
@@ -888,132 +933,158 @@ export function PengaturanSistemSection({ data }: { data: Dashboard }) {
 			<p className="text-sm text-muted-foreground">
 				Legacy, baca-saja. Pengaturan berlaku ada di adapter.
 			</p>
-			<div className="grid gap-4 xl:grid-cols-2">
-				<SettingsCard title="Metode login">
-					<SettingRow
-						label="Email dan password"
-						value={settings.auth.emailPassword}
-					/>
-					<Separator />
-					<SettingRow label="Registrasi" value={settings.auth.registration} />
-					<Separator />
-					<SettingRow label="Login Google" value={settings.auth.google} />
-					<Separator />
-					<SettingRow
-						label="Verifikasi email wajib"
-						value={settings.auth.emailVerification}
-					/>
-					<Separator />
-					<SettingRow
-						label="Persetujuan admin"
-						value={settings.auth.adminApproval}
-					/>
-					<Separator />
-					<SettingRow
-						label="Blokir email sekali pakai"
-						value={settings.auth.blockDisposable}
-					/>
-					<Separator />
-					<SettingRow
-						label="Domain diblokir"
-						value={`${fmtNum(settings.auth.blockedDomains)} domain`}
-					/>
-					<Separator />
-					<SettingRow label="Turnstile" value={settings.auth.turnstile} />
-				</SettingsCard>
-				<SettingsCard title="Payment provider">
-					<SettingRow label="Aktif" value={settings.payment.enabled} />
-					<Separator />
-					<SettingRow label="Provider" value={settings.payment.provider} />
-					<Separator />
-					<SettingRow label="Metode" value={settings.payment.method} />
-					<Separator />
-					<SettingRow label="Lingkungan" value={settings.payment.environment} />
-					<Separator />
-					<SettingRow
-						label="Kurs USD ke IDR"
-						value={fmtIdr(settings.payment.idrPerUsd)}
-					/>
-					<Separator />
-					<SettingRow
-						label="Top up minimum"
-						value={fmtIdr(settings.payment.minTopupIdr)}
-					/>
-					<Separator />
-					<SettingRow
-						label="Top up maksimum"
-						value={fmtIdr(settings.payment.maxTopupIdr)}
-					/>
-					<Separator />
-					<SettingRow
-						label="Webhook live"
-						value={settings.payment.liveWebhookUrl}
-					/>
-					<Separator />
-					<SettingRow label="Key live" value={settings.payment.liveKeyHint} />
-					<Separator />
-					<SettingRow
-						label="Key sandbox"
-						value={settings.payment.sandboxKeyHint}
-					/>
-				</SettingsCard>
-				<SettingsCard title="Umum dan branding">
-					<SettingRow label="Nama situs" value={settings.branding.siteName} />
-					<Separator />
-					<SettingRow label="Judul" value={settings.branding.siteTitle} />
-					<Separator />
-					<SettingRow label="URL situs" value={settings.branding.siteUrl} />
-					<Separator />
-					<SettingRow label="Zona waktu" value={settings.branding.timezone} />
-					<Separator />
-					<SettingRow label="Bahasa" value={settings.branding.language} />
-					<Separator />
-					<SettingRow label="AI base URL" value={settings.ai.baseUrl} />
-					<Separator />
-					<SettingRow label="AI key" value={settings.ai.keyHint} />
-					<Separator />
-					<SettingRow
-						label="Peringatan saldo rendah"
-						value={settings.ai.lowBalanceAlert}
-					/>
-				</SettingsCard>
-				<SettingsCard title="Email, support, headless">
-					<SettingRow label="Email aktif" value={settings.email.enabled} />
-					<Separator />
-					<SettingRow label="Pengirim" value={settings.email.senderEmail} />
-					<Separator />
-					<SettingRow
-						label="SMTP"
-						value={`${settings.email.smtpHost}:${settings.email.smtpPort}`}
-					/>
-					<Separator />
-					<SettingRow
-						label="Template email"
-						value={`${fmtNum(settings.email.templates.length)} template`}
-					/>
-					<Separator />
-					<SettingRow label="Email support" value={settings.support.email} />
-					<Separator />
-					<SettingRow
-						label="WhatsApp support"
-						value={settings.support.whatsapp}
-					/>
-					<Separator />
-					<SettingRow
-						label="Tiket support"
-						value={settings.support.ticketsEnabled}
-					/>
-					<Separator />
-					<SettingRow
-						label="Headless, frontend mati"
-						value={settings.headless.disableFrontend}
-					/>
-					<Separator />
-					<SettingRow
-						label="Host saat ini"
-						value={settings.headless.currentHost}
-					/>
-				</SettingsCard>
+			<div
+				className={
+					tab === "payment"
+						? "grid max-w-3xl gap-4"
+						: "grid gap-4 xl:grid-cols-2"
+				}
+			>
+				{tab !== "payment" && (
+					<SettingsCard title="Metode login">
+						<SettingRow
+							label="Email dan password"
+							value={settings.auth.emailPassword}
+						/>
+						<Separator />
+						<SettingRow label="Registrasi" value={settings.auth.registration} />
+						<Separator />
+						<SettingRow label="Login Google" value={settings.auth.google} />
+						<Separator />
+						<SettingRow
+							label="Verifikasi email wajib"
+							value={settings.auth.emailVerification}
+						/>
+						<Separator />
+						<SettingRow
+							label="Persetujuan admin"
+							value={settings.auth.adminApproval}
+						/>
+						<Separator />
+						<SettingRow
+							label="Blokir email sekali pakai"
+							value={settings.auth.blockDisposable}
+						/>
+						<Separator />
+						<SettingRow
+							label="Domain diblokir"
+							value={`${fmtNum(settings.auth.blockedDomains)} domain`}
+						/>
+						<Separator />
+						<SettingRow label="Turnstile" value={settings.auth.turnstile} />
+					</SettingsCard>
+				)}
+				{tab !== "umum" && (
+					<SettingsCard title="Payment provider">
+						<SettingRow label="Aktif" value={settings.payment.enabled} />
+						<Separator />
+						<SettingRow label="Provider" value={settings.payment.provider} />
+						<Separator />
+						<SettingRow label="Metode" value={settings.payment.method} />
+						<Separator />
+						<SettingRow
+							label="Lingkungan"
+							value={settings.payment.environment}
+						/>
+						<Separator />
+						<SettingRow
+							label="Kurs USD ke IDR"
+							value={fmtIdr(settings.payment.idrPerUsd)}
+						/>
+						<Separator />
+						<SettingRow
+							label="Top up minimum"
+							value={fmtIdr(settings.payment.minTopupIdr)}
+						/>
+						<Separator />
+						<SettingRow
+							label="Top up maksimum"
+							value={fmtIdr(settings.payment.maxTopupIdr)}
+						/>
+						<Separator />
+						<SettingRow
+							label="Webhook live"
+							value={settings.payment.liveWebhookUrl}
+						/>
+						<Separator />
+						<SettingRow label="Key live" value={settings.payment.liveKeyHint} />
+						<Separator />
+						<SettingRow
+							label="Key sandbox"
+							value={settings.payment.sandboxKeyHint}
+						/>
+					</SettingsCard>
+				)}
+				{tab !== "payment" && (
+					<>
+						<SettingsCard title="Umum dan branding">
+							<SettingRow
+								label="Nama situs"
+								value={settings.branding.siteName}
+							/>
+							<Separator />
+							<SettingRow label="Judul" value={settings.branding.siteTitle} />
+							<Separator />
+							<SettingRow label="URL situs" value={settings.branding.siteUrl} />
+							<Separator />
+							<SettingRow
+								label="Zona waktu"
+								value={settings.branding.timezone}
+							/>
+							<Separator />
+							<SettingRow label="Bahasa" value={settings.branding.language} />
+							<Separator />
+							<SettingRow label="AI base URL" value={settings.ai.baseUrl} />
+							<Separator />
+							<SettingRow label="AI key" value={settings.ai.keyHint} />
+							<Separator />
+							<SettingRow
+								label="Peringatan saldo rendah"
+								value={settings.ai.lowBalanceAlert}
+							/>
+						</SettingsCard>
+						<SettingsCard title="Email, support, headless">
+							<SettingRow label="Email aktif" value={settings.email.enabled} />
+							<Separator />
+							<SettingRow label="Pengirim" value={settings.email.senderEmail} />
+							<Separator />
+							<SettingRow
+								label="SMTP"
+								value={`${settings.email.smtpHost}:${settings.email.smtpPort}`}
+							/>
+							<Separator />
+							<SettingRow
+								label="Template email"
+								value={`${fmtNum(settings.email.templates.length)} template`}
+							/>
+							<Separator />
+							<SettingRow
+								label="Email support"
+								value={settings.support.email}
+							/>
+							<Separator />
+							<SettingRow
+								label="WhatsApp support"
+								value={settings.support.whatsapp}
+							/>
+							<Separator />
+							<SettingRow
+								label="Tiket support"
+								value={settings.support.ticketsEnabled}
+							/>
+							<Separator />
+							<SettingRow
+								label="Headless, frontend mati"
+								value={settings.headless.disableFrontend}
+							/>
+							<Separator />
+							<SettingRow
+								label="Host saat ini"
+								value={settings.headless.currentHost}
+							/>
+						</SettingsCard>
+					</>
+				)}
 			</div>
 		</div>
 	);

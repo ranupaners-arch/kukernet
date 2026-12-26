@@ -1,5 +1,5 @@
 import type { inferRouterOutputs } from "@trpc/server";
-import { Server } from "lucide-react";
+import { Gauge, Globe, QrCode, Receipt, Server } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
 	Bar,
@@ -13,6 +13,10 @@ import {
 } from "recharts";
 import { toast } from "sonner";
 import type { AppRouter } from "@/server/api/root";
+import {
+	type KukerTabItem,
+	KukerTabs,
+} from "~/components/dashboard/kuker-tabs";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -130,6 +134,40 @@ function StatusBadge({ status }: { status: string }) {
 			{label[status] ?? status}
 		</Badge>
 	);
+}
+
+// Bar tab untuk section yang digabung jadi satu item sidebar:
+// Layanan (Domain, Kuota) dan Tagihan (QRIS Sumopod).
+function kukerHubTabBar(section: KukerHubSection): KukerTabItem[] | null {
+	const item = (
+		label: string,
+		icon: KukerTabItem["icon"],
+		slug: KukerHubSection,
+	): KukerTabItem => ({
+		label,
+		icon,
+		to: "/dashboard/kukerhub",
+		search: { section: slug },
+		active: section === slug,
+	});
+	if (
+		section === "layanan" ||
+		section === "domain" ||
+		section === "kuota-metering"
+	) {
+		return [
+			item("Layanan", Server, "layanan"),
+			item("Domain", Globe, "domain"),
+			item("Kuota dan Pemakaian", Gauge, "kuota-metering"),
+		];
+	}
+	if (section === "tagihan" || section === "pengaturan") {
+		return [
+			item("Tagihan", Receipt, "tagihan"),
+			item("QRIS Sumopod", QrCode, "pengaturan"),
+		];
+	}
+	return null;
 }
 
 export function ShowKukerHub({
@@ -348,7 +386,9 @@ export function ShowKukerHub({
 				<h1 className="text-[22px] leading-tight font-semibold sm:text-2xl">
 					KukerHub · {kukerHubSectionLabel(section)}
 				</h1>
-				<Badge variant="secondary">Lokal</Badge>
+				<Badge variant="secondary" className="shrink-0 whitespace-nowrap">
+					Lokal
+				</Badge>
 			</div>
 		</header>
 	);
@@ -428,7 +468,7 @@ export function ShowKukerHub({
 							<p className="text-muted-foreground">
 								{s.payment.configured
 									? `QRIS Sumopod ${s.payment.environment} tersambung.`
-									: "QRIS Sumopod belum dikonfigurasi. Isi kunci di Pengaturan."}
+									: "QRIS Sumopod belum dikonfigurasi. Isi kunci di tab QRIS Sumopod."}
 							</p>
 						</CardContent>
 					</Card>
@@ -1348,7 +1388,7 @@ export function ShowKukerHub({
 						<CardDescription>
 							{s.payment.configured
 								? `QRIS Sumopod ${s.payment.environment} tersambung.`
-								: "QRIS belum dikonfigurasi, pembayaran manual. Isi kunci di Pengaturan."}
+								: "QRIS belum dikonfigurasi, pembayaran manual. Isi kunci di tab QRIS Sumopod."}
 						</CardDescription>
 					</CardHeader>
 					<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
@@ -1385,7 +1425,7 @@ export function ShowKukerHub({
 													</Button>
 													{!s.payment.configured && (
 														<span className="text-xs text-muted-foreground">
-															Isi kunci QRIS di Pengaturan dulu.
+															Isi kunci QRIS di tab QRIS Sumopod dulu.
 														</span>
 													)}
 												</span>
@@ -2243,6 +2283,10 @@ export function ShowKukerHub({
 	return (
 		<div className="flex min-w-0 flex-col gap-5 sm:gap-6">
 			{header}
+			{(() => {
+				const tabs = kukerHubTabBar(section);
+				return tabs ? <KukerTabs items={tabs} /> : null;
+			})()}
 			{body}
 			<AlertDialog
 				open={confirm !== null}

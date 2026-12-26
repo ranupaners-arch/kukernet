@@ -125,9 +125,15 @@ function StatusListCard({
 }
 
 export const ShowHome = () => {
-	const { data: auth } = api.user.get.useQuery(undefined, { staleTime: 60_000 });
-	const { data: homeStats } = api.project.homeStats.useQuery(undefined, { staleTime: 30_000 });
-	const { data: permissions } = api.user.getPermissions.useQuery(undefined, { staleTime: 60_000 });
+	const { data: auth } = api.user.get.useQuery(undefined, {
+		staleTime: 60_000,
+	});
+	const { data: homeStats } = api.project.homeStats.useQuery(undefined, {
+		staleTime: 30_000,
+	});
+	const { data: permissions } = api.user.getPermissions.useQuery(undefined, {
+		staleTime: 60_000,
+	});
 	const canReadDeployments = !!permissions?.deployment.read;
 	const canReadLogs = !!permissions?.logs.read;
 	const { data: deploymentSummary } = api.deployment.homeSummary.useQuery(

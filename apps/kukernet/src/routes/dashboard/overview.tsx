@@ -1,13 +1,10 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { ShowOverviewBackups } from "~/components/dashboard/overview/show-overview-backups";
-import { ShowOverviewDeployments } from "~/components/dashboard/overview/show-overview-deployments";
-import { ShowOverviewDomains } from "~/components/dashboard/overview/show-overview-domains";
-import { ShowOverviewServices } from "~/components/dashboard/overview/show-overview-services";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
-import { api } from "~/utils/api";
+import {
+	OVERVIEW_DEFAULT_TAB,
+	ShowOverview,
+} from "~/components/dashboard/overview/show-overview";
 
-const DEFAULT_TAB = "services";
-
+// Route lama tetap hidup; di sidebar Overview sekarang tab di Home.
 export const Route = createFileRoute("/dashboard/overview")({
 	validateSearch: (
 		search: Record<string, unknown>,
@@ -27,57 +24,16 @@ export const Route = createFileRoute("/dashboard/overview")({
 });
 
 function Overview() {
-	const { tab: queryTab = DEFAULT_TAB } = Route.useSearch();
+	const { tab: queryTab = OVERVIEW_DEFAULT_TAB } = Route.useSearch();
 	const navigate = useNavigate({ from: Route.fullPath });
-	const { data: permissions } = api.user.getPermissions.useQuery();
-	const canSeeBackups =
-		!!permissions?.backup.read && !!permissions?.volumeBackup.read;
-	const canSeeDomains = !!permissions?.domain.read;
-	const canSeeDeployments = !!permissions?.deployment.read;
-
-	const activeTab =
-		(queryTab === "backups" && !canSeeBackups) ||
-		(queryTab === "domains" && !canSeeDomains) ||
-		(queryTab === "deployments" && !canSeeDeployments)
-			? DEFAULT_TAB
-			: queryTab;
 
 	const setTab = (value: string) => {
 		navigate({
 			search: ({ tab: _current, subtab: _subtab, ...prev }) =>
-				value === DEFAULT_TAB ? prev : { ...prev, tab: value },
+				value === OVERVIEW_DEFAULT_TAB ? prev : { ...prev, tab: value },
 			replace: true,
 		});
 	};
 
-	return (
-		<Tabs value={activeTab} onValueChange={setTab}>
-			<TabsList>
-				<TabsTrigger value="services">Services</TabsTrigger>
-				{canSeeBackups && <TabsTrigger value="backups">Backups</TabsTrigger>}
-				{canSeeDomains && <TabsTrigger value="domains">Domains</TabsTrigger>}
-				{canSeeDeployments && (
-					<TabsTrigger value="deployments">Deployments</TabsTrigger>
-				)}
-			</TabsList>
-			<TabsContent value="services">
-				<ShowOverviewServices />
-			</TabsContent>
-			{canSeeBackups && (
-				<TabsContent value="backups">
-					<ShowOverviewBackups />
-				</TabsContent>
-			)}
-			{canSeeDomains && (
-				<TabsContent value="domains">
-					<ShowOverviewDomains />
-				</TabsContent>
-			)}
-			{canSeeDeployments && (
-				<TabsContent value="deployments">
-					<ShowOverviewDeployments />
-				</TabsContent>
-			)}
-		</Tabs>
-	);
+	return <ShowOverview tab={queryTab} onTabChange={setTab} />;
 }

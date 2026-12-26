@@ -7,22 +7,20 @@ import {
 	Bell,
 	BlocksIcon,
 	BookIcon,
-	BookOpen,
 	BotIcon,
 	Box,
 	Boxes,
 	Boxes as BoxesIcon,
-	ChartColumn,
+	Braces,
 	ChevronRight,
 	ChevronsUpDown,
 	CircleHelp,
 	ClipboardList,
 	Clock,
-	FlaskConical,
+	Ellipsis,
 	Folder,
 	Forward,
 	GalleryVerticalEnd,
-	Gift,
 	GitBranch,
 	Globe,
 	HardDrive,
@@ -36,9 +34,9 @@ import {
 	Megaphone,
 	Network,
 	Package,
-	Package as PackageIcon,
 	Palette,
 	Plug,
+	Receipt,
 	ScrollText,
 	Server,
 	Settings,
@@ -110,12 +108,7 @@ import {
 } from "~/components/ui/sidebar";
 import { authClient } from "~/lib/auth-client";
 import { APP_NAME, DOCS_URL, SUPPORT_URL } from "~/lib/brand";
-import {
-	KUKERHUB_SECTIONS,
-	KUKERKEY_SECTIONS,
-	type KukerHubSection,
-	type KukerKeySection,
-} from "~/lib/kuker-sections";
+import type { KukerHubSection, KukerKeySection } from "~/lib/kuker-sections";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { AddOrganization } from "../dashboard/organization/handle-organization";
@@ -140,9 +133,13 @@ type SingleNavItem = {
 	isSingle?: true;
 	title: string;
 	group?: string;
-	children?: SingleNavItem[];
 	url: string;
-	search?: { section: KukerKeySection | KukerHubSection };
+	search?: { section: KukerKeySection | KukerHubSection; tab?: string };
+	// Section-section tab yang membuat item ini aktif, supaya status
+	// aktif tetap tunggal walau tab berpindah section.
+	activeSections?: readonly string[];
+	// Pathname lain yang membuat item ini aktif (Overview di Home).
+	activeUrls?: readonly string[];
 	icon?: LucideIcon;
 	isEnabled?: (opts: EnabledOpts) => boolean;
 };
@@ -178,107 +175,101 @@ type Menu = {
 	help: ExternalLink[];
 };
 
-const KUKERKEY_ICONS: Record<KukerKeySection, LucideIcon> = {
-	ringkasan: LayoutGrid,
-	dokumentasi: BookOpen,
-	integrasi: Plug,
-	playground: FlaskConical,
-	"kuota-gratis": Gift,
-	paket: PackageIcon,
-	user: Users,
-	"virtual-keys": KeyRound,
-	"model-provider": BoxesIcon,
-	provider: Network,
-	monitor: Activity,
-	pembayaran: Wallet,
-	"usage-margin": ChartColumn,
-	"request-logs": ScrollText,
-	tiket: LifeBuoy,
-	marketing: Megaphone,
-	"system-logs": ClipboardList,
-	"pengaturan-sistem": Settings,
-	pengaturan: ShieldCheck,
-};
-
+// KukerKey: 13 baris + 4 label grup. Section yang jadi tab
+// (usage-margin, paket, kuota-gratis, pengaturan, dokumentasi,
+// integrasi, playground) tidak punya baris sendiri, tapi tetap
+// membuka halaman yang benar dan mengaktifkan item induknya.
 const kukerKeyItem = (
-	slug: KukerKeySection,
-	group: string,
-	title?: string,
+	title: string,
+	group: string | undefined,
+	icon: LucideIcon,
+	section: KukerKeySection,
+	extra?: Partial<SingleNavItem>,
 ): SingleNavItem => ({
-	title: title ?? KUKERKEY_SECTIONS.find((s) => s.slug === slug)?.label ?? slug,
-	url: "/dashboard/kukerkey",
-	search: { section: slug },
-	icon: KUKERKEY_ICONS[slug],
+	title,
 	group,
+	icon,
+	url: "/dashboard/kukerkey",
+	search: { section },
+	...extra,
 });
 
 const kukerKeyNavItems: SingleNavItem[] = [
-	kukerKeyItem("ringkasan", "Ringkasan"),
-	kukerKeyItem("dokumentasi", "Ringkasan"),
-	kukerKeyItem("integrasi", "Ringkasan"),
-	kukerKeyItem("playground", "Ringkasan"),
-	kukerKeyItem("usage-margin", "Insight"),
-	kukerKeyItem("request-logs", "Insight"),
-	kukerKeyItem("provider", "Routing AI"),
-	kukerKeyItem("model-provider", "Routing AI"),
-	kukerKeyItem("monitor", "Routing AI"),
-	kukerKeyItem("user", "Pelanggan"),
-	kukerKeyItem("virtual-keys", "Pelanggan"),
-	kukerKeyItem("pembayaran", "Pelanggan"),
-	kukerKeyItem("tiket", "Pelanggan"),
-	{
-		...kukerKeyItem("marketing", "Pelanggan"),
-		children: [
-			kukerKeyItem("marketing", "Pelanggan", "Kupon"),
-			kukerKeyItem("paket", "Pelanggan", "Paket Token"),
-			kukerKeyItem("kuota-gratis", "Pelanggan", "Token gratis"),
-			kukerKeyItem("marketing", "Pelanggan", "Pengumuman"),
-			kukerKeyItem("marketing", "Pelanggan", "Afiliasi"),
-		],
-	},
-	kukerKeyItem("system-logs", "Sistem"),
-	kukerKeyItem("pengaturan-sistem", "Sistem"),
-	kukerKeyItem("pengaturan", "Sistem"),
+	kukerKeyItem("Ringkasan", "Utama", LayoutGrid, "ringkasan", {
+		activeSections: ["ringkasan", "usage-margin"],
+	}),
+	kukerKeyItem("Kelola Provider", "Routing AI", Network, "provider"),
+	kukerKeyItem("Kelola Model", "Routing AI", BoxesIcon, "model-provider"),
+	kukerKeyItem("Monitor Model", "Routing AI", Activity, "monitor"),
+	kukerKeyItem("Users", "Pelanggan", Users, "user"),
+	kukerKeyItem("Virtual Keys", "Pelanggan", KeyRound, "virtual-keys"),
+	kukerKeyItem("Pembayaran", "Pelanggan", Wallet, "pembayaran"),
+	kukerKeyItem("Tiket Support", "Pelanggan", LifeBuoy, "tiket"),
+	kukerKeyItem("Marketing", "Pelanggan", Megaphone, "marketing", {
+		search: { section: "marketing", tab: "kupon" },
+		activeSections: ["marketing", "paket", "kuota-gratis"],
+	}),
+	kukerKeyItem("Request Logs", "Sistem", ScrollText, "request-logs"),
+	kukerKeyItem("System Logs", "Sistem", ClipboardList, "system-logs"),
+	kukerKeyItem("Pengaturan", "Sistem", Settings, "pengaturan-sistem", {
+		search: { section: "pengaturan-sistem", tab: "umum" },
+		activeSections: ["pengaturan-sistem", "pengaturan"],
+	}),
+	kukerKeyItem("Developer", undefined, Braces, "playground", {
+		activeSections: ["playground", "dokumentasi", "integrasi"],
+	}),
 ];
 
-const kukerHubNavItems: SingleNavItem[] = KUKERHUB_SECTIONS.map((section) => ({
-	title: section.label,
+// KukerHub: 6 baris + 3 label grup, berikon. Domain dan Kuota jadi
+// tab Layanan, QRIS Sumopod jadi tab Tagihan.
+const kukerHubItem = (
+	title: string,
+	group: string | undefined,
+	icon: LucideIcon,
+	section: KukerHubSection,
+	extra?: Partial<SingleNavItem>,
+): SingleNavItem => ({
+	title,
+	group,
+	icon,
 	url: "/dashboard/kukerhub",
-	search: { section: section.slug },
-}));
+	search: { section },
+	...extra,
+});
+
+const kukerHubNavItems: SingleNavItem[] = [
+	kukerHubItem("Ringkasan", "Utama", LayoutGrid, "ringkasan"),
+	kukerHubItem("Pelanggan", "Pelanggan", Users, "pelanggan"),
+	kukerHubItem("Support", "Pelanggan", LifeBuoy, "support"),
+	kukerHubItem("Layanan", "Layanan", Server, "layanan", {
+		activeSections: ["layanan", "domain", "kuota-metering"],
+	}),
+	kukerHubItem("Paket", "Layanan", Package, "paket"),
+	kukerHubItem("Tagihan", undefined, Receipt, "tagihan", {
+		activeSections: ["tagihan", "pengaturan"],
+	}),
+];
 
 // Menu items
 // Consists of unfiltered home, settings, and help items
 // The items are filtered based on the user's role and permissions
 // The `isEnabled` function is called to determine if the item should be displayed
 const MENU: Menu = {
+	// 6 item tingkat atas. Overview jadi tab di Home (route
+	// /dashboard/overview tetap hidup), menu infra masuk grup Server.
 	home: [
 		{
 			isSingle: true,
 			title: "Home",
 			url: "/dashboard/home",
 			icon: House,
+			activeUrls: ["/dashboard/overview"],
 		},
 		{
 			isSingle: true,
 			title: "Projects",
 			url: "/dashboard/projects",
 			icon: Folder,
-		},
-		{
-			isSingle: true,
-			title: "Overview",
-			url: "/dashboard/overview",
-			icon: LayoutGrid,
-			// Only enabled for users with access to services
-			isEnabled: ({ permissions }) => !!permissions?.service.read,
-		},
-		{
-			isSingle: true,
-			title: "Monitoring",
-			url: "/dashboard/monitoring",
-			icon: BarChartHorizontalBigIcon,
-			isEnabled: ({ permissions }) => !!permissions?.monitoring.read,
 		},
 		{
 			isSingle: false,
@@ -290,258 +281,211 @@ const MENU: Menu = {
 		{
 			isSingle: false,
 			title: "KukerHub",
-			icon: Server,
+			icon: Boxes,
 			items: kukerHubNavItems,
 			isEnabled: ({ auth }) => auth?.role === "owner",
 		},
 		{
 			isSingle: true,
-			title: "Schedules",
-			url: "/dashboard/schedules",
-			icon: Clock,
-			isEnabled: ({ permissions }) => !!permissions?.organization.update,
+			title: "Monitoring",
+			url: "/dashboard/monitoring",
+			icon: BarChartHorizontalBigIcon,
+			isEnabled: ({ permissions }) => !!permissions?.monitoring.read,
 		},
 		{
-			isSingle: true,
-			title: "Sandboxes",
-			url: "/dashboard/sandboxes",
-			icon: Box,
-			isEnabled: ({ permissions }) => !!permissions?.sandbox.read,
+			isSingle: false,
+			title: "Server",
+			icon: Server,
+			items: [
+				{
+					title: "Docker",
+					url: "/dashboard/docker",
+					icon: BlocksIcon,
+					isEnabled: ({ permissions }) => !!permissions?.docker.read,
+				},
+				{
+					title: "Requests",
+					url: "/dashboard/requests",
+					icon: Forward,
+					isEnabled: ({ permissions }) => !!permissions?.docker.read,
+				},
+				{
+					title: "Traefik File System",
+					url: "/dashboard/traefik",
+					icon: GalleryVerticalEnd,
+					isEnabled: ({ permissions }) => !!permissions?.traefikFiles.read,
+				},
+				{
+					title: "Sandboxes",
+					url: "/dashboard/sandboxes",
+					icon: Box,
+					isEnabled: ({ permissions }) => !!permissions?.sandbox.read,
+				},
+				{
+					title: "Schedules",
+					url: "/dashboard/schedules",
+					icon: Clock,
+					isEnabled: ({ permissions }) => !!permissions?.organization.update,
+				},
+			],
 		},
-		{
-			isSingle: true,
-			title: "Traefik File System",
-			url: "/dashboard/traefik",
-			icon: GalleryVerticalEnd,
-			// Only enabled for users with access to Traefik files
-			isEnabled: ({ permissions }) => !!permissions?.traefikFiles.read,
-		},
-		{
-			isSingle: true,
-			title: "Docker",
-			url: "/dashboard/docker",
-			icon: BlocksIcon,
-			// Only enabled for users with access to Docker
-			isEnabled: ({ permissions }) => !!permissions?.docker.read,
-		},
-		{
-			isSingle: true,
-			title: "Requests",
-			url: "/dashboard/requests",
-			icon: Forward,
-			// Only enabled for users with access to Docker
-			isEnabled: ({ permissions }) => !!permissions?.docker.read,
-		},
-
-		// Legacy unused menu, adjusted to the new structure
-		// {
-		// 	isSingle: true,
-		// 	title: "Projects",
-		// 	url: "/dashboard/projects",
-		// 	icon: Folder,
-		// },
-		// {
-		// 	isSingle: true,
-		// 	title: "Monitoring",
-		// 	icon: BarChartHorizontalBigIcon,
-		// 	url: "/dashboard/settings/monitoring",
-		// },
-		// {
-		//   isSingle: false,
-		//   title: "Settings",
-		//   icon: Settings2,
-		//   items: [
-		//     {
-		//       title: "Profile",
-		//       url: "/dashboard/settings/profile",
-		//     },
-		//     {
-		//       title: "Users",
-		//       url: "/dashboard/settings/users",
-		//     },
-		//     {
-		//       title: "SSH Key",
-		//       url: "/dashboard/settings/ssh-keys",
-		//     },
-		//     {
-		//       title: "Git",
-		//       url: "/dashboard/settings/git-providers",
-		//     },
-		//   ],
-		// },
-		// {
-		//   isSingle: false,
-		//   title: "Integrations",
-		//   icon: BlocksIcon,
-		//   items: [
-		//     {
-		//       title: "S3 Destinations",
-		//       url: "/dashboard/settings/destinations",
-		//     },
-		//     {
-		//       title: "Registry",
-		//       url: "/dashboard/settings/registry",
-		//     },
-		//     {
-		//       title: "Notifications",
-		//       url: "/dashboard/settings/notifications",
-		//     },
-		//   ],
-		// },
 	],
 
+	// 5 item tingkat atas. Gate permission per anak dipertahankan;
+	// grup hilang bila semua anaknya terfilter.
 	settings: [
 		{
-			isSingle: true,
-			title: "Web Server",
-			url: "/dashboard/settings/server",
-			icon: Activity,
-			// Only enabled for admins
-			isEnabled: ({ permissions }) => !!permissions?.organization.update,
-		},
-		{
-			isSingle: true,
+			isSingle: false,
 			title: "Profile",
-			url: "/dashboard/settings/profile",
 			icon: User,
+			items: [
+				{
+					title: "Profile",
+					url: "/dashboard/settings/profile",
+					icon: User,
+				},
+				{
+					title: "Sessions",
+					icon: Smartphone,
+					url: "/dashboard/settings/sessions",
+				},
+			],
 		},
 		{
 			isSingle: true,
-			title: "Sessions",
-			icon: Smartphone,
-			url: "/dashboard/settings/sessions",
-		},
-		{
-			isSingle: true,
-			title: "Remote Servers",
-			url: "/dashboard/settings/servers",
-			icon: Server,
-			isEnabled: ({ permissions }) => !!permissions?.server.read,
-		},
-		{
-			isSingle: true,
-			title: "Deployments",
-			url: "/dashboard/settings/deployments",
-			icon: Boxes,
-			isEnabled: ({ permissions }) => !!permissions?.server.read,
-		},
-		{
-			isSingle: true,
-			title: "Users",
+			title: "Anggota",
 			icon: Users,
 			url: "/dashboard/settings/users",
-			// Only enabled for users with member.read permission
 			isEnabled: ({ permissions }) => !!permissions?.member.read,
 		},
 		{
-			isSingle: true,
-			title: "Audit Logs",
-			icon: ClipboardList,
-			url: "/dashboard/settings/audit-logs",
-			isEnabled: ({ permissions }) => !!permissions?.auditLog.read,
+			isSingle: false,
+			title: "Server",
+			icon: Server,
+			items: [
+				{
+					title: "Web Server",
+					url: "/dashboard/settings/server",
+					icon: Activity,
+					isEnabled: ({ permissions }) => !!permissions?.organization.update,
+				},
+				{
+					title: "Remote Servers",
+					url: "/dashboard/settings/servers",
+					icon: Server,
+					isEnabled: ({ permissions }) => !!permissions?.server.read,
+				},
+				{
+					title: "Deployments",
+					url: "/dashboard/settings/deployments",
+					icon: Boxes,
+					isEnabled: ({ permissions }) => !!permissions?.server.read,
+				},
+				{
+					title: "SSH Keys",
+					icon: KeyRound,
+					url: "/dashboard/settings/ssh-keys",
+					isEnabled: ({ permissions }) => !!permissions?.sshKeys.read,
+				},
+				{
+					title: "Certificates",
+					url: "/dashboard/settings/certificates",
+					icon: ShieldCheck,
+					isEnabled: ({ permissions }) => !!permissions?.certificate.read,
+				},
+				{
+					title: "DNS Providers",
+					url: "/dashboard/settings/dns",
+					icon: Globe,
+					isEnabled: ({ permissions }) => !!permissions?.dnsProvider.read,
+				},
+			],
 		},
 		{
-			isSingle: true,
-			title: "SSH Keys",
-			icon: KeyRound,
-			url: "/dashboard/settings/ssh-keys",
-			// Only enabled for users with access to SSH keys
-			isEnabled: ({ permissions }) => !!permissions?.sshKeys.read,
+			isSingle: false,
+			title: "Integrasi",
+			icon: Plug,
+			items: [
+				{
+					title: "Git",
+					url: "/dashboard/settings/git-providers",
+					icon: GitBranch,
+					isEnabled: ({ permissions }) => !!permissions?.gitProviders.read,
+				},
+				{
+					title: "Registry",
+					url: "/dashboard/settings/registry",
+					icon: Package,
+					isEnabled: ({ permissions }) => !!permissions?.registry.read,
+				},
+				{
+					title: "S3 Destinations",
+					url: "/dashboard/settings/destinations",
+					icon: HardDrive,
+					isEnabled: ({ permissions }) => !!permissions?.destination.read,
+				},
+				{
+					title: "Notifications",
+					url: "/dashboard/settings/notifications",
+					icon: Bell,
+					isEnabled: ({ permissions }) => !!permissions?.notification.read,
+				},
+				{
+					title: "Secrets",
+					url: "/dashboard/settings/secrets",
+					icon: Vault,
+					isEnabled: ({ permissions }) => !!permissions?.vaultProvider.create,
+				},
+				{
+					title: "Logs & Metrics",
+					url: "/dashboard/settings/logs-and-metrics",
+					icon: ScrollText,
+					isEnabled: ({ permissions }) => !!permissions?.telemetryProvider.read,
+				},
+				{
+					title: "AI",
+					icon: BotIcon,
+					url: "/dashboard/settings/ai",
+					isEnabled: ({ permissions }) =>
+						!!(
+							permissions?.ai.read ||
+							permissions?.ai.create ||
+							permissions?.ai.update ||
+							permissions?.ai.delete
+						),
+				},
+			],
 		},
 		{
-			title: "AI",
-			icon: BotIcon,
-			url: "/dashboard/settings/ai",
-			isSingle: true,
-			isEnabled: ({ permissions }) =>
-				!!(
-					permissions?.ai.read ||
-					permissions?.ai.create ||
-					permissions?.ai.update ||
-					permissions?.ai.delete
-				),
-		},
-		{
-			isSingle: true,
-			title: "Tags",
-			url: "/dashboard/settings/tags",
-			icon: Tags,
-			isEnabled: ({ permissions }) => !!permissions?.tag.read,
-		},
-		{
-			isSingle: true,
-			title: "Git",
-			url: "/dashboard/settings/git-providers",
-			icon: GitBranch,
-			// Only enabled for users with access to Git providers
-			isEnabled: ({ permissions }) => !!permissions?.gitProviders.read,
-		},
-		{
-			isSingle: true,
-			title: "Registry",
-			url: "/dashboard/settings/registry",
-			icon: Package,
-			isEnabled: ({ permissions }) => !!permissions?.registry.read,
-		},
-		{
-			isSingle: true,
-			title: "Logs & Metrics",
-			url: "/dashboard/settings/logs-and-metrics",
-			icon: ScrollText,
-			isEnabled: ({ permissions }) => !!permissions?.telemetryProvider.read,
-		},
-		{
-			isSingle: true,
-			title: "Secrets",
-			url: "/dashboard/settings/secrets",
-			icon: Vault,
-			isEnabled: ({ permissions }) => !!permissions?.vaultProvider.create,
-		},
-		{
-			isSingle: true,
-			title: "DNS Providers",
-			url: "/dashboard/settings/dns",
-			icon: Globe,
-			isEnabled: ({ permissions }) => !!permissions?.dnsProvider.read,
-		},
-		{
-			isSingle: true,
-			title: "S3 Destinations",
-			url: "/dashboard/settings/destinations",
-			icon: HardDrive,
-			isEnabled: ({ permissions }) => !!permissions?.destination.read,
-		},
-
-		{
-			isSingle: true,
-			title: "Certificates",
-			url: "/dashboard/settings/certificates",
-			icon: ShieldCheck,
-			isEnabled: ({ permissions }) => !!permissions?.certificate.read,
-		},
-		{
-			isSingle: true,
-			title: "Notifications",
-			url: "/dashboard/settings/notifications",
-			icon: Bell,
-			// Only enabled for users with access to notifications
-			isEnabled: ({ permissions }) => !!permissions?.notification.read,
-		},
-		{
-			isSingle: true,
-			title: "SSO",
-			url: "/dashboard/settings/sso",
-			icon: LogIn,
-			// Enabled for admins in both cloud and self-hosted (enterprise)
-			isEnabled: ({ permissions }) => !!permissions?.organization.update,
-		},
-		{
-			isSingle: true,
-			title: "Whitelabeling",
-			url: "/dashboard/settings/whitelabeling",
-			icon: Palette,
-			// Only enabled for owners (enterprise)
-			isEnabled: ({ auth }) => auth?.role === "owner",
+			isSingle: false,
+			title: "Lainnya",
+			icon: Ellipsis,
+			items: [
+				{
+					title: "Tags",
+					url: "/dashboard/settings/tags",
+					icon: Tags,
+					isEnabled: ({ permissions }) => !!permissions?.tag.read,
+				},
+				{
+					title: "SSO",
+					url: "/dashboard/settings/sso",
+					icon: LogIn,
+					isEnabled: ({ permissions }) => !!permissions?.organization.update,
+				},
+				{
+					title: "Whitelabeling",
+					url: "/dashboard/settings/whitelabeling",
+					icon: Palette,
+					isEnabled: ({ auth }) => auth?.role === "owner",
+				},
+				{
+					title: "Audit Logs",
+					icon: ClipboardList,
+					url: "/dashboard/settings/audit-logs",
+					isEnabled: ({ permissions }) => !!permissions?.auditLog.read,
+				},
+			],
 		},
 	],
 
@@ -557,7 +501,7 @@ const MENU: Menu = {
 			icon: CircleHelp,
 		},
 	],
-} as const;
+};
 
 /**
  * Creates a menu based on the current user's role and permissions
@@ -571,24 +515,26 @@ function createMenuForAuthUser(opts: {
 		supportUrl?: string | null;
 	} | null;
 }): Menu {
-	const filterEnabled = <
-		T extends {
-			isEnabled?: (o: EnabledOpts) => boolean;
-		},
-	>(
-		items: readonly T[],
-	): T[] =>
-		items.filter((item) =>
-			!item.isEnabled
-				? true
-				: item.isEnabled({
-						auth: opts.auth,
-						permissions: opts.permissions,
-					}),
-		) as T[];
+	const enabled = (item: {
+		isEnabled?: (o: EnabledOpts) => boolean;
+	}): boolean =>
+		!item.isEnabled ||
+		item.isEnabled({ auth: opts.auth, permissions: opts.permissions });
+
+	// Gate per item dipertahankan: anak grup difilter satu-satu dan
+	// grup hilang bila semua anaknya terfilter.
+	const filterNavItems = (items: NavItem[]): NavItem[] =>
+		items.flatMap((item): NavItem[] => {
+			if (!enabled(item)) return [];
+			if (item.isSingle === false) {
+				const children = item.items.filter(enabled);
+				return children.length ? [{ ...item, items: children }] : [];
+			}
+			return [item];
+		});
 
 	// Apply whitelabeling URL overrides to help items
-	const helpItems = filterEnabled(MENU.help).map((item) => {
+	const helpItems = MENU.help.filter(enabled).map((item) => {
 		if (opts.whitelabeling?.docsUrl && item.name === "Documentation") {
 			return { ...item, url: opts.whitelabeling.docsUrl };
 		}
@@ -599,32 +545,36 @@ function createMenuForAuthUser(opts: {
 	});
 
 	return {
-		home: filterEnabled(MENU.home),
-		settings: filterEnabled(MENU.settings),
+		home: filterNavItems(MENU.home),
+		settings: filterNavItems(MENU.settings),
 		help: helpItems,
 	};
 }
 
 /**
- * Determines if an item url is active based on the current pathname
- * @returns true if the item url is active, false otherwise
+ * Item aktif bila pathname cocok. Item ber-tab (search.section)
+ * aktif bila section saat ini termasuk grup tabnya, jadi status
+ * aktif selalu tunggal.
  */
-function isActiveRoute(opts: {
-	itemUrl: string;
-	pathname: string;
-	searchStr?: string;
-	itemSearch?: { section: KukerKeySection | KukerHubSection };
-}): boolean {
-	const normalizedItemUrl = opts.itemUrl?.replace("/projects", "/project");
-	const normalizedPathname = opts.pathname?.replace("/projects", "/project");
+function isActiveRoute(
+	item: SingleNavItem,
+	pathname: string,
+	searchStr?: string,
+): boolean {
+	const normalizedItemUrl = item.url?.replace("/projects", "/project");
+	const normalizedPathname = pathname?.replace("/projects", "/project");
 
 	if (!normalizedPathname) return false;
 
-	if (opts.itemSearch) {
+	if (item.activeUrls?.includes(normalizedPathname)) return true;
+
+	if (item.search || item.activeSections) {
 		if (normalizedPathname !== normalizedItemUrl) return false;
 		const currentSection =
-			new URLSearchParams(opts.searchStr ?? "").get("section") ?? "ringkasan";
-		return currentSection === opts.itemSearch.section;
+			new URLSearchParams(searchStr ?? "").get("section") ?? "ringkasan";
+		return item.activeSections
+			? item.activeSections.includes(currentSection)
+			: currentSection === item.search?.section;
 	}
 
 	if (normalizedPathname === normalizedItemUrl) return true;
@@ -648,19 +598,9 @@ function findActiveNavItem(
 ): { item: SingleNavItem; parentTitle?: string } | undefined {
 	const found = navItems.find((item) =>
 		item.isSingle !== false
-			? isActiveRoute({
-					itemUrl: item.url,
-					pathname,
-					searchStr,
-					itemSearch: item.search,
-				})
+			? isActiveRoute(item, pathname, searchStr)
 			: item.items.some((subItem) =>
-					isActiveRoute({
-						itemUrl: subItem.url,
-						pathname,
-						searchStr,
-						itemSearch: subItem.search,
-					}),
+					isActiveRoute(subItem, pathname, searchStr),
 				),
 	);
 
@@ -670,12 +610,7 @@ function findActiveNavItem(
 	}
 
 	const subItem = found.items.find((entry) =>
-		isActiveRoute({
-			itemUrl: entry.url,
-			pathname,
-			searchStr,
-			itemSearch: entry.search,
-		}),
+		isActiveRoute(entry, pathname, searchStr),
 	);
 	return subItem ? { item: subItem, parentTitle: found.title } : undefined;
 }
@@ -689,61 +624,7 @@ function SubNavItem({
 	pathname: string;
 	searchStr?: string;
 }) {
-	const isSubActive = isActiveRoute({
-		itemUrl: subItem.url,
-		pathname,
-		searchStr,
-		itemSearch: subItem.search,
-	});
-	const [open, setOpen] = useState(isSubActive);
-	useEffect(() => {
-		if (isSubActive) setOpen(true);
-	}, [isSubActive]);
-	if (subItem.children?.length) {
-		return (
-			<SidebarMenuSubItem>
-				<Collapsible
-					open={open}
-					onOpenChange={setOpen}
-					className="group/marketing"
-				>
-					<CollapsibleTrigger asChild>
-						<SidebarMenuSubButton
-							isActive={isSubActive}
-							className={cn(
-								isSubActive && "bg-primary/15 font-medium text-primary",
-							)}
-						>
-							{subItem.icon && (
-								<span className="mr-2">
-									<subItem.icon
-										className={cn(
-											"h-4 w-4 text-muted-foreground",
-											isSubActive && "text-primary",
-										)}
-									/>
-								</span>
-							)}
-							<span>{subItem.title}</span>
-							<ChevronRight className="ml-auto h-4 w-4 transition-transform duration-200 group-data-[state=open]/marketing:rotate-90" />
-						</SidebarMenuSubButton>
-					</CollapsibleTrigger>
-					<CollapsibleContent>
-						<SidebarMenuSub className="ml-4 border-l pl-2">
-							{subItem.children.map((child) => (
-								<SubNavItem
-									key={child.title}
-									subItem={{ ...child, icon: undefined }}
-									pathname={pathname}
-									searchStr={searchStr}
-								/>
-							))}
-						</SidebarMenuSub>
-					</CollapsibleContent>
-				</Collapsible>
-			</SidebarMenuSubItem>
-		);
-	}
+	const isSubActive = isActiveRoute(subItem, pathname, searchStr);
 	return (
 		<SidebarMenuSubItem>
 			<SidebarMenuSubButton
@@ -754,10 +635,10 @@ function SubNavItem({
 				<Link
 					to={subItem.url}
 					search={subItem.search}
-					className="flex w-full items-center"
+					className="flex w-full min-w-0 items-center"
 				>
 					{subItem.icon && (
-						<span className="mr-2">
+						<span className="mr-2 shrink-0">
 							<subItem.icon
 								className={cn(
 									"h-4 w-4 text-muted-foreground",
@@ -766,7 +647,7 @@ function SubNavItem({
 							/>
 						</span>
 					)}
-					<span>{subItem.title}</span>
+					<span className="min-w-0 truncate">{subItem.title}</span>
 				</Link>
 			</SidebarMenuSubButton>
 		</SidebarMenuSubItem>
@@ -784,20 +665,8 @@ function SidebarNavItem({
 }) {
 	const isSingle = item.isSingle !== false;
 	const isActive = isSingle
-		? isActiveRoute({
-				itemUrl: item.url,
-				pathname,
-				searchStr,
-				itemSearch: item.search,
-			})
-		: item.items.some((subItem) =>
-				isActiveRoute({
-					itemUrl: subItem.url,
-					pathname,
-					searchStr,
-					itemSearch: subItem.search,
-				}),
-			);
+		? isActiveRoute(item, pathname, searchStr)
+		: item.items.some((subItem) => isActiveRoute(subItem, pathname, searchStr));
 	const [open, setOpen] = useState(isActive);
 
 	useEffect(() => {
@@ -1422,7 +1291,8 @@ export default function Page({ children }: Props) {
 													search={activeItem?.search}
 													className="flex items-center gap-1.5"
 												>
-													{activeNav?.parentTitle
+													{activeNav?.parentTitle &&
+													activeNav.parentTitle !== activeItem?.title
 														? `${activeNav.parentTitle} / ${activeItem?.title}`
 														: activeItem?.title}
 												</Link>

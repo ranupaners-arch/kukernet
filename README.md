@@ -2,7 +2,33 @@
 
 Platform self-hosted untuk men-deploy aplikasi, database dan Docker Compose,
 lengkap dengan domain, SSL (Traefik), backup, monitoring, SSO, SCIM, custom
-role, audit log dan whitelabeling.
+role, audit log dan whitelabeling. Berbasis Dokploy (Apache-2.0, atribusi di
+[`LICENSE`](LICENSE) dan [`NOTICE`](NOTICE)), ditambah dua modul bisnis
+owner-only: **KukerKey** (dashboard router AI sendiri: provider, model,
+monitor uptime, users, saldo, paket, marketing, log) dan **KukerHub**
+(pelanggan, layanan, domain, tagihan QRIS, kuota). Live di
+`net.kukerjain.dev`, versi v1.2.9.
+
+## Struktur menu
+
+Sidebar diringkas per 26 Desember 2026 (plan:
+[`docs/plan-audit-sidebar.md`](docs/plan-audit-sidebar.md)):
+
+- **KukerNet** (6): Home (Overview jadi tab), Projects, KukerKey, KukerHub,
+  Monitoring, Server (Docker, Requests, Traefik, Sandboxes, Schedules).
+- **KukerKey** (13 baris): Ringkasan bertab Pemakaian dan Margin; Routing AI
+  (Kelola Provider, Kelola Model, Monitor Model); Pelanggan (Users, Virtual
+  Keys, Pembayaran, Tiket Support, Marketing bertab Kupon, Paket Token, Token
+  gratis, Pengumuman, Afiliasi); Sistem (Request Logs, System Logs, Pengaturan
+  bertab Umum, Payment provider, Kunci Admin API); Developer bertab
+  Playground, Dokumentasi API, Integrations.
+- **KukerHub** (6 baris, berikon): Ringkasan; Pelanggan (Pelanggan, Support);
+  Layanan (Layanan bertab Domain dan Kuota, Paket); Tagihan bertab QRIS
+  Sumopod.
+- **Settings** (5): Profile, Anggota, Server, Integrasi, Lainnya.
+
+Tidak ada halaman dihapus; slug lama (`?section=...`) tetap membuka halaman
+yang sama.
 
 ## Instal di server
 
