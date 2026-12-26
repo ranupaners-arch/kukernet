@@ -1,9 +1,25 @@
+// Struktur meniru dashboard admin KukerKey, lihat
+// docs/kukerkey-dashboard-map.md. Halaman tanpa endpoint Admin API
+// tampil sebagai kerangka jujur bertanda belum tersambung.
 export const KUKERKEY_SECTIONS = [
 	{ slug: "ringkasan", label: "Ringkasan" },
+	{ slug: "dokumentasi", label: "Dokumentasi API" },
+	{ slug: "integrasi", label: "Integrations" },
+	{ slug: "playground", label: "Playground" },
+	{ slug: "kuota-gratis", label: "Kuota Gratis" },
+	{ slug: "paket", label: "Paket Token" },
 	{ slug: "user", label: "Pengguna" },
+	{ slug: "virtual-keys", label: "Virtual Keys" },
 	{ slug: "model-provider", label: "Model & Harga" },
+	{ slug: "provider", label: "Provider" },
+	{ slug: "monitor", label: "Monitor Model" },
 	{ slug: "pembayaran", label: "Pembayaran" },
 	{ slug: "usage-margin", label: "Pemakaian dan Margin" },
+	{ slug: "request-logs", label: "Request Logs" },
+	{ slug: "tiket", label: "Tiket Support" },
+	{ slug: "marketing", label: "Marketing" },
+	{ slug: "system-logs", label: "System Logs" },
+	{ slug: "pengaturan-sistem", label: "Pengaturan Sistem" },
 	{ slug: "pengaturan", label: "Kunci Admin API" },
 ] as const;
 
@@ -38,7 +54,8 @@ export const resolveKukerKeySection = (
 ): KukerKeySection | undefined => {
 	if (isKukerKeySection(value)) return value;
 	if (value === "harga") return "model-provider";
-	if (value === "paket-kuota" || value === "support") return "ringkasan";
+	if (value === "paket-kuota") return "paket";
+	if (value === "support") return "tiket";
 	return undefined;
 };
 

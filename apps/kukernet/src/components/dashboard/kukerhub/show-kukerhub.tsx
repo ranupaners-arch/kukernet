@@ -31,6 +31,7 @@ import {
 	kukerHubSectionLabel,
 } from "~/lib/kuker-sections";
 import { api } from "~/utils/api";
+import { KukerHubActivityChart } from "../kukerkey/kuker-charts";
 
 type Dash = inferRouterOutputs<AppRouter>["kukerhub"]["dashboard"];
 const fmtIdr = (v: number) =>
@@ -292,6 +293,12 @@ export function ShowKukerHub({
 						</Card>
 					))}
 				</div>
+				<KukerHubActivityChart
+					customers={d.customers}
+					services={d.services}
+					invoices={d.invoices}
+					days={14}
+				/>
 				<div className="grid gap-4 lg:grid-cols-2">
 					<Card>
 						<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">

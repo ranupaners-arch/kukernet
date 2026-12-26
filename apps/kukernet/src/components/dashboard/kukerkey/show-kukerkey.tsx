@@ -38,24 +38,26 @@ import {
 	kukerKeySectionLabel,
 } from "~/lib/kuker-sections";
 import { api } from "~/utils/api";
+import { KukerKeyTrafficChart } from "./kuker-charts";
+import { DokumentasiSection, IntegrasiSection } from "./kukerkey-docs";
+import {
+	fmtDate,
+	fmtIdr,
+	fmtNum,
+	MarketingSection,
+	NotConnected,
+	PaketSection,
+	PartError,
+	PengaturanSistemSection,
+	ProviderSection,
+	RequestLogsSection,
+	StatCard,
+	SystemLogsSection,
+	TiketSection,
+	VirtualKeysSection,
+} from "./kukerkey-extra";
 
 type Dashboard = inferRouterOutputs<AppRouter>["kukerkey"]["dashboard"];
-
-const fmtNum = (value: number) =>
-	new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(value);
-const fmtIdr = (value: number) =>
-	`Rp${new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Math.round(value))}`;
-const fmtDate = (value: string) => {
-	if (!value) return "-";
-	const date = new Date(value);
-	return Number.isNaN(date.getTime())
-		? value
-		: new Intl.DateTimeFormat("id-ID", {
-				day: "numeric",
-				month: "short",
-				year: "numeric",
-			}).format(date);
-};
 
 function StatusRow({ label, ready }: { label: string; ready: boolean }) {
 	return (
@@ -202,37 +204,6 @@ function AdminConfigCard({ data }: { data: Dashboard }) {
 	);
 }
 
-function PartError({ message }: { message?: string }) {
-	if (!message) return null;
-	return (
-		<p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-			{message}
-		</p>
-	);
-}
-
-function StatCard({
-	label,
-	value,
-	hint,
-}: {
-	label: string;
-	value: string;
-	hint?: string;
-}) {
-	return (
-		<Card>
-			<CardContent className="p-4 sm:p-5">
-				<p className="text-xs text-muted-foreground">{label}</p>
-				<p className="mt-1 text-xl font-semibold leading-tight sm:text-2xl">
-					{value}
-				</p>
-				{hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
-			</CardContent>
-		</Card>
-	);
-}
-
 function Ringkasan({ data }: { data: Dashboard }) {
 	const series = data.analytics?.series ?? [];
 	const today = series.at(-1);
@@ -263,6 +234,7 @@ function Ringkasan({ data }: { data: Dashboard }) {
 					hint={`Modal ${fmtIdr(data.analytics?.totals.upstreamCostIdr ?? 0)}`}
 				/>
 			</div>
+			<KukerKeyTrafficChart series={series} days={14} />
 			<div className="grid gap-4 xl:grid-cols-2">
 				<Card>
 					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
@@ -552,7 +524,6 @@ function PembayaranSection({ data }: { data: Dashboard }) {
 
 function UsageSection({ data }: { data: Dashboard }) {
 	const series = (data.analytics?.series ?? []).slice(-14);
-	const maxRequests = Math.max(1, ...series.map((row) => row.requests));
 	const revenue = series.reduce((sum, row) => sum + row.revenueIdr, 0);
 	const cost = series.reduce((sum, row) => sum + row.upstreamCostIdr, 0);
 	const topModels = [...(data.analytics?.models ?? [])]
@@ -570,35 +541,7 @@ function UsageSection({ data }: { data: Dashboard }) {
 				<StatCard label="Modal 14 hari" value={fmtIdr(cost)} />
 				<StatCard label="Margin 14 hari" value={fmtIdr(revenue - cost)} />
 			</div>
-			<Card>
-				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
-					<CardTitle>Request per hari</CardTitle>
-				</CardHeader>
-				<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
-					<div className="flex h-32 items-end gap-1.5">
-						{series.map((row) => (
-							<div
-								key={row.bucket}
-								className="flex min-w-0 flex-1 flex-col items-center gap-1"
-								title={`${fmtDate(row.bucket)}: ${fmtNum(row.requests)} request`}
-							>
-								<span className="text-[10px] text-muted-foreground">
-									{row.requests > 0 ? fmtNum(row.requests) : ""}
-								</span>
-								<div
-									className="w-full rounded-t bg-primary/70"
-									style={{
-										height: `${Math.max(3, (row.requests / maxRequests) * 96)}px`,
-									}}
-								/>
-								<span className="hidden text-[10px] text-muted-foreground sm:block">
-									{fmtDate(row.bucket).replace(/ \d{4}$/, "")}
-								</span>
-							</div>
-						))}
-					</div>
-				</CardContent>
-			</Card>
+			<KukerKeyTrafficChart series={series} days={14} showMoney />
 			<Card>
 				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 					<CardTitle>Model teratas</CardTitle>
@@ -681,7 +624,26 @@ export function ShowKukerKey({
 				</div>
 			</header>
 
-			{section === "pengaturan" ? (
+			{section === "dokumentasi" ? (
+				<DokumentasiSection />
+			) : section === "integrasi" ? (
+				<IntegrasiSection />
+			) : section === "playground" ? (
+				<NotConnected
+					title="Playground"
+					reason="Playground butuh key pelanggan dan jalur chat dari KukerNet, keputusan keamanan tersendiri yang belum diambil."
+				/>
+			) : section === "kuota-gratis" ? (
+				<NotConnected
+					title="Kuota Token Gratis"
+					reason="Admin API belum punya endpoint kuota gratis dan kode redeem, diprobe 26 Desember 2026 hasilnya 404."
+				/>
+			) : section === "monitor" ? (
+				<NotConnected
+					title="Monitor Model"
+					reason="Admin API belum punya endpoint kesehatan model, diprobe 26 Desember 2026 hasilnya 404."
+				/>
+			) : section === "pengaturan" ? (
 				<div className="grid gap-4 lg:grid-cols-[380px_1fr]">
 					<AdminConfigCard data={data} />
 					<ConnectionsCard data={data} />
@@ -709,12 +671,28 @@ export function ShowKukerKey({
 				</div>
 			) : section === "ringkasan" ? (
 				<Ringkasan data={data} />
+			) : section === "paket" ? (
+				<PaketSection data={data} />
 			) : section === "user" ? (
 				<UserSection data={data} />
+			) : section === "virtual-keys" ? (
+				<VirtualKeysSection data={data} />
 			) : section === "model-provider" ? (
 				<ModelHargaSection data={data} />
+			) : section === "provider" ? (
+				<ProviderSection data={data} />
 			) : section === "pembayaran" ? (
 				<PembayaranSection data={data} />
+			) : section === "request-logs" ? (
+				<RequestLogsSection data={data} />
+			) : section === "tiket" ? (
+				<TiketSection data={data} />
+			) : section === "marketing" ? (
+				<MarketingSection data={data} />
+			) : section === "system-logs" ? (
+				<SystemLogsSection data={data} />
+			) : section === "pengaturan-sistem" ? (
+				<PengaturanSistemSection data={data} />
 			) : (
 				<UsageSection data={data} />
 			)}
