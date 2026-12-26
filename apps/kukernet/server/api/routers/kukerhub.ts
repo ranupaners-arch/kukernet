@@ -21,6 +21,10 @@ import {
 } from "@/server/utils/kukerhub-provisioning";
 import { checkDomainAvailability } from "@/server/utils/kukerhub-rdap";
 import {
+	adapterRequest,
+	KukerKeyAdapterError,
+} from "@/server/utils/kukerkey-admin";
+import {
 	createSumopodPayment,
 	getSumopodPaymentConfig,
 } from "@/server/utils/sumopod-payment";
@@ -40,6 +44,106 @@ const sections = [
 
 const idInput = z.object({ id: z.string().min(1) });
 const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+// Akun dashboard pelanggan KukerHub (hub.kukerjain.dev) hidup di adapter
+// foundation yang sama dengan KukerKey: pengaturan, metode login, sesi,
+// passkey, dan toggle kebijakan dibaca/diatur dari sini.
+export interface KukerHubAuthPolicy {
+	google_login: boolean;
+	passkey_login: boolean;
+	mfa_required: boolean;
+	registration: boolean;
+	notifications: boolean;
+}
+export interface KukerHubAccount {
+	id: string;
+	name: string;
+	email: string;
+	created_at: string;
+	email_verified: boolean;
+	disabled: boolean;
+	has_password: boolean;
+	google_linked: boolean;
+	mfa_enabled: boolean;
+	passkeys: Array<{
+		id: string;
+		name: string;
+		created_at: string;
+		last_used_at: string | null;
+		backed_up: boolean;
+	}>;
+	policy: KukerHubAuthPolicy;
+	policy_overrides: Partial<KukerHubAuthPolicy>;
+	notifications: {
+		low_balance_alert: boolean;
+		low_balance_threshold_nano: number | null;
+	};
+	sessions_active: number;
+	services: number;
+	balance_rupiah: number;
+	last_event: { action: string; actor: string; created_at: string } | null;
+}
+export interface KukerHubAccountsResult {
+	items: KukerHubAccount[];
+	deleted: Array<{
+		user_id: string;
+		email: string;
+		name: string;
+		deleted_at: string;
+	}>;
+	policy: KukerHubAuthPolicy;
+	google_configured: boolean;
+}
+export interface KukerHubAccountDetail {
+	account: KukerHubAccount;
+	sessions: Array<{ id: string; created_at: string; expires_at: string }>;
+	events: Array<{
+		id: string;
+		action: string;
+		actor: string;
+		detail: Record<string, unknown>;
+		created_at: string;
+	}>;
+}
+
+async function adapterCall<T>(
+	ctx: { session: { activeOrganizationId: string }; user: { email: string } },
+	method: string,
+	path: string,
+	body?: unknown,
+): Promise<T> {
+	try {
+		return await adapterRequest<T>(
+			ctx.session.activeOrganizationId,
+			ctx.user.email,
+			method,
+			path,
+			body,
+		);
+	} catch (error) {
+		if (error instanceof KukerKeyAdapterError) {
+			throw new TRPCError({
+				code: error.status === 404 ? "NOT_FOUND" : "INTERNAL_SERVER_ERROR",
+				message: error.message,
+			});
+		}
+		throw error;
+	}
+}
+
+const policyInput = z.object({
+	google_login: z.boolean().optional(),
+	passkey_login: z.boolean().optional(),
+	mfa_required: z.boolean().optional(),
+	registration: z.boolean().optional(),
+	notifications: z.boolean().optional(),
+});
+const overrideInput = z.object({
+	google_login: z.boolean().nullable().optional(),
+	passkey_login: z.boolean().nullable().optional(),
+	mfa_required: z.boolean().nullable().optional(),
+	notifications: z.boolean().nullable().optional(),
+});
 
 export const kukerhubRouter = createTRPCRouter({
 	summary: ownerProcedure.query(async ({ ctx }) => {
@@ -1206,4 +1310,99 @@ export const kukerhubRouter = createTRPCRouter({
 				return { ok: false as const, service: row, note };
 			}
 		}),
+
+	accounts: ownerProcedure.query(async ({ ctx }) =>
+		adapterCall<KukerHubAccountsResult>(
+			ctx,
+			"GET",
+			"/api/admin/kukerhub/accounts",
+		),
+	),
+
+	accountDetail: ownerProcedure
+		.input(idInput)
+		.query(async ({ ctx, input }) =>
+			adapterCall<KukerHubAccountDetail>(
+				ctx,
+				"GET",
+				`/api/admin/kukerhub/accounts/${input.id}`,
+			),
+		),
+
+	policyUpdate: ownerProcedure
+		.input(policyInput)
+		.mutation(async ({ ctx, input }) =>
+			adapterCall<{ policy: KukerHubAuthPolicy; google_configured: boolean }>(
+				ctx,
+				"PUT",
+				"/api/admin/kukerhub/policy",
+				input,
+			),
+		),
+
+	accountPolicyUpdate: ownerProcedure
+		.input(z.object({ id: z.string().min(1), overrides: overrideInput }))
+		.mutation(async ({ ctx, input }) =>
+			adapterCall<KukerHubAccountDetail>(
+				ctx,
+				"PUT",
+				`/api/admin/kukerhub/accounts/${input.id}/policy`,
+				input.overrides,
+			),
+		),
+
+	accountSessionRevoke: ownerProcedure
+		.input(z.object({ id: z.string().min(1), sessionId: z.string().min(1) }))
+		.mutation(async ({ ctx, input }) =>
+			adapterCall<KukerHubAccountDetail>(
+				ctx,
+				"POST",
+				`/api/admin/kukerhub/accounts/${input.id}/sessions/${input.sessionId}/revoke`,
+				{},
+			),
+		),
+
+	accountSessionsRevokeAll: ownerProcedure
+		.input(idInput)
+		.mutation(async ({ ctx, input }) =>
+			adapterCall<KukerHubAccountDetail>(
+				ctx,
+				"POST",
+				`/api/admin/kukerhub/accounts/${input.id}/sessions/revoke-all`,
+				{},
+			),
+		),
+
+	accountStatus: ownerProcedure
+		.input(z.object({ id: z.string().min(1), disabled: z.boolean() }))
+		.mutation(async ({ ctx, input }) =>
+			adapterCall<KukerHubAccountDetail>(
+				ctx,
+				"POST",
+				`/api/admin/kukerhub/accounts/${input.id}/status`,
+				{ disabled: input.disabled },
+			),
+		),
+
+	accountMfaReset: ownerProcedure
+		.input(idInput)
+		.mutation(async ({ ctx, input }) =>
+			adapterCall<KukerHubAccountDetail>(
+				ctx,
+				"POST",
+				`/api/admin/kukerhub/accounts/${input.id}/mfa/reset`,
+				{},
+			),
+		),
+
+	accountPasskeyRemove: ownerProcedure
+		.input(z.object({ id: z.string().min(1), passkeyId: z.string().min(1) }))
+		.mutation(async ({ ctx, input }) =>
+			adapterCall<KukerHubAccountDetail>(
+				ctx,
+				"POST",
+				`/api/admin/kukerhub/accounts/${input.id}/passkeys/${encodeURIComponent(input.passkeyId)}/remove`,
+				{},
+			),
+		),
 });

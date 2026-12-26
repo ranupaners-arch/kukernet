@@ -46,6 +46,7 @@ import {
 } from "~/lib/kuker-sections";
 import { api } from "~/utils/api";
 import { KukerHubActivityChart } from "../kukerkey/kuker-charts";
+import { ShowKukerHubAccounts } from "./show-kukerhub-accounts";
 
 type Dash = inferRouterOutputs<AppRouter>["kukerhub"]["dashboard"];
 const fmtIdr = (v: number) =>
@@ -477,6 +478,8 @@ export function ShowKukerHub({
 		);
 	} else if (section === "pelanggan") {
 		body = (
+			<div className="flex flex-col gap-4">
+			<ShowKukerHubAccounts />
 			<div className="grid gap-4 lg:grid-cols-[1fr_320px]">
 				<Card>
 					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
@@ -647,6 +650,7 @@ export function ShowKukerHub({
 						) : null}
 					</CardContent>
 				</Card>
+			</div>
 			</div>
 		);
 	} else if (section === "paket") {
