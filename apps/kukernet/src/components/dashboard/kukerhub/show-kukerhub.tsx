@@ -1,6 +1,16 @@
 import type { inferRouterOutputs } from "@trpc/server";
 import { Server } from "lucide-react";
 import { useEffect, useState } from "react";
+import {
+	Bar,
+	BarChart,
+	CartesianGrid,
+	Legend,
+	ResponsiveContainer,
+	Tooltip,
+	XAxis,
+	YAxis,
+} from "recharts";
 import { toast } from "sonner";
 import type { AppRouter } from "@/server/api/root";
 import {
@@ -101,11 +111,19 @@ function StatusBadge({ status }: { status: string }) {
 		closed: "Selesai",
 		yes: "Aktif",
 		no: "Nonaktif",
+		none: "Belum provisioning",
+		provisioned: "Container jalan",
+		terminated: "Container dihapus",
+		error: "Provisioning error",
 	};
 	return (
 		<Badge
 			variant={
-				["active", "paid", "yes"].includes(status) ? "default" : "outline"
+				["active", "paid", "yes", "provisioned"].includes(status)
+					? "default"
+					: status === "error"
+						? "destructive"
+						: "outline"
 			}
 			className="shrink-0 whitespace-nowrap"
 		>
@@ -208,10 +226,91 @@ export function ShowKukerHub({
 	const ticketStatus = api.kukerhub.ticketStatus.useMutation(
 		opts("Status tiket diperbarui."),
 	);
+	const customerDelete = api.kukerhub.customerDelete.useMutation(
+		opts("Pelanggan dihapus."),
+	);
+	const planDelete = api.kukerhub.planDelete.useMutation(
+		opts("Paket dihapus."),
+	);
+	const serviceUpdate = api.kukerhub.serviceUpdate.useMutation(
+		opts("Layanan diperbarui."),
+	);
+	const serviceDelete = api.kukerhub.serviceDelete.useMutation(
+		opts("Layanan dihapus."),
+	);
+	const [provisionMsg, setProvisionMsg] = useState<Record<string, string>>({});
+	const serviceProvision = api.kukerhub.serviceProvision.useMutation({
+		onSuccess: (result, variables) => {
+			invalidate();
+			setProvisionMsg((m) => ({ ...m, [variables.id]: result.note }));
+			if (result.ok) toast.success(result.note);
+			else toast.error(result.note);
+		},
+		onError: (error, variables) => {
+			setProvisionMsg((m) => ({ ...m, [variables.id]: error.message }));
+			toast.error(error.message);
+		},
+	});
+	const domainUpdate = api.kukerhub.domainUpdate.useMutation(
+		opts("Domain diperbarui."),
+	);
+	const domainDelete = api.kukerhub.domainDelete.useMutation(
+		opts("Domain dihapus."),
+	);
+	type DomainCheck = inferRouterOutputs<AppRouter>["kukerhub"]["domainCheck"];
+	const [domainCheckResult, setDomainCheckResult] =
+		useState<DomainCheck | null>(null);
+	const [domainCheckError, setDomainCheckError] = useState("");
+	const domainCheck = api.kukerhub.domainCheck.useMutation({
+		onSuccess: (result) => {
+			setDomainCheckResult(result);
+			setDomainCheckError("");
+		},
+		onError: (error) => {
+			setDomainCheckResult(null);
+			setDomainCheckError(error.message);
+		},
+	});
+	const domainCheckSaved = api.kukerhub.domainCheckSaved.useMutation({
+		onSuccess: (result) => {
+			invalidate();
+			setDomainCheckResult(result.result);
+			setDomainCheckError("");
+			toast.success(
+				result.result.available
+					? `${result.result.domain} kemungkinan tersedia menurut RDAP.`
+					: `${result.result.domain} terdaftar${result.result.registrar ? ` di ${result.result.registrar}` : ""}.`,
+			);
+		},
+		onError: (error) => toast.error(error.message),
+	});
+	const invoiceUpdate = api.kukerhub.invoiceUpdate.useMutation(
+		opts("Tagihan diperbarui."),
+	);
+	const invoiceDelete = api.kukerhub.invoiceDelete.useMutation(
+		opts("Tagihan dihapus."),
+	);
+	const meteringUpdate = api.kukerhub.meteringUpdate.useMutation(
+		opts("Catatan pemakaian diperbarui."),
+	);
+	const meteringDelete = api.kukerhub.meteringDelete.useMutation(
+		opts("Catatan pemakaian dihapus."),
+	);
+	const ticketUpdate = api.kukerhub.ticketUpdate.useMutation(
+		opts("Tiket diperbarui."),
+	);
+	const ticketDelete = api.kukerhub.ticketDelete.useMutation(
+		opts("Tiket dihapus."),
+	);
 
 	const [form, setForm] = useState<Record<string, string>>({});
 	const [editingCustomer, setEditingCustomer] = useState<string | null>(null);
 	const [editingPlan, setEditingPlan] = useState<string | null>(null);
+	const [editingService, setEditingService] = useState<string | null>(null);
+	const [editingDomain, setEditingDomain] = useState<string | null>(null);
+	const [editingInvoice, setEditingInvoice] = useState<string | null>(null);
+	const [editingMetering, setEditingMetering] = useState<string | null>(null);
+	const [editingTicket, setEditingTicket] = useState<string | null>(null);
 	useEffect(() => {
 		document.title = `KukerHub · ${kukerHubSectionLabel(section)} · KukerNet`;
 	}, [section]);
@@ -254,8 +353,9 @@ export function ShowKukerHub({
 			{section === "ringkasan" && (
 				<p className="mt-1 max-w-xl text-sm leading-5 text-muted-foreground">
 					Data pelanggan, paket, layanan, domain, tagihan, dan pemakaian
-					dikelola di database KukerNet. Provisioning VPS dan registrar domain
-					asli belum tersambung provider.
+					dikelola di database KukerNet. Cek domain lewat RDAP registry asli,
+					provisioning container lewat KukerNet sendiri; pembelian domain belum
+					tersambung registrar.
 				</p>
 			)}
 		</header>
@@ -335,8 +435,8 @@ export function ShowKukerHub({
 							<p>{d.stats.openTickets} tiket support belum selesai.</p>
 							<p className="text-muted-foreground">
 								{s.payment.configured
-									? `QRIS Sumopod ${s.payment.environment} tersambung, tagihan bisa dibayar lewat QRIS. Provisioning otomatis belum tersambung, layanan masih dicatat manual.`
-									: "QRIS Sumopod belum dikonfigurasi, isi kuncinya di section QRIS Sumopod. Sementara itu pembayaran dan layanan dicatat manual di sini."}
+									? `QRIS Sumopod ${s.payment.environment} tersambung, tagihan bisa dibayar lewat QRIS. ${s.provisioning.health.note}`
+									: `QRIS Sumopod belum dikonfigurasi, isi kuncinya di section QRIS Sumopod. ${s.provisioning.health.note}`}
 							</p>
 						</CardContent>
 					</Card>
@@ -410,6 +510,21 @@ export function ShowKukerHub({
 											}}
 										>
 											{c.status === "active" ? "Nonaktifkan" : "Aktifkan"}
+										</Button>
+										<Button
+											size="sm"
+											variant="outline"
+											onClick={() =>
+												setConfirm({
+													title: `Hapus pelanggan ${c.name}?`,
+													description:
+														"Catatan pelanggan dihapus permanen. Pelanggan yang masih punya layanan tidak bisa dihapus.",
+													actionLabel: "Hapus",
+													onConfirm: () => customerDelete.mutate({ id: c.id }),
+												})
+											}
+										>
+											Hapus
 										</Button>
 									</div>
 								</div>
@@ -582,6 +697,21 @@ export function ShowKukerHub({
 										>
 											{p.active === "yes" ? "Nonaktifkan" : "Aktifkan"}
 										</Button>
+										<Button
+											size="sm"
+											variant="outline"
+											onClick={() =>
+												setConfirm({
+													title: `Hapus paket ${p.name}?`,
+													description:
+														"Paket dihapus permanen. Paket yang masih dipakai layanan tidak bisa dihapus.",
+													actionLabel: "Hapus",
+													onConfirm: () => planDelete.mutate({ id: p.id }),
+												})
+											}
+										>
+											Hapus
+										</Button>
 									</div>
 								</CardContent>
 							</Card>
@@ -716,7 +846,8 @@ export function ShowKukerHub({
 					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 						<CardTitle>Layanan ({d.services.length})</CardTitle>
 						<CardDescription>
-							Status dicatat di sini, provisioning VPS asli belum tersambung.
+							Provisioning membuat container KukerNet untuk layanan ini.{" "}
+							{s.provisioning.health.note}
 						</CardDescription>
 					</CardHeader>
 					<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
@@ -733,9 +864,83 @@ export function ShowKukerHub({
 												{fmtDate(x.startDate)} sampai {fmtDate(x.dueDate)}
 											</p>
 										</div>
-										<StatusBadge status={x.status} />
+										<div className="flex flex-wrap items-center gap-2">
+											<StatusBadge status={x.status} />
+											<StatusBadge status={x.provisionStatus} />
+										</div>
 									</div>
+									{provisionMsg[x.id] || x.provisionNote ? (
+										<p className="mt-1 text-xs text-muted-foreground">
+											{provisionMsg[x.id] ?? x.provisionNote}
+										</p>
+									) : null}
 									<div className="mt-2 flex flex-wrap gap-2">
+										{!x.provisionRef || x.provisionStatus === "terminated" ? (
+											<Button
+												size="sm"
+												disabled={serviceProvision.isPending}
+												onClick={() =>
+													serviceProvision.mutate({
+														id: x.id,
+														action: "create",
+													})
+												}
+											>
+												Provisioning container
+											</Button>
+										) : null}
+										{x.provisionRef && x.provisionStatus !== "terminated" ? (
+											<>
+												{x.provisionStatus === "suspended" ? (
+													<Button
+														size="sm"
+														disabled={serviceProvision.isPending}
+														onClick={() =>
+															serviceProvision.mutate({
+																id: x.id,
+																action: "unsuspend",
+															})
+														}
+													>
+														Unsuspend
+													</Button>
+												) : (
+													<Button
+														size="sm"
+														variant="outline"
+														disabled={serviceProvision.isPending}
+														onClick={() =>
+															serviceProvision.mutate({
+																id: x.id,
+																action: "suspend",
+															})
+														}
+													>
+														Suspend
+													</Button>
+												)}
+												<Button
+													size="sm"
+													variant="outline"
+													disabled={serviceProvision.isPending}
+													onClick={() =>
+														setConfirm({
+															title: `Terminate container ${x.label}?`,
+															description:
+																"Container pelanggan dihapus dari KukerNet. Catatan layanan, tagihan, dan pemakaian tetap ada.",
+															actionLabel: "Terminate",
+															onConfirm: () =>
+																serviceProvision.mutate({
+																	id: x.id,
+																	action: "terminate",
+																}),
+														})
+													}
+												>
+													Terminate
+												</Button>
+											</>
+										) : null}
 										{(["active", "suspended", "stopped"] as const).map((st) => (
 											<Button
 												key={st}
@@ -746,7 +951,7 @@ export function ShowKukerHub({
 														setConfirm({
 															title: `Hentikan layanan ${x.label}?`,
 															description:
-																"Status layanan dicatat berhenti. Data layanan tidak dihapus.",
+																"Status layanan dicatat berhenti. Container tidak otomatis dihapus, pakai Terminate untuk itu.",
 															actionLabel: "Berhenti",
 															onConfirm: () =>
 																serviceStatus.mutate({
@@ -766,6 +971,38 @@ export function ShowKukerHub({
 														: "Berhenti"}
 											</Button>
 										))}
+										<Button
+											size="sm"
+											variant="outline"
+											onClick={() => {
+												setEditingService(x.id);
+												setForm((f) => ({
+													...f,
+													sCustomer: x.customerId,
+													sPlan: x.planId,
+													sLabel: x.label,
+													sStart: x.startDate,
+													sDue: x.dueDate,
+												}));
+											}}
+										>
+											Edit
+										</Button>
+										<Button
+											size="sm"
+											variant="outline"
+											onClick={() =>
+												setConfirm({
+													title: `Hapus layanan ${x.label}?`,
+													description:
+														"Catatan layanan beserta tagihan dan pemakaiannya dihapus permanen. Layanan yang masih ter-provisioning harus di-terminate dulu.",
+													actionLabel: "Hapus",
+													onConfirm: () => serviceDelete.mutate({ id: x.id }),
+												})
+											}
+										>
+											Hapus
+										</Button>
 									</div>
 								</div>
 							))
@@ -774,7 +1011,9 @@ export function ShowKukerHub({
 				</Card>
 				<Card>
 					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
-						<CardTitle>Buat layanan</CardTitle>
+						<CardTitle>
+							{editingService ? "Edit layanan" : "Buat layanan"}
+						</CardTitle>
 					</CardHeader>
 					<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
 						<Field label="Pelanggan">
@@ -831,125 +1070,291 @@ export function ShowKukerHub({
 								!get("sLabel") ||
 								d.customers.length === 0 ||
 								d.plans.length === 0 ||
-								serviceCreate.isPending
+								serviceCreate.isPending ||
+								serviceUpdate.isPending
 							}
-							onClick={() =>
-								serviceCreate.mutate(
-									{
-										customerId: get("sCustomer", d.customers[0]?.id ?? ""),
-										planId: get("sPlan", d.plans[0]?.id ?? ""),
-										label: get("sLabel"),
-										startDate: get("sStart", today()),
-										dueDate: get("sDue", plusMonth()),
-									},
-									{ onSuccess: () => set("sLabel", "") },
-								)
-							}
+							onClick={() => {
+								const values = {
+									customerId: get("sCustomer", d.customers[0]?.id ?? ""),
+									planId: get("sPlan", d.plans[0]?.id ?? ""),
+									label: get("sLabel"),
+									startDate: get("sStart", today()),
+									dueDate: get("sDue", plusMonth()),
+								};
+								const done = () => {
+									setEditingService(null);
+									set("sLabel", "");
+								};
+								if (editingService) {
+									serviceUpdate.mutate(
+										{ id: editingService, ...values },
+										{ onSuccess: done },
+									);
+								} else {
+									serviceCreate.mutate(values, { onSuccess: done });
+								}
+							}}
 						>
-							Buat layanan
+							{editingService ? "Simpan perubahan" : "Buat layanan"}
 						</Button>
+						{editingService && (
+							<Button
+								variant="outline"
+								onClick={() => {
+									setEditingService(null);
+									set("sLabel", "");
+								}}
+							>
+								Batal edit
+							</Button>
+						)}
 					</CardContent>
 				</Card>
 			</div>
 		);
 	} else if (section === "domain") {
 		body = (
-			<div className="grid gap-4 lg:grid-cols-[1fr_320px]">
+			<div className="flex flex-col gap-4">
 				<Card>
 					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
-						<CardTitle>Domain ({d.domains.length})</CardTitle>
+						<CardTitle>Cek ketersediaan domain (RDAP)</CardTitle>
 						<CardDescription>
-							Dicatat manual, belum tersambung registrar.
+							Dicek langsung ke RDAP registry asli, tanpa akun registrar.
+							Pembelian dan transfer domain belum tersambung, jadi domain yang
+							tersedia tetap harus dibeli di registrar pilihanmu.
 						</CardDescription>
 					</CardHeader>
-					<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
-						{d.domains.length === 0 ? (
-							<Empty text="Belum ada domain." />
-						) : (
-							d.domains.map((x) => (
-								<div
-									key={x.id}
-									className="flex flex-wrap items-center justify-between gap-2 border-b py-3 last:border-0"
-								>
-									<div className="min-w-0">
-										<p className="truncate text-sm font-medium">{x.domain}</p>
-										<p className="truncate text-xs text-muted-foreground">
-											{serviceLabel(x.serviceId)} · kedaluwarsa{" "}
-											{fmtDate(x.expiresAt)}
-										</p>
-									</div>
-									<div className="flex items-center gap-2">
-										<StatusBadge status={x.status} />
-										<Button
-											size="sm"
-											variant="outline"
-											onClick={() =>
-												domainStatus.mutate({
-													id: x.id,
-													status: x.status === "active" ? "expired" : "active",
-												})
-											}
-										>
-											{x.status === "active"
-												? "Tandai kedaluwarsa"
-												: "Aktifkan"}
-										</Button>
-									</div>
-								</div>
-							))
-						)}
+					<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
+						<div className="flex flex-wrap gap-2">
+							<Input
+								className="min-w-0 flex-1"
+								value={get("checkDomain")}
+								onChange={(e) => set("checkDomain", e.target.value)}
+								placeholder="namatoko.com"
+								aria-label="Domain yang dicek"
+								onKeyDown={(e) => {
+									if (e.key === "Enter" && get("checkDomain").trim()) {
+										domainCheck.mutate({ domain: get("checkDomain").trim() });
+									}
+								}}
+							/>
+							<Button
+								disabled={!get("checkDomain").trim() || domainCheck.isPending}
+								onClick={() =>
+									domainCheck.mutate({ domain: get("checkDomain").trim() })
+								}
+							>
+								{domainCheck.isPending ? "Mengecek RDAP..." : "Cek RDAP"}
+							</Button>
+						</div>
+						{domainCheckError ? (
+							<p className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
+								{domainCheckError}
+							</p>
+						) : null}
+						{domainCheckResult ? (
+							<div
+								className={
+									domainCheckResult.available
+										? "rounded-md border border-emerald-600/50 bg-emerald-600/10 p-3 text-sm"
+										: "rounded-md border bg-muted/50 p-3 text-sm"
+								}
+							>
+								<p className="font-semibold">
+									{domainCheckResult.domain} ·{" "}
+									{domainCheckResult.available
+										? "Kemungkinan tersedia"
+										: "Sudah terdaftar"}
+								</p>
+								<p className="mt-1 text-muted-foreground">
+									{domainCheckResult.registrar
+										? `Registrar: ${domainCheckResult.registrar}. `
+										: ""}
+									{domainCheckResult.expiresAt
+										? `Kedaluwarsa ${fmtDate(domainCheckResult.expiresAt)}. `
+										: ""}
+									{domainCheckResult.status.length > 0
+										? `Status RDAP: ${domainCheckResult.status.join(", ")}. `
+										: ""}
+									{domainCheckResult.note}
+								</p>
+								<p className="mt-1 text-xs text-muted-foreground">
+									Sumber RDAP registry, dicek{" "}
+									{fmtDate(domainCheckResult.checkedAt)}. Pembelian belum
+									tersambung di KukerHub.
+								</p>
+							</div>
+						) : null}
 					</CardContent>
 				</Card>
-				<Card>
-					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
-						<CardTitle>Tambah domain</CardTitle>
-					</CardHeader>
-					<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
-						<Field label="Domain">
-							<Input
-								value={get("dName")}
-								onChange={(e) => set("dName", e.target.value)}
-								placeholder="toko.example.com"
-							/>
-						</Field>
-						<Field label="Layanan">
-							<select
-								className={selectCls}
-								value={get("dService")}
-								onChange={(e) => set("dService", e.target.value)}
-							>
-								<option value="">Tanpa layanan</option>
-								{d.services.map((x) => (
-									<option key={x.id} value={x.id}>
-										{x.label}
-									</option>
-								))}
-							</select>
-						</Field>
-						<Field label="Kedaluwarsa">
-							<Input
-								type="date"
-								value={get("dExp")}
-								onChange={(e) => set("dExp", e.target.value)}
-							/>
-						</Field>
-						<Button
-							disabled={!get("dName") || domainCreate.isPending}
-							onClick={() =>
-								domainCreate.mutate(
-									{
+				<div className="grid gap-4 lg:grid-cols-[1fr_320px]">
+					<Card>
+						<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+							<CardTitle>Domain tercatat ({d.domains.length})</CardTitle>
+							<CardDescription>
+								Domain milik pelanggan yang dicatat di sini. Cek RDAP per domain
+								mengisi registrar dan tanggal kedaluwarsa dari registry.
+							</CardDescription>
+						</CardHeader>
+						<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+							{d.domains.length === 0 ? (
+								<Empty text="Belum ada domain tercatat." />
+							) : (
+								d.domains.map((x) => (
+									<div key={x.id} className="border-b py-3 last:border-0">
+										<div className="flex flex-wrap items-center justify-between gap-2">
+											<div className="min-w-0">
+												<p className="truncate text-sm font-medium">
+													{x.domain}
+												</p>
+												<p className="truncate text-xs text-muted-foreground">
+													{serviceLabel(x.serviceId)} · kedaluwarsa{" "}
+													{fmtDate(x.expiresAt)}
+													{x.registrar ? ` · registrar ${x.registrar}` : ""}
+													{x.lastCheckedAt
+														? ` · dicek RDAP ${fmtDate(x.lastCheckedAt)}`
+														: " · belum dicek RDAP"}
+												</p>
+											</div>
+											<StatusBadge status={x.status} />
+										</div>
+										<div className="mt-2 flex flex-wrap gap-2">
+											<Button
+												size="sm"
+												variant="outline"
+												disabled={domainCheckSaved.isPending}
+												onClick={() => domainCheckSaved.mutate({ id: x.id })}
+											>
+												Cek RDAP
+											</Button>
+											<Button
+												size="sm"
+												variant="outline"
+												onClick={() =>
+													domainStatus.mutate({
+														id: x.id,
+														status:
+															x.status === "active" ? "expired" : "active",
+													})
+												}
+											>
+												{x.status === "active"
+													? "Tandai kedaluwarsa"
+													: "Aktifkan"}
+											</Button>
+											<Button
+												size="sm"
+												variant="outline"
+												onClick={() => {
+													setEditingDomain(x.id);
+													setForm((f) => ({
+														...f,
+														dName: x.domain,
+														dService: x.serviceId ?? "",
+														dExp: x.expiresAt ?? "",
+													}));
+												}}
+											>
+												Edit
+											</Button>
+											<Button
+												size="sm"
+												variant="outline"
+												onClick={() =>
+													setConfirm({
+														title: `Hapus catatan domain ${x.domain}?`,
+														description:
+															"Hanya catatan di KukerHub yang dihapus, domain aslinya di registrar tidak berubah.",
+														actionLabel: "Hapus",
+														onConfirm: () => domainDelete.mutate({ id: x.id }),
+													})
+												}
+											>
+												Hapus
+											</Button>
+										</div>
+									</div>
+								))
+							)}
+						</CardContent>
+					</Card>
+					<Card>
+						<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+							<CardTitle>
+								{editingDomain ? "Edit domain" : "Tambah domain"}
+							</CardTitle>
+						</CardHeader>
+						<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
+							<Field label="Domain">
+								<Input
+									value={get("dName")}
+									onChange={(e) => set("dName", e.target.value)}
+									placeholder="toko.example.com"
+								/>
+							</Field>
+							<Field label="Layanan">
+								<select
+									className={selectCls}
+									value={get("dService")}
+									onChange={(e) => set("dService", e.target.value)}
+								>
+									<option value="">Tanpa layanan</option>
+									{d.services.map((x) => (
+										<option key={x.id} value={x.id}>
+											{x.label}
+										</option>
+									))}
+								</select>
+							</Field>
+							<Field label="Kedaluwarsa">
+								<Input
+									type="date"
+									value={get("dExp")}
+									onChange={(e) => set("dExp", e.target.value)}
+								/>
+							</Field>
+							<Button
+								disabled={
+									!get("dName") ||
+									domainCreate.isPending ||
+									domainUpdate.isPending
+								}
+								onClick={() => {
+									const values = {
 										domain: get("dName"),
 										serviceId: get("dService") || undefined,
 										expiresAt: get("dExp") || undefined,
-									},
-									{ onSuccess: () => set("dName", "") },
-								)
-							}
-						>
-							Simpan domain
-						</Button>
-					</CardContent>
-				</Card>
+									};
+									const done = () => {
+										setEditingDomain(null);
+										set("dName", "");
+									};
+									if (editingDomain) {
+										domainUpdate.mutate(
+											{ id: editingDomain, ...values },
+											{ onSuccess: done },
+										);
+									} else {
+										domainCreate.mutate(values, { onSuccess: done });
+									}
+								}}
+							>
+								{editingDomain ? "Simpan perubahan" : "Simpan domain"}
+							</Button>
+							{editingDomain && (
+								<Button
+									variant="outline"
+									onClick={() => {
+										setEditingDomain(null);
+										set("dName", "");
+									}}
+								>
+									Batal edit
+								</Button>
+							)}
+						</CardContent>
+					</Card>
+				</div>
 			</div>
 		);
 	} else if (section === "tagihan") {
@@ -1017,6 +1422,41 @@ export function ShowKukerHub({
 													? "Batalkan lunas"
 													: "Tandai lunas"}
 											</Button>
+											{x.status !== "paid" ? (
+												<>
+													<Button
+														size="sm"
+														variant="outline"
+														onClick={() => {
+															setEditingInvoice(x.id);
+															setForm((f) => ({
+																...f,
+																iService: x.serviceId,
+																iAmount: String(x.amountRupiah),
+																iDue: x.dueDate,
+															}));
+														}}
+													>
+														Edit
+													</Button>
+													<Button
+														size="sm"
+														variant="outline"
+														onClick={() =>
+															setConfirm({
+																title: `Hapus tagihan ${fmtIdr(x.amountRupiah)}?`,
+																description:
+																	"Tagihan yang belum dibayar dihapus permanen. Tagihan lunas tidak bisa dihapus.",
+																actionLabel: "Hapus",
+																onConfirm: () =>
+																	invoiceDelete.mutate({ id: x.id }),
+															})
+														}
+													>
+														Hapus
+													</Button>
+												</>
+											) : null}
 										</div>
 									</div>
 									{x.paymentStatus || qrisMessages[x.id] ? (
@@ -1070,7 +1510,9 @@ export function ShowKukerHub({
 				</Card>
 				<Card>
 					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
-						<CardTitle>Buat tagihan</CardTitle>
+						<CardTitle>
+							{editingInvoice ? "Edit tagihan" : "Buat tagihan"}
+						</CardTitle>
 					</CardHeader>
 					<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
 						<Field label="Layanan">
@@ -1078,6 +1520,7 @@ export function ShowKukerHub({
 								className={selectCls}
 								value={get("iService", d.services[0]?.id ?? "")}
 								onChange={(e) => set("iService", e.target.value)}
+								disabled={Boolean(editingInvoice)}
 							>
 								{d.services.map((x) => (
 									<option key={x.id} value={x.id}>
@@ -1104,18 +1547,35 @@ export function ShowKukerHub({
 							disabled={
 								d.services.length === 0 ||
 								num("iAmount") <= 0 ||
-								invoiceCreate.isPending
+								invoiceCreate.isPending ||
+								invoiceUpdate.isPending
 							}
-							onClick={() =>
-								invoiceCreate.mutate({
-									serviceId: get("iService", d.services[0]?.id ?? ""),
-									amountRupiah: num("iAmount"),
-									dueDate: get("iDue", plusMonth()),
-								})
-							}
+							onClick={() => {
+								if (editingInvoice) {
+									invoiceUpdate.mutate(
+										{
+											id: editingInvoice,
+											amountRupiah: num("iAmount"),
+											dueDate: get("iDue", plusMonth()),
+										},
+										{ onSuccess: () => setEditingInvoice(null) },
+									);
+								} else {
+									invoiceCreate.mutate({
+										serviceId: get("iService", d.services[0]?.id ?? ""),
+										amountRupiah: num("iAmount"),
+										dueDate: get("iDue", plusMonth()),
+									});
+								}
+							}}
 						>
-							Buat tagihan
+							{editingInvoice ? "Simpan perubahan" : "Buat tagihan"}
 						</Button>
+						{editingInvoice && (
+							<Button variant="outline" onClick={() => setEditingInvoice(null)}>
+								Batal edit
+							</Button>
+						)}
 						{d.services.length === 0 ? (
 							<FormReason>
 								Buat{" "}
@@ -1135,9 +1595,12 @@ export function ShowKukerHub({
 			</div>
 		);
 	} else if (section === "kuota-metering") {
+		const summaryByService = new Map(
+			d.meteringSummary.map((m) => [m.serviceId, m]),
+		);
 		body = (
 			<div className="grid gap-4 lg:grid-cols-[1fr_320px]">
-				<div className="flex flex-col gap-3">
+				<div className="flex min-w-0 flex-col gap-3">
 					{d.services.length === 0 ? (
 						<Card>
 							<CardContent className="p-4">
@@ -1146,37 +1609,82 @@ export function ShowKukerHub({
 						</Card>
 					) : (
 						d.services.map((x) => {
-							const plan = d.plans.find((p) => p.id === x.planId);
-							const latest = d.metering.find((m) => m.serviceId === x.id);
-							const rows: Array<[string, number, number, string]> = [
-								[
-									"Bandwidth",
-									latest?.bandwidthGb ?? 0,
-									plan?.bandwidthGb ?? 0,
-									"GB",
-								],
-								["Storage", latest?.storageGb ?? 0, plan?.storageGb ?? 0, "GB"],
-								["CPU", latest?.cpuPercent ?? 0, 100, "%"],
-							];
+							const summary = summaryByService.get(x.id);
+							const rows: Array<
+								[string, number, number, string, number | null, string]
+							> = summary
+								? [
+										[
+											"Bandwidth",
+											summary.bandwidth.used,
+											summary.bandwidth.quota,
+											"GB",
+											summary.bandwidth.percent,
+											summary.bandwidth.level,
+										],
+										[
+											"Storage",
+											summary.storage.used,
+											summary.storage.quota,
+											"GB",
+											summary.storage.percent,
+											summary.storage.level,
+										],
+										[
+											"CPU",
+											summary.cpu.used,
+											summary.cpu.quota,
+											"%",
+											summary.cpu.percent,
+											summary.cpu.level,
+										],
+									]
+								: [];
+							const chartRows = (summary?.series ?? []).map((row) => ({
+								periode: row.period,
+								bandwidth: row.bandwidthGb,
+								storage: row.storageGb,
+								cpu: row.cpuPercent,
+							}));
 							return (
 								<Card key={x.id}>
 									<CardContent className="flex flex-col gap-3 p-4">
-										<div className="flex items-center justify-between gap-2">
+										<div className="flex flex-wrap items-center justify-between gap-2">
 											<p className="min-w-0 truncate text-sm font-semibold">
 												{x.label}
 											</p>
 											<span className="shrink-0 text-xs text-muted-foreground">
-												{latest
-													? `periode ${latest.period}`
+												{summary?.latestPeriod
+													? `periode terakhir ${summary.latestPeriod}`
 													: "belum ada catatan"}
 											</span>
 										</div>
-										{rows.map(([label, used, quota, unit]) => (
+										{summary && summary.warnings.length > 0 ? (
+											<div
+												className={
+													summary.level === "exceeded"
+														? "rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive"
+														: "rounded-md border border-amber-600/50 bg-amber-600/10 p-3 text-sm"
+												}
+											>
+												{summary.warnings.map((warning) => (
+													<p key={warning}>{warning}</p>
+												))}
+											</div>
+										) : null}
+										{rows.map(([label, used, quota, unit, percent, level]) => (
 											<div key={label}>
 												<div className="mb-1 flex justify-between text-xs">
 													<span>{label}</span>
-													<span className="text-muted-foreground">
+													<span
+														className={
+															level === "exceeded"
+																? "font-medium text-destructive"
+																: "text-muted-foreground"
+														}
+													>
 														{used} / {quota} {unit}
+														{percent !== null ? ` (${percent}%)` : ""}
 													</span>
 												</div>
 												<Progress
@@ -1186,18 +1694,111 @@ export function ShowKukerHub({
 												/>
 											</div>
 										))}
+										{chartRows.length > 0 ? (
+											<div className="h-44 min-w-0">
+												<ResponsiveContainer width="100%" height="100%">
+													<BarChart data={chartRows}>
+														<CartesianGrid strokeDasharray="3 3" />
+														<XAxis dataKey="periode" fontSize={11} />
+														<YAxis fontSize={11} />
+														<Tooltip />
+														<Legend />
+														<Bar
+															dataKey="bandwidth"
+															name="Bandwidth GB"
+															fill="hsl(var(--chart-1))"
+														/>
+														<Bar
+															dataKey="storage"
+															name="Storage GB"
+															fill="hsl(var(--chart-2))"
+														/>
+														<Bar
+															dataKey="cpu"
+															name="CPU %"
+															fill="hsl(var(--chart-3))"
+														/>
+													</BarChart>
+												</ResponsiveContainer>
+											</div>
+										) : null}
 									</CardContent>
 								</Card>
 							);
 						})
 					)}
-					<p className="text-xs text-muted-foreground">
-						Pencatatan pemakaian otomatis belum ada, angka dicatat manual.
-					</p>
+					<Card>
+						<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+							<CardTitle>Catatan pemakaian ({d.metering.length})</CardTitle>
+							<CardDescription>
+								Entri per layanan per periode dijumlahkan kolektor metering
+								menjadi grafik dan status kuota di atas. Sumber pemakaian
+								otomatis belum tersambung, angka dicatat manual.
+							</CardDescription>
+						</CardHeader>
+						<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+							{d.metering.length === 0 ? (
+								<Empty text="Belum ada catatan pemakaian." />
+							) : (
+								d.metering.map((m) => (
+									<div
+										key={m.id}
+										className="flex flex-wrap items-center justify-between gap-2 border-b py-2.5 last:border-0"
+									>
+										<div className="min-w-0">
+											<p className="truncate text-sm font-medium">
+												{serviceLabel(m.serviceId)} · {m.period}
+											</p>
+											<p className="truncate text-xs text-muted-foreground">
+												Bandwidth {m.bandwidthGb} GB · Storage {m.storageGb} GB
+												· CPU {m.cpuPercent}%
+											</p>
+										</div>
+										<div className="flex gap-2">
+											<Button
+												size="sm"
+												variant="outline"
+												onClick={() => {
+													setEditingMetering(m.id);
+													setForm((f) => ({
+														...f,
+														mService: m.serviceId,
+														mPeriod: m.period,
+														mBw: String(m.bandwidthGb),
+														mDisk: String(m.storageGb),
+														mCpu: String(m.cpuPercent),
+													}));
+												}}
+											>
+												Edit
+											</Button>
+											<Button
+												size="sm"
+												variant="outline"
+												onClick={() =>
+													setConfirm({
+														title: "Hapus catatan pemakaian?",
+														description: `Catatan ${serviceLabel(m.serviceId)} periode ${m.period} dihapus dan agregasi kuota dihitung ulang.`,
+														actionLabel: "Hapus",
+														onConfirm: () =>
+															meteringDelete.mutate({ id: m.id }),
+													})
+												}
+											>
+												Hapus
+											</Button>
+										</div>
+									</div>
+								))
+							)}
+						</CardContent>
+					</Card>
 				</div>
 				<Card>
 					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
-						<CardTitle>Catat pemakaian</CardTitle>
+						<CardTitle>
+							{editingMetering ? "Edit pemakaian" : "Catat pemakaian"}
+						</CardTitle>
 					</CardHeader>
 					<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
 						<Field label="Layanan">
@@ -1205,6 +1806,7 @@ export function ShowKukerHub({
 								className={selectCls}
 								value={get("mService", d.services[0]?.id ?? "")}
 								onChange={(e) => set("mService", e.target.value)}
+								disabled={Boolean(editingMetering)}
 							>
 								{d.services.map((x) => (
 									<option key={x.id} value={x.id}>
@@ -1243,19 +1845,45 @@ export function ShowKukerHub({
 							</Field>
 						</div>
 						<Button
-							disabled={d.services.length === 0 || meteringCreate.isPending}
-							onClick={() =>
-								meteringCreate.mutate({
-									serviceId: get("mService", d.services[0]?.id ?? ""),
+							disabled={
+								d.services.length === 0 ||
+								meteringCreate.isPending ||
+								meteringUpdate.isPending
+							}
+							onClick={() => {
+								const values = {
 									period: get("mPeriod", today().slice(0, 7)),
 									bandwidthGb: num("mBw"),
 									storageGb: num("mDisk"),
 									cpuPercent: num("mCpu"),
-								})
-							}
+								};
+								const done = () => setEditingMetering(null);
+								if (editingMetering) {
+									meteringUpdate.mutate(
+										{ id: editingMetering, ...values },
+										{ onSuccess: done },
+									);
+								} else {
+									meteringCreate.mutate(
+										{
+											serviceId: get("mService", d.services[0]?.id ?? ""),
+											...values,
+										},
+										{ onSuccess: done },
+									);
+								}
+							}}
 						>
-							Simpan catatan
+							{editingMetering ? "Simpan perubahan" : "Simpan catatan"}
 						</Button>
+						{editingMetering && (
+							<Button
+								variant="outline"
+								onClick={() => setEditingMetering(null)}
+							>
+								Batal edit
+							</Button>
+						)}
 						{d.services.length === 0 ? (
 							<FormReason>
 								Buat{" "}
@@ -1316,6 +1944,35 @@ export function ShowKukerHub({
 														: "Selesai"}
 											</Button>
 										))}
+										<Button
+											size="sm"
+											variant="outline"
+											onClick={() => {
+												setEditingTicket(t.id);
+												setForm((f) => ({
+													...f,
+													tCustomer: t.customerId ?? "",
+													tSubject: t.subject,
+													tBody: t.body ?? "",
+												}));
+											}}
+										>
+											Edit
+										</Button>
+										<Button
+											size="sm"
+											variant="outline"
+											onClick={() =>
+												setConfirm({
+													title: `Hapus tiket "${t.subject}"?`,
+													description: "Tiket dihapus permanen.",
+													actionLabel: "Hapus",
+													onConfirm: () => ticketDelete.mutate({ id: t.id }),
+												})
+											}
+										>
+											Hapus
+										</Button>
 									</div>
 								</div>
 							))
@@ -1324,7 +1981,7 @@ export function ShowKukerHub({
 				</Card>
 				<Card>
 					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
-						<CardTitle>Buat tiket</CardTitle>
+						<CardTitle>{editingTicket ? "Edit tiket" : "Buat tiket"}</CardTitle>
 					</CardHeader>
 					<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
 						<Field label="Pelanggan">
@@ -1354,23 +2011,44 @@ export function ShowKukerHub({
 							/>
 						</Field>
 						<Button
-							disabled={!get("tSubject") || ticketCreate.isPending}
-							onClick={() =>
-								ticketCreate.mutate(
-									{
-										subject: get("tSubject"),
-										body: get("tBody") || undefined,
-										customerId: get("tCustomer") || undefined,
-									},
-									{
-										onSuccess: () =>
-											setForm((f) => ({ ...f, tSubject: "", tBody: "" })),
-									},
-								)
+							disabled={
+								!get("tSubject") ||
+								ticketCreate.isPending ||
+								ticketUpdate.isPending
 							}
+							onClick={() => {
+								const values = {
+									subject: get("tSubject"),
+									body: get("tBody") || undefined,
+									customerId: get("tCustomer") || undefined,
+								};
+								const done = () => {
+									setEditingTicket(null);
+									setForm((f) => ({ ...f, tSubject: "", tBody: "" }));
+								};
+								if (editingTicket) {
+									ticketUpdate.mutate(
+										{ id: editingTicket, ...values },
+										{ onSuccess: done },
+									);
+								} else {
+									ticketCreate.mutate(values, { onSuccess: done });
+								}
+							}}
 						>
-							Buat tiket
+							{editingTicket ? "Simpan perubahan" : "Buat tiket"}
 						</Button>
+						{editingTicket && (
+							<Button
+								variant="outline"
+								onClick={() => {
+									setEditingTicket(null);
+									setForm((f) => ({ ...f, tSubject: "", tBody: "" }));
+								}}
+							>
+								Batal edit
+							</Button>
+						)}
 						{!get("tSubject") ? (
 							<FormReason>Isi subjek tiket dulu.</FormReason>
 						) : null}
@@ -1391,19 +2069,24 @@ export function ShowKukerHub({
 				`Lingkungan ${s.payment.environment} · webhook secret ${s.payment.webhookSecretConfigured ? "terisi" : "belum diisi"} · webhook token ${s.payment.webhookTokenConfigured ? "terisi" : "belum diisi"}. ${s.payment.configured ? "Buat QRIS dari section Tagihan; lunas otomatis lewat webhook /api/webhooks/sumopod." : "Isi kunci QRIS di form Konfigurasi QRIS Sumopod di halaman ini."}`,
 			],
 			[
-				"Provider adapter",
+				"Provisioning container KukerNet",
+				s.provisioning.health.connected,
+				`Adapter ${s.provisioning.adapter}: create, suspend, unsuspend, terminate container per layanan dari section Layanan. ${s.provisioning.health.note}`,
+			],
+			[
+				"Cek domain RDAP",
+				s.rdapCheckConnected,
+				"Ketersediaan, registrar, dan kedaluwarsa domain dicek langsung ke RDAP registry asli dari section Domain, tanpa akun registrar.",
+			],
+			[
+				"Pembelian domain",
+				s.domainPurchaseConnected,
+				"Belum tersambung. Butuh akun registrar (mis. Cloudflare Registrar atau reseller API) beserta saldo dan kredensial API-nya; sampai itu ada, domain tersedia dibeli manual di registrar.",
+			],
+			[
+				"Metering otomatis",
 				false,
-				"Adapter lokal, AxonHub lokal, katalog sync, dan QRIS mock terbukti di foundation. Kunci provider dan Sumopod asli masih menunggu, provisioning belum tersambung.",
-			],
-			[
-				"Provider VPS",
-				s.providerConfigured,
-				"Provisioning dan suspend asli belum tersambung.",
-			],
-			[
-				"Registrar domain",
-				s.registrarConfigured,
-				"Domain masih dicatat manual.",
+				"Pemakaian dicatat manual per layanan per periode, lalu kolektor metering mengagregasi jadi grafik dan peringatan kuota di section Kuota & Metering. Sumber otomatis dari container belum tersambung.",
 			],
 		];
 		const payEnv = get("payEnv", s.payment.environment);
@@ -1519,8 +2202,8 @@ export function ShowKukerHub({
 					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 						<CardTitle>Status sambungan</CardTitle>
 						<CardDescription>
-							Modul lokal berfungsi penuh untuk pencatatan. Sambungan provider
-							di bawah ini yang belum ada.
+							Sambungan yang sudah jalan dan yang masih menunggu input dari
+							luar.
 						</CardDescription>
 					</CardHeader>
 					<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
@@ -1541,6 +2224,50 @@ export function ShowKukerHub({
 								</div>
 							</div>
 						))}
+					</CardContent>
+				</Card>
+				<Card className="lg:col-span-2">
+					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+						<CardTitle>Keamanan endpoint publik</CardTitle>
+						<CardDescription>
+							Webhook Sumopod dibatasi 60 permintaan/menit per IP dan tanda
+							tangannya wajib valid; cek domain dibatasi 30/menit. Path umpan
+							(honeypot) seperti file env dan login admin palsu hanya mencatat
+							pemindainya, tidak menyentuh data. Serangan terbaru tercatat di
+							bawah ini.
+						</CardDescription>
+					</CardHeader>
+					<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+						{Object.keys(d.abuseCounts).length > 0 ? (
+							<p className="mb-2 text-sm text-muted-foreground">
+								{Object.entries(d.abuseCounts)
+									.map(([kind, count]) => `${kind}: ${count}`)
+									.join(" · ")}
+							</p>
+						) : null}
+						{d.abuseLogs.length === 0 ? (
+							<Empty text="Belum ada serangan tercatat." />
+						) : (
+							d.abuseLogs.slice(0, 15).map((log) => (
+								<div
+									key={log.id}
+									className="flex flex-wrap items-center justify-between gap-2 border-b py-2.5 last:border-0"
+								>
+									<div className="min-w-0">
+										<p className="truncate text-sm font-medium">
+											{log.kind} · {log.method ?? "-"} {log.path ?? ""}
+										</p>
+										<p className="truncate text-xs text-muted-foreground">
+											IP {log.ip ?? "-"} · {fmtDate(log.createdAt)}
+											{log.detail ? ` · ${log.detail}` : ""}
+										</p>
+									</div>
+									<Badge variant="outline" className="shrink-0">
+										{log.kind === "honeypot" ? "Honeypot" : "Ditolak"}
+									</Badge>
+								</div>
+							))
+						)}
 					</CardContent>
 				</Card>
 			</div>

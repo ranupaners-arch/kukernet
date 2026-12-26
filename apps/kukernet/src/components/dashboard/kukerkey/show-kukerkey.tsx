@@ -39,13 +39,22 @@ import {
 } from "~/lib/kuker-sections";
 import { api } from "~/utils/api";
 import { KukerKeyTrafficChart } from "./kuker-charts";
+import {
+	AdapterSettingsSection,
+	FreeQuotaSection,
+	isAdapter,
+	ModelActions,
+	MonitorSection,
+	PaymentActions,
+	PlaygroundSection,
+	UserActions,
+} from "./kukerkey-actions";
 import { DokumentasiSection, IntegrasiSection } from "./kukerkey-docs";
 import {
 	fmtDate,
 	fmtIdr,
 	fmtNum,
 	MarketingSection,
-	NotConnected,
 	PaketSection,
 	PartError,
 	PengaturanSistemSection,
@@ -84,16 +93,138 @@ function ConnectionsCard({ data }: { data: Dashboard }) {
 			</CardHeader>
 			<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
 				<StatusRow
-					label="Admin API KukerKey"
-					ready={data.connections.adminApiConfigured}
-				/>
-				<Separator />
-				<StatusRow
-					label="Adapter KukerKey"
+					label="Adapter router sendiri (sumber utama)"
 					ready={data.connections.adapterConfigured}
 				/>
 				<Separator />
-				<StatusRow label="AxonHub" ready={data.connections.axonhubConfigured} />
+				<StatusRow
+					label="Admin API SumoRouter (legacy baca-saja)"
+					ready={data.connections.legacyConfigured}
+				/>
+				<Separator />
+				<StatusRow label="Sumber data tampil" ready={data.configured} />
+			</CardContent>
+		</Card>
+	);
+}
+
+function AdapterConfigCard({ data }: { data: Dashboard }) {
+	const utils = api.useUtils();
+	const [adapterUrl, setAdapterUrl] = useState("");
+	const [adapterToken, setAdapterToken] = useState("");
+	const [msg, setMsg] = useState("");
+	const invalidate = () => {
+		utils.kukerkey.dashboard.invalidate();
+		utils.kukerkey.summary.invalidate();
+	};
+	const save = api.kukerkey.adapterConfigSave.useMutation({
+		onSuccess: () => {
+			invalidate();
+			setAdapterToken("");
+			setMsg("Konfigurasi adapter tersimpan, token terenkripsi.");
+		},
+		onError: (e) => setMsg(e.message),
+	});
+	const remove = api.kukerkey.adapterConfigDelete.useMutation({
+		onSuccess: () => {
+			invalidate();
+			setMsg("Konfigurasi adapter dihapus.");
+		},
+		onError: (e) => setMsg(e.message),
+	});
+	const configured = data.connections.adapterConfigured;
+	return (
+		<Card>
+			<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+				<CardTitle>Adapter router sendiri</CardTitle>
+				<CardDescription className="leading-5">
+					Sumber utama dashboard, saldo, paket, kuota, dan harga jual. Token
+					admin adapter disimpan terenkripsi dan tidak pernah ditampilkan lagi.
+					Kosongkan kolom untuk mempertahankan nilai lama.
+				</CardDescription>
+			</CardHeader>
+			<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
+				<p className="text-sm text-muted-foreground">
+					Status:{" "}
+					{configured
+						? `tersambung (${data.connections.adapterTokenMasked ?? "••••"})`
+						: "belum lengkap"}{" "}
+					· host {data.connections.adapterUrlHost || "-"} · sumber:{" "}
+					{data.connections.adapterSource === "database"
+						? "form ini"
+						: data.connections.adapterSource === "env"
+							? "pengaturan server"
+							: "belum ada"}
+				</p>
+				<div className="flex min-w-0 flex-col gap-1.5">
+					<Label className="text-xs">URL adapter</Label>
+					<Input
+						autoComplete="off"
+						aria-label="URL adapter KukerKey"
+						placeholder={
+							data.connections.adapterUrlHost
+								? `Sudah terisi (${data.connections.adapterUrlHost}), isi untuk mengganti`
+								: "https://adapter.contoh.dev"
+						}
+						value={adapterUrl}
+						onChange={(e) => setAdapterUrl(e.target.value)}
+					/>
+				</div>
+				<div className="flex min-w-0 flex-col gap-1.5">
+					<Label className="text-xs">Token admin adapter</Label>
+					<Input
+						type="password"
+						autoComplete="off"
+						aria-label="Token admin adapter KukerKey"
+						placeholder={
+							configured
+								? "Sudah terisi, isi untuk mengganti"
+								: "Tempel token admin adapter"
+						}
+						value={adapterToken}
+						onChange={(e) => setAdapterToken(e.target.value)}
+					/>
+				</div>
+				<div className="flex flex-wrap gap-2">
+					<Button
+						disabled={save.isPending}
+						onClick={() =>
+							save.mutate({
+								adapterUrl: adapterUrl || undefined,
+								adapterToken: adapterToken || undefined,
+							})
+						}
+					>
+						Simpan adapter
+					</Button>
+					<AlertDialog>
+						<AlertDialogTrigger asChild>
+							<Button
+								variant="outline"
+								disabled={remove.isPending || !configured}
+							>
+								Hapus adapter
+							</Button>
+						</AlertDialogTrigger>
+						<AlertDialogContent>
+							<AlertDialogHeader>
+								<AlertDialogTitle>Hapus konfigurasi adapter?</AlertDialogTitle>
+								<AlertDialogDescription>
+									Dashboard berhenti membaca adapter dan jatuh ke legacy
+									baca-saja bila kuncinya masih ada. Data di adapter tidak
+									dihapus.
+								</AlertDialogDescription>
+							</AlertDialogHeader>
+							<AlertDialogFooter>
+								<AlertDialogCancel>Batal</AlertDialogCancel>
+								<AlertDialogAction onClick={() => remove.mutate()}>
+									Hapus adapter
+								</AlertDialogAction>
+							</AlertDialogFooter>
+						</AlertDialogContent>
+					</AlertDialog>
+				</div>
+				{msg ? <p className="text-sm text-muted-foreground">{msg}</p> : null}
 			</CardContent>
 		</Card>
 	);
@@ -111,50 +242,51 @@ function AdminConfigCard({ data }: { data: Dashboard }) {
 		onSuccess: () => {
 			invalidate();
 			setAdminApiKey("");
-			setMsg("Konfigurasi Admin API tersimpan terenkripsi.");
+			setMsg("Kunci legacy tersimpan terenkripsi.");
 		},
 		onError: (e) => setMsg(e.message),
 	});
 	const adminConfigDelete = api.kukerkey.adminConfigDelete.useMutation({
 		onSuccess: () => {
 			invalidate();
-			setMsg("Konfigurasi Admin API dihapus.");
+			setMsg("Kunci legacy dihapus.");
 		},
 		onError: (e) => setMsg(e.message),
 	});
-	const configured = data.connections.adminApiConfigured;
+	const configured = data.connections.legacyConfigured;
 	return (
 		<Card>
 			<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
-				<CardTitle>Konfigurasi Admin API KukerKey</CardTitle>
+				<CardTitle>SumoRouter legacy (baca-saja)</CardTitle>
 				<CardDescription className="leading-5">
-					Kunci disimpan terenkripsi di database server dan tidak pernah
-					ditampilkan lagi. Kosongkan kolom untuk mempertahankan nilai lama.
+					Hanya fallback tampilan selama masa pindah dan sumber katalog modal
+					saat sinkron harga. Dashboard dan saldo tidak lagi bergantung ke
+					SumoRouter, dan tidak ada tulis dari KukerNet ke sana.
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
 				<p className="text-sm text-muted-foreground">
 					Status:{" "}
 					{configured
-						? `terisi (${data.connections.adminApiKeyMasked ?? "••••"})`
+						? `terisi (${data.connections.legacyKeyMasked ?? "••••"})`
 						: "belum diisi"}{" "}
-					· host {data.connections.adminApiBaseUrlHost} · sumber:{" "}
-					{data.connections.adminApiSource === "database"
+					· host {data.connections.legacyBaseUrlHost} · sumber:{" "}
+					{data.connections.legacySource === "database"
 						? "form ini"
-						: data.connections.adminApiSource === "env"
+						: data.connections.legacySource === "env"
 							? "pengaturan server"
 							: "belum ada"}
 				</p>
 				<div className="flex min-w-0 flex-col gap-1.5">
-					<Label className="text-xs">Admin API key KukerKey</Label>
+					<Label className="text-xs">Admin API key legacy</Label>
 					<Input
 						type="password"
 						autoComplete="off"
-						aria-label="Admin API key KukerKey"
+						aria-label="Admin API key legacy KukerKey"
 						placeholder={
 							configured
 								? "Sudah terisi, isi untuk mengganti"
-								: "Tempel Admin API key"
+								: "Tempel Admin API key legacy"
 						}
 						value={adminApiKey}
 						onChange={(e) => setAdminApiKey(e.target.value)}
@@ -162,6 +294,7 @@ function AdminConfigCard({ data }: { data: Dashboard }) {
 				</div>
 				<div className="flex flex-wrap gap-2">
 					<Button
+						variant="outline"
 						disabled={adminConfigSave.isPending}
 						onClick={() =>
 							adminConfigSave.mutate({
@@ -169,34 +302,15 @@ function AdminConfigCard({ data }: { data: Dashboard }) {
 							})
 						}
 					>
-						Simpan konfigurasi
+						Simpan kunci legacy
 					</Button>
-					<AlertDialog>
-						<AlertDialogTrigger asChild>
-							<Button
-								variant="outline"
-								disabled={adminConfigDelete.isPending || !configured}
-							>
-								Hapus konfigurasi
-							</Button>
-						</AlertDialogTrigger>
-						<AlertDialogContent>
-							<AlertDialogHeader>
-								<AlertDialogTitle>Hapus kunci Admin API?</AlertDialogTitle>
-								<AlertDialogDescription>
-									Kunci yang tersimpan tidak bisa dilihat lagi nilainya. Setelah
-									dihapus, data KukerKey berhenti tampil sampai kunci ditempel
-									ulang.
-								</AlertDialogDescription>
-							</AlertDialogHeader>
-							<AlertDialogFooter>
-								<AlertDialogCancel>Batal</AlertDialogCancel>
-								<AlertDialogAction onClick={() => adminConfigDelete.mutate()}>
-									Hapus konfigurasi
-								</AlertDialogAction>
-							</AlertDialogFooter>
-						</AlertDialogContent>
-					</AlertDialog>
+					<Button
+						variant="ghost"
+						disabled={adminConfigDelete.isPending || !configured}
+						onClick={() => adminConfigDelete.mutate()}
+					>
+						Hapus kunci legacy
+					</Button>
 				</div>
 				{msg ? <p className="text-sm text-muted-foreground">{msg}</p> : null}
 			</CardContent>
@@ -285,10 +399,15 @@ function Ringkasan({ data }: { data: Dashboard }) {
 			</div>
 			<Card>
 				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
-					<CardTitle>Paket masih dikelola di SumoRouter</CardTitle>
+					<CardTitle>
+						{isAdapter(data)
+							? "Dashboard dan saldo milik adapter"
+							: "Masih membaca SumoRouter legacy"}
+					</CardTitle>
 					<CardDescription className="leading-5">
-						Paket token dan Kuota Gratis Harian belum dipindah ke KukerNet, jadi
-						pengelolaannya tetap di dashboard SumoRouter.
+						{isAdapter(data)
+							? "User, saldo, ledger, paket, kuota gratis, harga jual, dan dashboard dikelola adapter router sendiri. Sumopod dan provider lain hanya upstream model lewat AxonHub, QRIS Sumopod hanya pembayaran."
+							: "Adapter belum tersambung, tampilan ini baca-saja dari SumoRouter legacy. Sambungkan adapter di Pengaturan untuk mengelola saldo, paket, kuota, dan harga dari KukerNet."}
 					</CardDescription>
 				</CardHeader>
 			</Card>
@@ -305,7 +424,11 @@ function UserSection({ data }: { data: Dashboard }) {
 				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 					<CardTitle>Pengguna terdaftar</CardTitle>
 					<CardDescription>
-						{fmtNum(data.users?.length ?? 0)} akun. API key tidak ditampilkan.
+						{fmtNum(data.users?.length ?? 0)} akun
+						{isAdapter(data)
+							? " di adapter. Saldo dan status bisa diubah dari sini dengan konfirmasi."
+							: " dari SumoRouter legacy, baca-saja."}{" "}
+						API key tidak ditampilkan.
 					</CardDescription>
 				</CardHeader>
 				<CardContent className="p-0 sm:p-0">
@@ -321,6 +444,8 @@ function UserSection({ data }: { data: Dashboard }) {
 									<TableHead className="hidden text-right lg:table-cell">
 										Token
 									</TableHead>
+									<TableHead>Status</TableHead>
+									{isAdapter(data) && <TableHead>Aksi</TableHead>}
 								</TableRow>
 							</TableHeader>
 							<TableBody>
@@ -347,6 +472,18 @@ function UserSection({ data }: { data: Dashboard }) {
 										<TableCell className="hidden text-right lg:table-cell">
 											{fmtNum(usage.get(user.id)?.tokens ?? 0)}
 										</TableCell>
+										<TableCell>
+											<Badge
+												variant={user.disabled ? "destructive" : "secondary"}
+											>
+												{user.disabled ? "Nonaktif" : "Aktif"}
+											</Badge>
+										</TableCell>
+										{isAdapter(data) && (
+											<TableCell>
+												<UserActions user={user} enabled={isAdapter(data)} />
+											</TableCell>
+										)}
 									</TableRow>
 								))}
 							</TableBody>
@@ -378,8 +515,8 @@ function ModelHargaSection({ data }: { data: Dashboard }) {
 					<CardTitle>Model &amp; Harga</CardTitle>
 					<CardDescription>
 						{fmtNum(models.length)} dari {fmtNum(data.models?.length ?? 0)}{" "}
-						model. Harga jual per 1M token yang dilihat pelanggan, urut dari
-						input termurah.
+						model. Harga per 1M token: modal upstream dan harga jual adapter
+						(markup sendiri), urut dari input termurah.
 					</CardDescription>
 					<Input
 						className="mt-2 max-w-sm"
@@ -398,8 +535,12 @@ function ModelHargaSection({ data }: { data: Dashboard }) {
 										Provider
 									</TableHead>
 									<TableHead className="hidden sm:table-cell">Label</TableHead>
-									<TableHead className="text-right">Input / 1M</TableHead>
-									<TableHead className="text-right">Output / 1M</TableHead>
+									<TableHead className="hidden text-right lg:table-cell">
+										Modal input / 1M
+									</TableHead>
+									<TableHead className="text-right">Jual input / 1M</TableHead>
+									<TableHead className="text-right">Jual output / 1M</TableHead>
+									{isAdapter(data) && <TableHead>Aksi</TableHead>}
 								</TableRow>
 							</TableHeader>
 							<TableBody>
@@ -423,9 +564,11 @@ function ModelHargaSection({ data }: { data: Dashboard }) {
 										<TableCell className="hidden sm:table-cell">
 											<span className="flex flex-wrap gap-1">
 												<Badge variant={model.servable ? "default" : "outline"}>
-													{model.servable
-														? "Bisa dipakai"
-														: "Tidak bisa dipakai"}
+													{!model.active
+														? "Nonaktif"
+														: model.servable
+															? "Bisa dipakai"
+															: "Modal belum diketahui"}
 												</Badge>
 												{model.isFree && (
 													<Badge variant="secondary">Gratis</Badge>
@@ -436,12 +579,27 @@ function ModelHargaSection({ data }: { data: Dashboard }) {
 												{model.zdr && <Badge variant="outline">ZDR</Badge>}
 											</span>
 										</TableCell>
+										<TableCell className="hidden whitespace-nowrap text-right lg:table-cell">
+											{model.costInputIdr != null
+												? fmtIdr(model.costInputIdr)
+												: "Belum diketahui"}
+										</TableCell>
 										<TableCell className="whitespace-nowrap text-right">
 											{fmtIdr(model.inputPriceIdr)}
+											{model.markupPercent != null && (
+												<span className="block text-xs font-normal text-muted-foreground">
+													markup {model.markupPercent}%
+												</span>
+											)}
 										</TableCell>
 										<TableCell className="whitespace-nowrap text-right">
 											{fmtIdr(model.outputPriceIdr)}
 										</TableCell>
+										{isAdapter(data) && (
+											<TableCell>
+												<ModelActions model={model} enabled={isAdapter(data)} />
+											</TableCell>
+										)}
 									</TableRow>
 								))}
 							</TableBody>
@@ -481,6 +639,7 @@ function PembayaranSection({ data }: { data: Dashboard }) {
 									<TableHead className="hidden md:table-cell">Metode</TableHead>
 									<TableHead className="text-right">Jumlah</TableHead>
 									<TableHead>Status</TableHead>
+									{isAdapter(data) && <TableHead>Aksi</TableHead>}
 								</TableRow>
 							</TableHeader>
 							<TableBody>
@@ -506,6 +665,14 @@ function PembayaranSection({ data }: { data: Dashboard }) {
 										<TableCell>
 											<Badge variant="secondary">{payment.status}</Badge>
 										</TableCell>
+										{isAdapter(data) && (
+											<TableCell>
+												<PaymentActions
+													payment={payment}
+													enabled={isAdapter(data)}
+												/>
+											</TableCell>
+										)}
 									</TableRow>
 								))}
 							</TableBody>
@@ -612,7 +779,13 @@ export function ShowKukerKey({
 						<h1 className="text-[22px] leading-tight font-semibold sm:text-2xl">
 							KukerKey · {kukerKeySectionLabel(section)}
 						</h1>
-						{data.configured && <Badge variant="secondary">Data asli</Badge>}
+						{data.configured && (
+							<Badge variant="secondary">
+								{data.source === "adapter"
+									? "Adapter sendiri"
+									: "Legacy SumoRouter, baca-saja"}
+							</Badge>
+						)}
 					</div>
 					<p className="mt-1 max-w-xl text-sm leading-5 text-muted-foreground">
 						{section === "pengaturan"
@@ -629,22 +802,14 @@ export function ShowKukerKey({
 			) : section === "integrasi" ? (
 				<IntegrasiSection />
 			) : section === "playground" ? (
-				<NotConnected
-					title="Playground"
-					reason="Playground butuh key pelanggan dan jalur chat dari KukerNet, keputusan keamanan tersendiri yang belum diambil."
-				/>
+				<PlaygroundSection data={data} />
 			) : section === "kuota-gratis" ? (
-				<NotConnected
-					title="Kuota Token Gratis"
-					reason="Admin API belum punya endpoint kuota gratis dan kode redeem, diprobe 26 Desember 2026 hasilnya 404."
-				/>
+				<FreeQuotaSection data={data} />
 			) : section === "monitor" ? (
-				<NotConnected
-					title="Monitor Model"
-					reason="Admin API belum punya endpoint kesehatan model, diprobe 26 Desember 2026 hasilnya 404."
-				/>
+				<MonitorSection data={data} />
 			) : section === "pengaturan" ? (
-				<div className="grid gap-4 lg:grid-cols-[380px_1fr]">
+				<div className="grid gap-4 lg:grid-cols-2">
+					<AdapterConfigCard data={data} />
 					<AdminConfigCard data={data} />
 					<ConnectionsCard data={data} />
 				</div>
@@ -692,7 +857,11 @@ export function ShowKukerKey({
 			) : section === "system-logs" ? (
 				<SystemLogsSection data={data} />
 			) : section === "pengaturan-sistem" ? (
-				<PengaturanSistemSection data={data} />
+				isAdapter(data) ? (
+					<AdapterSettingsSection data={data} />
+				) : (
+					<PengaturanSistemSection data={data} />
+				)
 			) : (
 				<UsageSection data={data} />
 			)}

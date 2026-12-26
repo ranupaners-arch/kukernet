@@ -20,6 +20,16 @@ import {
 	TableHeader,
 	TableRow,
 } from "~/components/ui/table";
+import {
+	AnnouncementToggle,
+	CouponToggle,
+	isAdapter,
+	MarketingActions,
+	PackageForm,
+	ProviderActions,
+	providerStatusLabel,
+	TicketActions,
+} from "./kukerkey-actions";
 
 type Dashboard = inferRouterOutputs<AppRouter>["kukerkey"]["dashboard"];
 
@@ -125,6 +135,14 @@ export function PaketSection({ data }: { data: Dashboard }) {
 	return (
 		<div className="flex flex-col gap-4">
 			<PartError message={data.errors.packages} />
+			{isAdapter(data) && (
+				<div className="flex flex-wrap items-center justify-between gap-2">
+					<p className="text-sm text-muted-foreground">
+						Paket token milik adapter, dijual dari saldo pelanggan.
+					</p>
+					<PackageForm enabled={isAdapter(data)} />
+				</div>
+			)}
 			<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
 				{(data.packages ?? []).map((pkg) => (
 					<Card key={pkg.id}>
@@ -145,6 +163,7 @@ export function PaketSection({ data }: { data: Dashboard }) {
 							<p className="break-all text-xs text-muted-foreground">
 								Model: {pkg.models.join(", ") || "-"}
 							</p>
+							<PackageForm pkg={pkg} enabled={isAdapter(data)} />
 						</CardContent>
 					</Card>
 				))}
@@ -243,7 +262,11 @@ export function ProviderSection({ data }: { data: Dashboard }) {
 			<PartError message={data.errors.providers} />
 			<SectionCard
 				title="Provider"
-				description={`${fmtNum(data.providers?.length ?? 0)} provider terdaftar. Kredensial hanya hint ter-mask.`}
+				description={
+					isAdapter(data)
+						? `${fmtNum(data.providers?.length ?? 0)} channel AxonHub disiapkan dari daftar provider KukerKey. Sumopod upstream terbukti; provider lain menunggu key provider dan belum diklaim tersambung.`
+						: `${fmtNum(data.providers?.length ?? 0)} provider legacy SumoRouter, baca-saja.`
+				}
 			>
 				<div className="overflow-x-auto">
 					<Table>
@@ -254,6 +277,7 @@ export function ProviderSection({ data }: { data: Dashboard }) {
 								<TableHead>Status</TableHead>
 								<TableHead className="text-right">Model aktif</TableHead>
 								<TableHead className="hidden lg:table-cell">Key</TableHead>
+								{isAdapter(data) && <TableHead>Aksi</TableHead>}
 							</TableRow>
 						</TableHeader>
 						<TableBody>
@@ -269,22 +293,61 @@ export function ProviderSection({ data }: { data: Dashboard }) {
 										{provider.baseUrl}
 									</TableCell>
 									<TableCell>
-										<Badge variant={provider.active ? "default" : "outline"}>
-											{provider.active ? "Aktif" : "Nonaktif"}
+										<Badge
+											variant={
+												provider.status === "proven_upstream"
+													? "default"
+													: provider.status === "waiting_provider_key"
+														? "outline"
+														: "secondary"
+											}
+										>
+											{isAdapter(data)
+												? providerStatusLabel(provider.status)
+												: provider.active
+													? "Aktif"
+													: "Nonaktif"}
 										</Badge>
+										{isAdapter(data) && (
+											<span className="block text-xs text-muted-foreground">
+												prioritas {provider.priority}
+												{provider.note ? ` · ${provider.note}` : ""}
+											</span>
+										)}
 									</TableCell>
 									<TableCell className="text-right">
 										{fmtNum(provider.activeModels)}
 									</TableCell>
 									<TableCell className="hidden lg:table-cell">
 										{provider.keyHint || "-"}
+										{isAdapter(data) && (
+											<span className="block text-xs text-muted-foreground">
+												{provider.keyConfigured ? "terisi" : "belum diset"}
+											</span>
+										)}
 									</TableCell>
+									{isAdapter(data) && (
+										<TableCell>
+											<ProviderActions
+												provider={provider}
+												enabled={isAdapter(data)}
+											/>
+										</TableCell>
+									)}
 								</TableRow>
 							))}
 						</TableBody>
 					</Table>
 				</div>
 			</SectionCard>
+			{isAdapter(data) && data.excludedProviders.length > 0 && (
+				<p className="text-sm text-muted-foreground">
+					Sengaja tidak dipakai:{" "}
+					{data.excludedProviders
+						.map((item) => `${item.slug} (${item.reason})`)
+						.join("; ")}
+				</p>
+			)}
 		</div>
 	);
 }
@@ -395,6 +458,7 @@ export function TiketSection({ data }: { data: Dashboard }) {
 									Prioritas
 								</TableHead>
 								<TableHead className="hidden lg:table-cell">Dibuat</TableHead>
+								{isAdapter(data) && <TableHead>Aksi</TableHead>}
 							</TableRow>
 						</TableHeader>
 						<TableBody>
@@ -415,6 +479,14 @@ export function TiketSection({ data }: { data: Dashboard }) {
 									<TableCell className="hidden whitespace-nowrap lg:table-cell">
 										{fmtDate(ticket.createdAt)}
 									</TableCell>
+									{isAdapter(data) && (
+										<TableCell>
+											<TicketActions
+												ticket={ticket}
+												enabled={isAdapter(data)}
+											/>
+										</TableCell>
+									)}
 								</TableRow>
 							))}
 						</TableBody>
@@ -434,6 +506,7 @@ export function MarketingSection({ data }: { data: Dashboard }) {
 	const marketing = data.marketing;
 	return (
 		<div className="flex flex-col gap-4">
+			<MarketingActions data={data} />
 			<div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
 				<StatCard
 					label="Kupon"
@@ -445,7 +518,12 @@ export function MarketingSection({ data }: { data: Dashboard }) {
 				/>
 				<StatCard
 					label="Afiliasi"
-					value={fmtNum(marketing?.affiliates.total ?? 0)}
+					value={
+						isAdapter(data)
+							? "Belum dibangun"
+							: fmtNum(marketing?.affiliates.total ?? 0)
+					}
+					hint={isAdapter(data) ? "di adapter" : undefined}
 				/>
 				<StatCard
 					label="Komisi afiliasi"
@@ -464,12 +542,21 @@ export function MarketingSection({ data }: { data: Dashboard }) {
 								<TableHead className="hidden sm:table-cell">
 									Kedaluwarsa
 								</TableHead>
+								{isAdapter(data) && <TableHead>Aksi</TableHead>}
 							</TableRow>
 						</TableHeader>
 						<TableBody>
 							{(marketing?.coupons ?? []).map((coupon) => (
 								<TableRow key={coupon.code}>
-									<TableCell className="font-medium">{coupon.code}</TableCell>
+									<TableCell className="font-medium">
+										{coupon.code}
+										<span className="block text-xs font-normal text-muted-foreground">
+											saldo {fmtIdr(coupon.value)}
+											{coupon.maxRedemptions
+												? ` · maks ${fmtNum(coupon.maxRedemptions)}`
+												: ""}
+										</span>
+									</TableCell>
 									<TableCell>
 										<Badge variant={coupon.active ? "default" : "outline"}>
 											{coupon.active ? "Aktif" : "Nonaktif"}
@@ -481,6 +568,15 @@ export function MarketingSection({ data }: { data: Dashboard }) {
 									<TableCell className="hidden whitespace-nowrap sm:table-cell">
 										{fmtDate(coupon.expiresAt)}
 									</TableCell>
+									{isAdapter(data) && (
+										<TableCell>
+											<CouponToggle
+												code={coupon.code}
+												active={coupon.active}
+												enabled={isAdapter(data)}
+											/>
+										</TableCell>
+									)}
 								</TableRow>
 							))}
 						</TableBody>
@@ -501,9 +597,16 @@ export function MarketingSection({ data }: { data: Dashboard }) {
 								<p className="min-w-0 truncate text-sm font-medium">
 									{item.title || "-"}
 								</p>
-								<Badge variant={item.active ? "default" : "outline"}>
-									{item.active ? "Aktif" : "Nonaktif"}
-								</Badge>
+								<span className="flex items-center gap-2">
+									<Badge variant={item.active ? "default" : "outline"}>
+										{item.active ? "Aktif" : "Nonaktif"}
+									</Badge>
+									<AnnouncementToggle
+										id={item.id}
+										active={item.active}
+										enabled={isAdapter(data)}
+									/>
+								</span>
 							</div>
 							<p className="text-xs text-muted-foreground">
 								{fmtDate(item.createdAt)}
@@ -574,6 +677,50 @@ export function SystemLogsSection({ data }: { data: Dashboard }) {
 					</Table>
 				</div>
 			</SectionCard>
+			{data.security && (
+				<SectionCard
+					title="Keamanan adapter"
+					description={`Rate limit per IP/key, honeypot terisolasi, dan log serangan adapter. ${fmtNum(data.security.eventsTotal)} kejadian tercatat, ${fmtNum(data.security.blockedIps.length)} IP sedang diblokir sementara.`}
+				>
+					<div className="flex flex-col gap-3 p-4 sm:p-6">
+						<div className="flex flex-wrap gap-1.5">
+							{Object.entries(data.security.byType).map(([type, count]) => (
+								<Badge key={type} variant="secondary">
+									{type}: {fmtNum(count)}
+								</Badge>
+							))}
+							{data.security.eventsTotal === 0 && (
+								<span className="text-sm text-muted-foreground">
+									Belum ada kejadian keamanan tercatat.
+								</span>
+							)}
+						</div>
+						<p className="text-xs text-muted-foreground">
+							Batas IP {fmtNum(data.security.config.ipPerMinute)}/menit,
+							kegagalan login maks{" "}
+							{fmtNum(data.security.config.authFailuresPer10m)}/10 menit,
+							kegagalan token admin maks{" "}
+							{fmtNum(data.security.config.adminFailuresPer10m)}/10 menit,
+							blokir {fmtNum(data.security.config.blockMinutes)} menit.
+							Honeypot: {data.security.honeypotPaths.join(", ")}.
+						</p>
+						{data.security.recent.slice(0, 20).map((event) => (
+							<div
+								key={event.id}
+								className="flex flex-wrap items-center justify-between gap-2 text-sm"
+							>
+								<span className="min-w-0 break-all">
+									<Badge variant="outline">{event.type}</Badge> {event.method}{" "}
+									{event.path}
+								</span>
+								<span className="text-xs text-muted-foreground">
+									{event.ip} · {fmtDate(event.createdAt)}
+								</span>
+							</div>
+						))}
+					</div>
+				</SectionCard>
+			)}
 		</div>
 	);
 }
@@ -639,8 +786,8 @@ export function PengaturanSistemSection({ data }: { data: Dashboard }) {
 	return (
 		<div className="flex flex-col gap-4">
 			<p className="text-sm text-muted-foreground">
-				Tampilan read-only. Mengubah pengaturan tetap di dashboard SumoRouter,
-				kredensial hanya hint ter-mask.
+				Tampilan legacy SumoRouter baca-saja selama masa pindah. Pengaturan yang
+				berlaku untuk dashboard dan saldo ada di adapter.
 			</p>
 			<div className="grid gap-4 xl:grid-cols-2">
 				<SettingsCard title="Metode login">

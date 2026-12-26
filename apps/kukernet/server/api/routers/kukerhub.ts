@@ -3,6 +3,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/server/db";
 import {
+	kukerhubAbuseLogs,
 	kukerhubCustomers,
 	kukerhubDomains,
 	kukerhubInvoices,
@@ -12,6 +13,13 @@ import {
 	kukerhubServices,
 	kukerhubTickets,
 } from "@/server/db/schema";
+import { logAbuse, rateLimitAllow } from "@/server/utils/kukerhub-abuse";
+import { summarizeServiceMetering } from "@/server/utils/kukerhub-metering";
+import {
+	kukernetComposeAdapter,
+	provisioningStatus,
+} from "@/server/utils/kukerhub-provisioning";
+import { checkDomainAvailability } from "@/server/utils/kukerhub-rdap";
 import {
 	createSumopodPayment,
 	getSumopodPaymentConfig,
@@ -57,49 +65,71 @@ export const kukerhubRouter = createTRPCRouter({
 			},
 			providerConfigured: Boolean(process.env.KUKERHUB_PROVIDER_URL),
 			registrarConfigured: Boolean(process.env.KUKERHUB_REGISTRAR_URL),
+			// Cek domain RDAP jalan tanpa akun registrar; pembelian belum tersambung.
+			rdapCheckConnected: true,
+			domainPurchaseConnected: false,
+			provisioning: {
+				adapter: kukernetComposeAdapter.name,
+				...provisioningStatus(kukernetComposeAdapter),
+				health: await kukernetComposeAdapter.health(),
+			},
 		};
 	}),
 
 	dashboard: ownerProcedure.query(async ({ ctx }) => {
 		const org = ctx.session.activeOrganizationId;
-		const [customers, plans, services, domains, invoices, metering, tickets] =
-			await Promise.all([
-				db
-					.select()
-					.from(kukerhubCustomers)
-					.where(eq(kukerhubCustomers.organizationId, org))
-					.orderBy(desc(kukerhubCustomers.createdAt)),
-				db
-					.select()
-					.from(kukerhubPlans)
-					.where(eq(kukerhubPlans.organizationId, org))
-					.orderBy(desc(kukerhubPlans.createdAt)),
-				db
-					.select()
-					.from(kukerhubServices)
-					.where(eq(kukerhubServices.organizationId, org))
-					.orderBy(desc(kukerhubServices.createdAt)),
-				db
-					.select()
-					.from(kukerhubDomains)
-					.where(eq(kukerhubDomains.organizationId, org))
-					.orderBy(desc(kukerhubDomains.createdAt)),
-				db
-					.select()
-					.from(kukerhubInvoices)
-					.where(eq(kukerhubInvoices.organizationId, org))
-					.orderBy(desc(kukerhubInvoices.createdAt)),
-				db
-					.select()
-					.from(kukerhubMetering)
-					.where(eq(kukerhubMetering.organizationId, org))
-					.orderBy(desc(kukerhubMetering.createdAt)),
-				db
-					.select()
-					.from(kukerhubTickets)
-					.where(eq(kukerhubTickets.organizationId, org))
-					.orderBy(desc(kukerhubTickets.createdAt)),
-			]);
+		const [
+			customers,
+			plans,
+			services,
+			domains,
+			invoices,
+			metering,
+			tickets,
+			abuseLogs,
+		] = await Promise.all([
+			db
+				.select()
+				.from(kukerhubCustomers)
+				.where(eq(kukerhubCustomers.organizationId, org))
+				.orderBy(desc(kukerhubCustomers.createdAt)),
+			db
+				.select()
+				.from(kukerhubPlans)
+				.where(eq(kukerhubPlans.organizationId, org))
+				.orderBy(desc(kukerhubPlans.createdAt)),
+			db
+				.select()
+				.from(kukerhubServices)
+				.where(eq(kukerhubServices.organizationId, org))
+				.orderBy(desc(kukerhubServices.createdAt)),
+			db
+				.select()
+				.from(kukerhubDomains)
+				.where(eq(kukerhubDomains.organizationId, org))
+				.orderBy(desc(kukerhubDomains.createdAt)),
+			db
+				.select()
+				.from(kukerhubInvoices)
+				.where(eq(kukerhubInvoices.organizationId, org))
+				.orderBy(desc(kukerhubInvoices.createdAt)),
+			db
+				.select()
+				.from(kukerhubMetering)
+				.where(eq(kukerhubMetering.organizationId, org))
+				.orderBy(desc(kukerhubMetering.createdAt)),
+			db
+				.select()
+				.from(kukerhubTickets)
+				.where(eq(kukerhubTickets.organizationId, org))
+				.orderBy(desc(kukerhubTickets.createdAt)),
+			// Observability serangan endpoint publik, terbaru dulu.
+			db
+				.select()
+				.from(kukerhubAbuseLogs)
+				.orderBy(desc(kukerhubAbuseLogs.createdAt))
+				.limit(50),
+		]);
 		const month = new Date().toISOString().slice(0, 7);
 		return {
 			customers,
@@ -108,7 +138,20 @@ export const kukerhubRouter = createTRPCRouter({
 			domains,
 			invoices,
 			metering,
+			// Agregasi kolektor: total per periode + status kuota vs paket.
+			meteringSummary: services.map((service) =>
+				summarizeServiceMetering(
+					service.id,
+					metering,
+					plans.find((p) => p.id === service.planId) ?? null,
+				),
+			),
 			tickets,
+			abuseLogs,
+			abuseCounts: abuseLogs.reduce<Record<string, number>>((acc, log) => {
+				acc[log.kind] = (acc[log.kind] ?? 0) + 1;
+				return acc;
+			}, {}),
 			stats: {
 				customers: customers.filter((c) => c.status === "active").length,
 				activeServices: services.filter((s) => s.status === "active").length,
@@ -594,5 +637,573 @@ export const kukerhubRouter = createTRPCRouter({
 				)
 				.returning();
 			return row;
+		}),
+
+	// --- CRUD pelengkap: edit/hapus yang sebelumnya belum ada ---
+
+	customerDelete: ownerProcedure
+		.input(idInput)
+		.mutation(async ({ input, ctx }) => {
+			const org = ctx.session.activeOrganizationId;
+			const services = await db
+				.select({ id: kukerhubServices.id })
+				.from(kukerhubServices)
+				.where(
+					and(
+						eq(kukerhubServices.customerId, input.id),
+						eq(kukerhubServices.organizationId, org),
+					),
+				)
+				.limit(1);
+			if (services.length > 0) {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message:
+						"Pelanggan masih punya layanan. Hapus atau pindahkan layanannya dulu, atau nonaktifkan pelanggan ini.",
+				});
+			}
+			await db
+				.delete(kukerhubCustomers)
+				.where(
+					and(
+						eq(kukerhubCustomers.id, input.id),
+						eq(kukerhubCustomers.organizationId, org),
+					),
+				);
+			return { deleted: true as const };
+		}),
+
+	planDelete: ownerProcedure.input(idInput).mutation(async ({ input, ctx }) => {
+		const org = ctx.session.activeOrganizationId;
+		const services = await db
+			.select({ id: kukerhubServices.id })
+			.from(kukerhubServices)
+			.where(
+				and(
+					eq(kukerhubServices.planId, input.id),
+					eq(kukerhubServices.organizationId, org),
+				),
+			)
+			.limit(1);
+		if (services.length > 0) {
+			throw new TRPCError({
+				code: "BAD_REQUEST",
+				message:
+					"Paket masih dipakai layanan. Nonaktifkan paket ini saja, atau pindahkan layanannya dulu.",
+			});
+		}
+		await db
+			.delete(kukerhubPlans)
+			.where(
+				and(
+					eq(kukerhubPlans.id, input.id),
+					eq(kukerhubPlans.organizationId, org),
+				),
+			);
+		return { deleted: true as const };
+	}),
+
+	serviceUpdate: ownerProcedure
+		.input(
+			z.object({
+				id: z.string().min(1),
+				customerId: z.string().min(1),
+				planId: z.string().min(1),
+				label: z.string().min(1),
+				startDate: dateStr,
+				dueDate: dateStr,
+				notes: z.string().optional(),
+			}),
+		)
+		.mutation(async ({ input, ctx }) => {
+			const { id, ...rest } = input;
+			const [row] = await db
+				.update(kukerhubServices)
+				.set({ ...rest, notes: rest.notes ?? null })
+				.where(
+					and(
+						eq(kukerhubServices.id, id),
+						eq(
+							kukerhubServices.organizationId,
+							ctx.session.activeOrganizationId,
+						),
+					),
+				)
+				.returning();
+			if (!row)
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Layanan tidak ditemukan.",
+				});
+			return row;
+		}),
+	serviceDelete: ownerProcedure
+		.input(idInput)
+		.mutation(async ({ input, ctx }) => {
+			const org = ctx.session.activeOrganizationId;
+			const [service] = await db
+				.select()
+				.from(kukerhubServices)
+				.where(
+					and(
+						eq(kukerhubServices.id, input.id),
+						eq(kukerhubServices.organizationId, org),
+					),
+				);
+			if (!service)
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Layanan tidak ditemukan.",
+				});
+			if (service.provisionRef && service.provisionStatus !== "terminated") {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message:
+						"Layanan masih ter-provisioning. Terminate dulu container-nya, baru hapus catatan layanan.",
+				});
+			}
+			await db
+				.delete(kukerhubServices)
+				.where(
+					and(
+						eq(kukerhubServices.id, input.id),
+						eq(kukerhubServices.organizationId, org),
+					),
+				);
+			return { deleted: true as const };
+		}),
+
+	domainUpdate: ownerProcedure
+		.input(
+			z.object({
+				id: z.string().min(1),
+				domain: z.string().min(3),
+				serviceId: z.string().optional(),
+				expiresAt: dateStr.optional(),
+			}),
+		)
+		.mutation(async ({ input, ctx }) => {
+			const [row] = await db
+				.update(kukerhubDomains)
+				.set({
+					domain: input.domain.trim().toLowerCase(),
+					serviceId: input.serviceId || null,
+					expiresAt: input.expiresAt ?? null,
+				})
+				.where(
+					and(
+						eq(kukerhubDomains.id, input.id),
+						eq(
+							kukerhubDomains.organizationId,
+							ctx.session.activeOrganizationId,
+						),
+					),
+				)
+				.returning();
+			if (!row)
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Domain tidak ditemukan.",
+				});
+			return row;
+		}),
+	domainDelete: ownerProcedure
+		.input(idInput)
+		.mutation(async ({ input, ctx }) => {
+			await db
+				.delete(kukerhubDomains)
+				.where(
+					and(
+						eq(kukerhubDomains.id, input.id),
+						eq(
+							kukerhubDomains.organizationId,
+							ctx.session.activeOrganizationId,
+						),
+					),
+				);
+			return { deleted: true as const };
+		}),
+
+	// Cek ketersediaan domain lewat RDAP registry asli (server-side).
+	// Pembelian belum tersambung: hasil cek tidak pernah menjanjikan order.
+	domainCheck: ownerProcedure
+		.input(z.object({ domain: z.string().min(3).max(253) }))
+		.mutation(async ({ input, ctx }) => {
+			// RDAP registry tidak boleh dibanjiri dari akun ini: 30 cek/menit.
+			if (!rateLimitAllow(`domaincheck:${ctx.user.id}`, 30, 60_000)) {
+				await logAbuse({
+					kind: "domain_check_rate_limited",
+					detail: `cek domain melebihi 30/menit: ${input.domain.slice(0, 100)}`,
+				});
+				throw new TRPCError({
+					code: "TOO_MANY_REQUESTS",
+					message: "Terlalu banyak cek domain. Tunggu semenit lalu coba lagi.",
+				});
+			}
+			try {
+				return await checkDomainAvailability(input.domain);
+			} catch (error) {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message: error instanceof Error ? error.message : "Cek RDAP gagal.",
+				});
+			}
+		}),
+	domainCheckSaved: ownerProcedure
+		.input(idInput)
+		.mutation(async ({ input, ctx }) => {
+			const org = ctx.session.activeOrganizationId;
+			const [saved] = await db
+				.select()
+				.from(kukerhubDomains)
+				.where(
+					and(
+						eq(kukerhubDomains.id, input.id),
+						eq(kukerhubDomains.organizationId, org),
+					),
+				);
+			if (!saved)
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Domain tidak ditemukan.",
+				});
+			let result: Awaited<ReturnType<typeof checkDomainAvailability>>;
+			try {
+				result = await checkDomainAvailability(saved.domain);
+			} catch (error) {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message: error instanceof Error ? error.message : "Cek RDAP gagal.",
+				});
+			}
+			const [row] = await db
+				.update(kukerhubDomains)
+				.set({
+					registrar: result.registrar,
+					rdapStatus: result.status.join(", ") || null,
+					lastCheckedAt: result.checkedAt,
+					expiresAt:
+						saved.expiresAt ??
+						(result.expiresAt ? result.expiresAt.slice(0, 10) : null),
+				})
+				.where(
+					and(
+						eq(kukerhubDomains.id, input.id),
+						eq(kukerhubDomains.organizationId, org),
+					),
+				)
+				.returning();
+			return { result, domain: row };
+		}),
+
+	invoiceUpdate: ownerProcedure
+		.input(
+			z.object({
+				id: z.string().min(1),
+				amountRupiah: z.number().int().min(0),
+				dueDate: dateStr,
+				notes: z.string().optional(),
+			}),
+		)
+		.mutation(async ({ input, ctx }) => {
+			const org = ctx.session.activeOrganizationId;
+			const [existing] = await db
+				.select()
+				.from(kukerhubInvoices)
+				.where(
+					and(
+						eq(kukerhubInvoices.id, input.id),
+						eq(kukerhubInvoices.organizationId, org),
+					),
+				);
+			if (!existing)
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Tagihan tidak ditemukan.",
+				});
+			if (existing.status === "paid") {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message:
+						"Tagihan sudah lunas, tidak bisa diubah. Batalkan lunas dulu bila memang salah catat.",
+				});
+			}
+			const [row] = await db
+				.update(kukerhubInvoices)
+				.set({
+					amountRupiah: input.amountRupiah,
+					dueDate: input.dueDate,
+					notes: input.notes ?? null,
+				})
+				.where(
+					and(
+						eq(kukerhubInvoices.id, input.id),
+						eq(kukerhubInvoices.organizationId, org),
+					),
+				)
+				.returning();
+			return row;
+		}),
+	invoiceDelete: ownerProcedure
+		.input(idInput)
+		.mutation(async ({ input, ctx }) => {
+			const org = ctx.session.activeOrganizationId;
+			const [existing] = await db
+				.select()
+				.from(kukerhubInvoices)
+				.where(
+					and(
+						eq(kukerhubInvoices.id, input.id),
+						eq(kukerhubInvoices.organizationId, org),
+					),
+				);
+			if (!existing)
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Tagihan tidak ditemukan.",
+				});
+			if (existing.status === "paid") {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message: "Tagihan lunas tidak bisa dihapus, itu catatan pendapatan.",
+				});
+			}
+			await db
+				.delete(kukerhubInvoices)
+				.where(
+					and(
+						eq(kukerhubInvoices.id, input.id),
+						eq(kukerhubInvoices.organizationId, org),
+					),
+				);
+			return { deleted: true as const };
+		}),
+
+	meteringUpdate: ownerProcedure
+		.input(
+			z.object({
+				id: z.string().min(1),
+				period: z.string().regex(/^\d{4}-\d{2}$/),
+				bandwidthGb: z.number().int().min(0),
+				storageGb: z.number().int().min(0),
+				cpuPercent: z.number().int().min(0).max(1000),
+			}),
+		)
+		.mutation(async ({ input, ctx }) => {
+			const { id, ...rest } = input;
+			const [row] = await db
+				.update(kukerhubMetering)
+				.set(rest)
+				.where(
+					and(
+						eq(kukerhubMetering.id, id),
+						eq(
+							kukerhubMetering.organizationId,
+							ctx.session.activeOrganizationId,
+						),
+					),
+				)
+				.returning();
+			if (!row)
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Catatan pemakaian tidak ditemukan.",
+				});
+			return row;
+		}),
+	meteringDelete: ownerProcedure
+		.input(idInput)
+		.mutation(async ({ input, ctx }) => {
+			await db
+				.delete(kukerhubMetering)
+				.where(
+					and(
+						eq(kukerhubMetering.id, input.id),
+						eq(
+							kukerhubMetering.organizationId,
+							ctx.session.activeOrganizationId,
+						),
+					),
+				);
+			return { deleted: true as const };
+		}),
+
+	ticketUpdate: ownerProcedure
+		.input(
+			z.object({
+				id: z.string().min(1),
+				subject: z.string().min(1),
+				body: z.string().optional(),
+				customerId: z.string().optional(),
+			}),
+		)
+		.mutation(async ({ input, ctx }) => {
+			const [row] = await db
+				.update(kukerhubTickets)
+				.set({
+					subject: input.subject,
+					body: input.body ?? null,
+					customerId: input.customerId || null,
+				})
+				.where(
+					and(
+						eq(kukerhubTickets.id, input.id),
+						eq(
+							kukerhubTickets.organizationId,
+							ctx.session.activeOrganizationId,
+						),
+					),
+				)
+				.returning();
+			if (!row)
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Tiket tidak ditemukan.",
+				});
+			return row;
+		}),
+	ticketDelete: ownerProcedure
+		.input(idInput)
+		.mutation(async ({ input, ctx }) => {
+			await db
+				.delete(kukerhubTickets)
+				.where(
+					and(
+						eq(kukerhubTickets.id, input.id),
+						eq(
+							kukerhubTickets.organizationId,
+							ctx.session.activeOrganizationId,
+						),
+					),
+				);
+			return { deleted: true as const };
+		}),
+
+	// --- Provisioning: container KukerNet untuk layanan KukerHub ---
+
+	serviceProvision: ownerProcedure
+		.input(
+			idInput.extend({
+				action: z.enum(["create", "suspend", "unsuspend", "terminate"]),
+				image: z.string().max(200).optional(),
+			}),
+		)
+		.mutation(async ({ input, ctx }) => {
+			const org = ctx.session.activeOrganizationId;
+			const [service] = await db
+				.select()
+				.from(kukerhubServices)
+				.where(
+					and(
+						eq(kukerhubServices.id, input.id),
+						eq(kukerhubServices.organizationId, org),
+					),
+				);
+			if (!service)
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Layanan tidak ditemukan.",
+				});
+			const save = async (values: {
+				provisionStatus: string;
+				provisionRef?: string | null;
+				provisionNote: string;
+				provisionedAt?: string | null;
+				status?: string;
+			}) => {
+				const [row] = await db
+					.update(kukerhubServices)
+					.set(values)
+					.where(
+						and(
+							eq(kukerhubServices.id, input.id),
+							eq(kukerhubServices.organizationId, org),
+						),
+					)
+					.returning();
+				return row;
+			};
+			try {
+				if (input.action === "create") {
+					if (
+						service.provisionRef &&
+						service.provisionStatus !== "terminated"
+					) {
+						throw new TRPCError({
+							code: "BAD_REQUEST",
+							message:
+								"Layanan sudah ter-provisioning. Terminate dulu bila mau membuat ulang.",
+						});
+					}
+					const result = await kukernetComposeAdapter.create({
+						organizationId: org,
+						userId: ctx.user.id,
+						serviceId: service.id,
+						label: service.label,
+						image: input.image,
+					});
+					const row = await save({
+						provisionStatus: "provisioned",
+						provisionRef: result.ref,
+						provisionNote: result.note,
+						provisionedAt: new Date().toISOString(),
+						status: "active",
+					});
+					return { ok: true as const, service: row, note: result.note };
+				}
+				if (!service.provisionRef) {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message: "Layanan belum ter-provisioning, buat container-nya dulu.",
+					});
+				}
+				if (input.action === "suspend") {
+					const result = await kukernetComposeAdapter.suspend(
+						service.provisionRef,
+					);
+					const row = await save({
+						provisionStatus: "suspended",
+						provisionNote: result.note,
+						status: "suspended",
+					});
+					return { ok: true as const, service: row, note: result.note };
+				}
+				if (input.action === "unsuspend") {
+					const result = await kukernetComposeAdapter.unsuspend(
+						service.provisionRef,
+					);
+					const row = await save({
+						provisionStatus: "provisioned",
+						provisionNote: result.note,
+						status: "active",
+					});
+					return { ok: true as const, service: row, note: result.note };
+				}
+				const result = await kukernetComposeAdapter.terminate(
+					service.provisionRef,
+				);
+				const row = await save({
+					provisionStatus: "terminated",
+					provisionRef: null,
+					provisionNote: result.note,
+					status: "stopped",
+				});
+				return { ok: true as const, service: row, note: result.note };
+			} catch (error) {
+				if (error instanceof TRPCError) throw error;
+				const note =
+					error instanceof Error ? error.message : "Provisioning gagal.";
+				const ref =
+					(error as { ref?: string } | null)?.ref ?? service.provisionRef;
+				const row = await save({
+					provisionStatus: "error",
+					provisionRef: ref,
+					provisionNote: note,
+					...(input.action === "create"
+						? { provisionedAt: new Date().toISOString() }
+						: {}),
+				});
+				return { ok: false as const, service: row, note };
+			}
 		}),
 });

@@ -3,8 +3,11 @@ import { nanoid } from "nanoid";
 import { organization } from "./account";
 import { encryptedText } from "./utils";
 
-// Konfigurasi Admin API KukerKey per organisasi. Kunci terenkripsi at-rest
-// (AES-256-GCM pola encryptedText) dan tidak pernah dikembalikan ke client.
+// Konfigurasi KukerKey per organisasi. Sumber utama adalah adapter router
+// sendiri (URL + token admin adapter); adminApiKey adalah kunci Admin API
+// SumoRouter legacy yang hanya dipakai baca-saja selama masa pindah.
+// Semua kunci terenkripsi at-rest (AES-256-GCM pola encryptedText) dan tidak
+// pernah dikembalikan ke client.
 export const kukerkeyAdminConfig = pgTable(
 	"kukerkey_admin_config",
 	{
@@ -16,6 +19,8 @@ export const kukerkeyAdminConfig = pgTable(
 			.notNull()
 			.references(() => organization.id, { onDelete: "cascade" }),
 		adminApiKey: encryptedText("adminApiKey"),
+		adapterUrl: text("adapterUrl"),
+		adapterToken: encryptedText("adapterToken"),
 		createdAt: text("createdAt")
 			.notNull()
 			.$defaultFn(() => new Date().toISOString()),

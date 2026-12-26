@@ -164,3 +164,19 @@ Integrations konten statis lengkap. Halaman tanpa data dibuat kerangka
 jujur bertanda belum tersambung: Kuota Gratis, Monitor Model,
 Playground. Tidak ada data palsu. Belum deploy dan belum push,
 menunggu perintah Ranupane.
+
+## Arah baru 26 Desember 2026: adapter sendiri
+
+Ranupane memutuskan tanpa ketergantungan dashboard dan saldo ke
+SumoRouter. Dashboard KukerKey di KukerNet membaca dan menulis ke adapter
+router sendiri (foundation `kukernet-business-foundation`, dokumen
+`docs/dashboard-adapter-sendiri.md`): user, saldo, ledger, paket, kuota
+gratis, harga jual markup sendiri, kupon, pengumuman, tiket, pembayaran,
+log, analytics, monitor, playground, audit, keamanan. Sumopod hanya satu
+upstream model lewat AxonHub plus provider lain yang disiapkan dari daftar
+`/providers` KukerKey (11 provider; Experiential dan lainnya menunggu key
+provider, tidak diklaim tersambung). QRIS Sumopod tetap pembayaran.
+Admin API SumoRouter hanya fallback baca-saja berlabel legacy dan sumber
+katalog modal saat sinkron. BazaarLink tanpa persetujuan tertulis resale
+dan gemini-app2api dilarang. Belum deploy; gerbang server tujuan ada di
+dokumen foundation tersebut.

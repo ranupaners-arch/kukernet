@@ -3,10 +3,12 @@ import { kukerkeyAdminConfig } from "@kukernet/server/db/schema";
 import { eq } from "drizzle-orm";
 import { maskSecret } from "./sumopod-payment";
 
-// Konfigurasi Admin API KukerKey. Kunci dibaca dari database dulu (form
-// Pengaturan owner, terenkripsi at-rest), fallback env KUKERKEY_ADMIN_API_KEY.
-// URL Admin API tetap dari env/default. Kunci tidak pernah dilog atau
-// dikembalikan ke client, hanya status termasking.
+// Konfigurasi KukerKey. Sumber utama dashboard adalah adapter router sendiri
+// (URL + token admin adapter, token terenkripsi at-rest, fallback env
+// KUKERKEY_ADAPTER_URL / KUKERKEY_ADAPTER_TOKEN). Admin API SumoRouter hanya
+// fallback baca-saja berlabel legacy selama masa pindah dan sumber katalog
+// modal saat sinkron harga; tidak ada tulis dashboard/saldo ke SumoRouter.
+// Kunci tidak pernah dilog atau dikembalikan ke client, hanya status masking.
 
 export type KukerKeyAdminConfig = {
 	configured: boolean;
@@ -16,34 +18,61 @@ export type KukerKeyAdminConfig = {
 	adminApiKeyMasked: string | null;
 };
 
-type Resolved = KukerKeyAdminConfig & { adminApiKey: string };
+export type KukerKeyAdapterConfig = {
+	configured: boolean;
+	baseUrl: string;
+	baseUrlHost: string;
+	source: "database" | "env" | "none";
+	tokenMasked: string | null;
+};
+
+type ResolvedLegacy = KukerKeyAdminConfig & { adminApiKey: string };
+type ResolvedAdapter = KukerKeyAdapterConfig & { token: string };
 
 const env = (name: string) => process.env[name]?.trim() || "";
 
-const build = (input: {
+const hostOf = (baseUrl: string) => {
+	try {
+		return new URL(baseUrl).host;
+	} catch {
+		return baseUrl;
+	}
+};
+
+const buildLegacy = (input: {
 	adminApiKey: string;
-	source: Resolved["source"];
-}): Resolved => {
+	source: ResolvedLegacy["source"];
+}): ResolvedLegacy => {
 	const baseUrl = (
 		env("KUKERKEY_ADMIN_API_URL") || "https://api.kukerjain.dev/api/admin"
 	).replace(/\/+$/, "");
-	let baseUrlHost = baseUrl;
-	try {
-		baseUrlHost = new URL(baseUrl).host;
-	} catch {}
 	return {
 		configured: Boolean(input.adminApiKey),
 		baseUrl,
-		baseUrlHost,
+		baseUrlHost: hostOf(baseUrl),
 		source: input.source,
 		adminApiKeyMasked: maskSecret(input.adminApiKey),
 		adminApiKey: input.adminApiKey,
 	};
 };
 
-export const resolveKukerKeyAdminConfig = async (
-	organizationId?: string,
-): Promise<Resolved> => {
+const buildAdapter = (input: {
+	baseUrl: string;
+	token: string;
+	source: ResolvedAdapter["source"];
+}): ResolvedAdapter => {
+	const baseUrl = input.baseUrl.replace(/\/+$/, "");
+	return {
+		configured: Boolean(baseUrl && input.token),
+		baseUrl,
+		baseUrlHost: baseUrl ? hostOf(baseUrl) : "",
+		source: input.source,
+		tokenMasked: maskSecret(input.token),
+		token: input.token,
+	};
+};
+
+async function configRow(organizationId?: string) {
 	try {
 		const rows = organizationId
 			? await db
@@ -52,15 +81,22 @@ export const resolveKukerKeyAdminConfig = async (
 					.where(eq(kukerkeyAdminConfig.organizationId, organizationId))
 					.limit(1)
 			: await db.select().from(kukerkeyAdminConfig).limit(1);
-		const row = rows[0];
-		if (row?.adminApiKey) {
-			return build({ adminApiKey: row.adminApiKey, source: "database" });
-		}
+		return rows[0] ?? null;
 	} catch {
-		// Tabel belum termigrasi dsb: fallback env, jangan jatuhkan halaman.
+		// Tabel/kolom belum termigrasi dsb: fallback env, jangan jatuhkan halaman.
+		return null;
+	}
+}
+
+export const resolveKukerKeyAdminConfig = async (
+	organizationId?: string,
+): Promise<ResolvedLegacy> => {
+	const row = await configRow(organizationId);
+	if (row?.adminApiKey) {
+		return buildLegacy({ adminApiKey: row.adminApiKey, source: "database" });
 	}
 	const adminApiKey = env("KUKERKEY_ADMIN_API_KEY");
-	return build({ adminApiKey, source: adminApiKey ? "env" : "none" });
+	return buildLegacy({ adminApiKey, source: adminApiKey ? "env" : "none" });
 };
 
 export const getKukerKeyAdminConfig = async (
@@ -70,3 +106,90 @@ export const getKukerKeyAdminConfig = async (
 		await resolveKukerKeyAdminConfig(organizationId);
 	return pub;
 };
+
+export const resolveKukerKeyAdapterConfig = async (
+	organizationId?: string,
+): Promise<ResolvedAdapter> => {
+	const row = await configRow(organizationId);
+	if (row?.adapterUrl && row?.adapterToken) {
+		return buildAdapter({
+			baseUrl: row.adapterUrl,
+			token: row.adapterToken,
+			source: "database",
+		});
+	}
+	const baseUrl = env("KUKERKEY_ADAPTER_URL");
+	const token = env("KUKERKEY_ADAPTER_TOKEN");
+	if (baseUrl && token) {
+		return buildAdapter({ baseUrl, token, source: "env" });
+	}
+	// URL dari form tanpa token (atau sebaliknya) tetap ditampilkan host-nya
+	// supaya owner tahu bagian mana yang kurang, tapi belum configured.
+	return buildAdapter({
+		baseUrl: row?.adapterUrl || baseUrl,
+		token: row?.adapterToken || token,
+		source: row?.adapterUrl || row?.adapterToken ? "database" : "none",
+	});
+};
+
+export const getKukerKeyAdapterConfig = async (
+	organizationId?: string,
+): Promise<KukerKeyAdapterConfig> => {
+	const { token: _token, ...pub } =
+		await resolveKukerKeyAdapterConfig(organizationId);
+	return pub;
+};
+
+export class KukerKeyAdapterError extends Error {
+	status: number;
+	constructor(status: number, message: string) {
+		super(message);
+		this.status = status;
+	}
+}
+
+// Panggilan server-side ke admin API adapter. Token tidak pernah ke browser.
+export async function adapterRequest<T>(
+	organizationId: string,
+	actorEmail: string,
+	method: string,
+	path: string,
+	body?: unknown,
+): Promise<T> {
+	const adapter = await resolveKukerKeyAdapterConfig(organizationId);
+	if (!adapter.configured) {
+		throw new KukerKeyAdapterError(
+			503,
+			"Adapter KukerKey belum dikonfigurasi. Isi URL dan token admin adapter di Pengaturan KukerKey.",
+		);
+	}
+	let response: Response;
+	try {
+		response = await fetch(`${adapter.baseUrl}${path}`, {
+			method,
+			headers: {
+				Authorization: `Bearer ${adapter.token}`,
+				"content-type": "application/json",
+				"x-admin-actor": actorEmail,
+			},
+			body: body == null ? undefined : JSON.stringify(body),
+			signal: AbortSignal.timeout(method === "GET" ? 15_000 : 130_000),
+		});
+	} catch {
+		throw new KukerKeyAdapterError(
+			502,
+			`Adapter KukerKey tidak bisa dihubungi di ${adapter.baseUrlHost}`,
+		);
+	}
+	const data = (await response.json().catch(() => ({}))) as {
+		error?: { message?: string };
+	};
+	if (!response.ok) {
+		throw new KukerKeyAdapterError(
+			response.status,
+			data.error?.message ||
+				`Adapter KukerKey menjawab HTTP ${response.status} untuk ${path}`,
+		);
+	}
+	return data as T;
+}

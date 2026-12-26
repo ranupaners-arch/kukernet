@@ -1583,6 +1583,27 @@
       "when": 1798168076246,
       "tag": "0225_kukerkey_admin_config",
       "breakpoints": true
+    },
+    {
+      "idx": 226,
+      "version": "7",
+      "when": 1798273115975,
+      "tag": "0226_kukerhub_rdap_provisioning",
+      "breakpoints": true
+    },
+    {
+      "idx": 227,
+      "version": "7",
+      "when": 1798273269549,
+      "tag": "0227_kukerkey_adapter_config",
+      "breakpoints": true
+    },
+    {
+      "idx": 228,
+      "version": "7",
+      "when": 1798273578239,
+      "tag": "0228_kukerhub_abuse_log",
+      "breakpoints": true
     }
   ]
 }

@@ -1,10 +1,15 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { db } from "@kukernet/server/db";
+import { sendExpoPushSafe } from "@kukernet/server/utils/notifications/expo-push";
 import { eq } from "drizzle-orm";
 import { kukerhubInvoices, kukerhubPaymentEvents } from "@/server/db/schema";
 import { sendJson } from "../../http";
+import {
+	clientIp,
+	logAbuseFromRequest,
+	rateLimitAllow,
+} from "../../utils/kukerhub-abuse";
 import { verifySumopodWebhook } from "../../utils/sumopod-payment";
-import { sendExpoPushSafe } from "@kukernet/server/utils/notifications/expo-push";
 
 // Webhook Sumopod Managed Payment. Tanpa login; tanda tangan Svix/token
 // wajib valid sebelum apa pun diubah. Idempotent per event.
@@ -20,6 +25,18 @@ export default async function handler(
 	req: IncomingMessage,
 	res: ServerResponse,
 ) {
+	// Rate limit per IP sebelum kerja apa pun: webhook asli Sumopod jauh di
+	// bawah 60/menit, banjir di atas itu dicatat sebagai penyalahgunaan.
+	if (!rateLimitAllow(`webhook:${clientIp(req)}`, 60, 60_000)) {
+		await logAbuseFromRequest(
+			req,
+			"webhook_rate_limited",
+			"lebih dari 60 webhook/menit dari IP ini",
+		);
+		res.setHeader("Retry-After", "60");
+		sendJson(res, 429, { ok: false, error: "rate_limited" });
+		return;
+	}
 	if (req.method !== "POST") {
 		res.setHeader("Allow", ["POST"]);
 		sendJson(res, 405, { ok: false, error: "method_not_allowed" });
@@ -32,11 +49,21 @@ export default async function handler(
 		if (size <= MAX_BODY_SIZE) chunks.push(chunk as Buffer);
 	}
 	if (size > MAX_BODY_SIZE) {
+		await logAbuseFromRequest(
+			req,
+			"webhook_bad_request",
+			"body webhook terlalu besar",
+		);
 		sendJson(res, 413, { ok: false, error: "body_too_large" });
 		return;
 	}
 	const rawBody = Buffer.concat(chunks).toString("utf8");
 	if (!(await verifySumopodWebhook(rawBody, req.headers))) {
+		await logAbuseFromRequest(
+			req,
+			"webhook_invalid_signature",
+			"tanda tangan webhook tidak valid",
+		);
 		sendJson(res, 401, { ok: false, error: "invalid_signature" });
 		return;
 	}
@@ -47,6 +74,11 @@ export default async function handler(
 	try {
 		event = JSON.parse(rawBody);
 	} catch {
+		await logAbuseFromRequest(
+			req,
+			"webhook_bad_request",
+			"body webhook bukan JSON valid",
+		);
 		sendJson(res, 400, { ok: false, error: "invalid_json" });
 		return;
 	}

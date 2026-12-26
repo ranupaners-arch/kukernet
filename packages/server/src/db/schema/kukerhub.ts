@@ -55,6 +55,12 @@ export const kukerhubServices = pgTable("kukerhub_service", {
 	startDate: text("startDate").notNull(),
 	dueDate: text("dueDate").notNull(),
 	notes: text("notes"),
+	// Provisioning KukerNet: none | provisioned | suspended | terminated | error.
+	// provisionRef adalah composeId KukerNet yang dikelola untuk layanan ini.
+	provisionStatus: text("provisionStatus").notNull().default("none"),
+	provisionRef: text("provisionRef"),
+	provisionNote: text("provisionNote"),
+	provisionedAt: text("provisionedAt"),
 	createdAt: created(),
 });
 
@@ -67,6 +73,10 @@ export const kukerhubDomains = pgTable("kukerhub_domain", {
 	domain: text("domain").notNull(),
 	status: text("status").notNull().default("active"),
 	expiresAt: text("expiresAt"),
+	// Hasil cek RDAP terakhir (registrar asli dari registry, bukan pembelian).
+	registrar: text("registrar"),
+	rdapStatus: text("rdapStatus"),
+	lastCheckedAt: text("lastCheckedAt"),
 	createdAt: created(),
 });
 
@@ -131,6 +141,20 @@ export const kukerhubTickets = pgTable("kukerhub_ticket", {
 	subject: text("subject").notNull(),
 	body: text("body"),
 	status: text("status").notNull().default("open"),
+	createdAt: created(),
+});
+
+// Log penyalahgunaan endpoint publik KukerHub (webhook, honeypot, rate limit).
+// Tanpa organisasi karena penyerang belum tentu pelanggan; tanpa body/secret,
+// hanya metadata serangan untuk observability di section Pengaturan.
+export const kukerhubAbuseLogs = pgTable("kukerhub_abuse_log", {
+	id: id(),
+	kind: text("kind").notNull(),
+	ip: text("ip"),
+	path: text("path"),
+	method: text("method"),
+	userAgent: text("userAgent"),
+	detail: text("detail"),
 	createdAt: created(),
 });
 
