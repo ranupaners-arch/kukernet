@@ -1,6 +1,6 @@
 # KukerNet
 
-Dashboard server dan bisnis Kukerverse: deploy aplikasi, database, domain, SSL, backup, dan monitoring, plus KukerKey dan KukerHub di dalamnya.
+Mengelola server, deploy aplikasi, domain, database, backup, dan dashboard bisnis internal.
 
 ## Instal di server
 
