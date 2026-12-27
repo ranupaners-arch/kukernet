@@ -169,7 +169,12 @@ export function DataTable<TData, TValue>({
 				</Table>
 
 				{data && data?.length > 0 && (
-					<div className="flex items-center justify-end space-x-2 py-4">
+					<div className="flex flex-wrap items-center justify-between gap-2 py-4">
+						<p className="text-sm text-muted-foreground">
+							Halaman {table.getState().pagination.pageIndex + 1} dari{" "}
+							{Math.max(1, table.getPageCount())} ·{" "}
+							{table.getFilteredRowModel().rows.length} data
+						</p>
 						<div className="space-x-2 flex flex-wrap">
 							<Button
 								variant="outline"
@@ -177,7 +182,7 @@ export function DataTable<TData, TValue>({
 								onClick={() => table.previousPage()}
 								disabled={!table.getCanPreviousPage()}
 							>
-								Previous
+								Sebelumnya
 							</Button>
 							<Button
 								variant="outline"
@@ -185,7 +190,7 @@ export function DataTable<TData, TValue>({
 								onClick={() => table.nextPage()}
 								disabled={!table.getCanNextPage()}
 							>
-								Next
+								Berikutnya
 							</Button>
 						</div>
 					</div>

@@ -1,6 +1,18 @@
-import { Gauge, Globe, QrCode, Receipt, Server } from "lucide-react";
+import {
+	Gauge,
+	Globe,
+	LayoutGrid,
+	LifeBuoy,
+	type LucideIcon,
+	Package,
+	QrCode,
+	Receipt,
+	Server,
+	Users,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { KukerFrame } from "~/components/dashboard/kuker-frame";
+import { KukerError } from "~/components/dashboard/kuker-shared-ui";
 import { KukerPageSkeleton } from "~/components/dashboard/kuker-skeleton";
 import {
 	type KukerTabItem,
@@ -37,6 +49,63 @@ import {
 	MeteringSection,
 } from "./kukerhub-services";
 import type { ConfirmRequest } from "./kukerhub-shared";
+
+const SECTION_META: Record<
+	KukerHubSection,
+	{
+		icon: LucideIcon;
+		description: string;
+		skeleton: "ringkasan" | "tabel" | "kartu" | "form";
+	}
+> = {
+	ringkasan: {
+		icon: LayoutGrid,
+		description: "Pelanggan, layanan, tagihan, dan aktivitas terbaru.",
+		skeleton: "ringkasan",
+	},
+	pelanggan: {
+		icon: Users,
+		description: "Akun pelanggan, metode login, sesi, dan kebijakan.",
+		skeleton: "tabel",
+	},
+	support: {
+		icon: LifeBuoy,
+		description: "Tiket bantuan dari pelanggan.",
+		skeleton: "tabel",
+	},
+	layanan: {
+		icon: Server,
+		description: "Layanan pelanggan dan container-nya.",
+		skeleton: "tabel",
+	},
+	paket: {
+		icon: Package,
+		description:
+			"Paket yang dijual ke pelanggan. Harga diubah di katalog KukerHub, bukan dari sini.",
+		skeleton: "kartu",
+	},
+	domain: {
+		icon: Globe,
+		description:
+			"Domain tercatat dan cek RDAP. Domain diubah pelanggan di dashboard-nya.",
+		skeleton: "tabel",
+	},
+	tagihan: {
+		icon: Receipt,
+		description: "Tagihan pelanggan dan perpanjangan layanan.",
+		skeleton: "tabel",
+	},
+	"kuota-metering": {
+		icon: Gauge,
+		description: "Kuota dan pemakaian per layanan.",
+		skeleton: "kartu",
+	},
+	pengaturan: {
+		icon: QrCode,
+		description: "Koneksi QRIS dan status sambungan.",
+		skeleton: "form",
+	},
+};
 
 // Bar tab untuk section yang digabung jadi satu item sidebar:
 // Layanan (Domain, Kuota) dan Tagihan (QRIS).
@@ -84,6 +153,7 @@ export function ShowKukerHub({
 		staleTime: 30_000,
 	});
 	const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
+	const [confirmPending, setConfirmPending] = useState(false);
 	useEffect(() => {
 		document.title = `KukerHub · ${kukerHubSectionLabel(section)} · KukerNet`;
 	}, [section]);
@@ -91,8 +161,9 @@ export function ShowKukerHub({
 	const tabs = kukerHubTabBar(section);
 	const frame = (body: React.ReactNode) => (
 		<KukerFrame
-			icon={Server}
+			icon={SECTION_META[section].icon}
 			title={kukerHubSectionLabel(section)}
+			description={SECTION_META[section].description}
 			tabs={tabs ? <KukerTabs items={tabs} /> : undefined}
 		>
 			{body}
@@ -100,12 +171,25 @@ export function ShowKukerHub({
 	);
 
 	if (dash.isLoading || summary.isLoading)
-		return frame(<KukerPageSkeleton label="KukerHub" />);
+		return frame(
+			<KukerPageSkeleton
+				label={kukerHubSectionLabel(section)}
+				variant={SECTION_META[section].skeleton}
+			/>,
+		);
 	if (dash.error || !dash.data || !summary.data)
 		return frame(
-			<p className="text-sm text-destructive">
-				KukerHub belum bisa dimuat. {dash.error?.message ?? ""}
-			</p>,
+			<KukerError
+				message={
+					dash.error?.message ??
+					summary.error?.message ??
+					"KukerHub belum bisa dimuat."
+				}
+				onRetry={() => {
+					dash.refetch();
+					summary.refetch();
+				}}
+			/>,
 		);
 	const d = dash.data;
 	const s = summary.data;
@@ -115,7 +199,7 @@ export function ShowKukerHub({
 			{section === "ringkasan" ? (
 				<RingkasanSection d={d} s={s} />
 			) : section === "pelanggan" ? (
-				<PelangganSection d={d} />
+				<PelangganSection d={d} askConfirm={setConfirm} />
 			) : section === "paket" ? (
 				<PaketSection d={d} />
 			) : section === "layanan" ? (
@@ -127,19 +211,21 @@ export function ShowKukerHub({
 			) : section === "kuota-metering" ? (
 				<MeteringSection d={d} />
 			) : section === "support" ? (
-				<SupportSection d={d} />
+				<SupportSection d={d} askConfirm={setConfirm} />
 			) : (
 				<PengaturanSection d={d} s={s} askConfirm={setConfirm} />
 			)}
 			<AlertDialog
 				open={confirm !== null}
 				onOpenChange={(open) => {
-					if (!open) setConfirm(null);
+					if (!open && !confirmPending) setConfirm(null);
 				}}
 			>
 				<AlertDialogContent>
 					<AlertDialogHeader>
-						<AlertDialogTitle>{confirm?.title}</AlertDialogTitle>
+						<AlertDialogTitle className="break-words">
+							{confirm?.title}
+						</AlertDialogTitle>
 						<AlertDialogDescription>
 							{confirm?.description}
 						</AlertDialogDescription>

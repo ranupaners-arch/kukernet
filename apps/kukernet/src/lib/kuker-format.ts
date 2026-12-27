@@ -55,10 +55,43 @@ export const fmtIdr = (value: number) => {
 	return `Rp${numFmt.format(rounded === 0 ? 0 : rounded)}`;
 };
 
-export const fmtIdrPrecise = (value: number) =>
-	Math.abs(value) >= 0.00005 && Math.abs(value) < 1
-		? `Rp${value.toLocaleString("id-ID", { maximumFractionDigits: 4 })}`
-		: fmtIdr(value);
+// Uang kecil tidak dibulatkan menyesatkan: -0,32 tampil "-Rp0,32",
+// bukan "Rp0". Nilai < Rp100 yang tidak bulat tampil 2 desimal.
+export const fmtIdrPrecise = (value: number) => {
+	const abs = Math.abs(value);
+	if (abs >= 0.00005 && abs < 1) {
+		return `${value < 0 ? "-" : ""}Rp${abs.toLocaleString("id-ID", {
+			minimumFractionDigits: 2,
+			maximumFractionDigits: 4,
+		})}`;
+	}
+	if (abs < 100 && !Number.isInteger(value)) {
+		return `${value < 0 ? "-" : ""}Rp${abs.toLocaleString("id-ID", {
+			minimumFractionDigits: 2,
+			maximumFractionDigits: 2,
+		})}`;
+	}
+	return value < 0 ? `-${fmtIdr(abs)}` : fmtIdr(value);
+};
+
+// Periode metering "2026-12" -> "Des 2026".
+const periodFmt = new Intl.DateTimeFormat("id-ID", {
+	month: "short",
+	year: "numeric",
+	timeZone: "Asia/Jakarta",
+});
+export const fmtPeriod = (value: string | null | undefined) => {
+	if (!value) return "-";
+	const match = /^(\d{4})-(\d{2})$/.exec(value);
+	if (!match) return value;
+	return periodFmt.format(
+		new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, 15)),
+	);
+};
+
+// Metering tidak dibulatkan hilang: 0,4 GB tetap "0,4".
+export const fmtGb = (value: number) =>
+	value.toLocaleString("id-ID", { maximumFractionDigits: 2 });
 
 const parse = (value: string | null | undefined) => {
 	if (!value) return null;

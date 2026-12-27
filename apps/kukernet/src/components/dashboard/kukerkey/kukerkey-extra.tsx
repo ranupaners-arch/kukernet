@@ -8,6 +8,14 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import type { AppRouter } from "@/server/api/root";
+import {
+	KukerEmpty,
+	KukerError,
+	KukerPagination,
+	KukerSearch,
+	KukerStatusBadge,
+	paginate,
+} from "~/components/dashboard/kuker-shared-ui";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -17,7 +25,6 @@ import {
 	CardHeader,
 	CardTitle,
 } from "~/components/ui/card";
-import { Input } from "~/components/ui/input";
 import { Separator } from "~/components/ui/separator";
 import {
 	Table,
@@ -68,11 +75,7 @@ export function StatusDot({
 
 export function PartError({ message }: { message?: string }) {
 	if (!message) return null;
-	return (
-		<p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-			{message}
-		</p>
-	);
+	return <KukerError message={message} />;
 }
 
 export function StatCard({
@@ -87,13 +90,13 @@ export function StatCard({
 	icon?: LucideIcon;
 }) {
 	return (
-		<Card className="min-w-0">
-			<CardContent className="p-5">
+		<Card className="h-full min-w-0">
+			<CardContent className="flex h-full flex-col p-5">
 				<p className="flex items-start gap-1.5 text-xs uppercase leading-snug tracking-wider text-muted-foreground">
 					{Icon && <Icon className="mt-0.5 size-3.5 shrink-0" />}
 					<span className="min-w-0 break-words">{label}</span>
 				</p>
-				<p className="mt-1 break-words text-2xl font-semibold tracking-tight sm:text-3xl">
+				<p className="mt-1 whitespace-nowrap text-xl font-semibold tracking-tight tabular-nums min-[400px]:text-2xl sm:text-3xl">
 					{value}
 				</p>
 				{hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
@@ -135,34 +138,49 @@ export function PaketSection({ data }: { data: Dashboard }) {
 				</div>
 			)}
 			<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-				{(data.packages ?? []).map((pkg) => (
-					<Card key={pkg.id}>
-						<CardContent className="flex flex-col gap-2 p-4 sm:p-5">
-							<div className="flex items-center justify-between gap-2">
-								<p className="font-semibold">{pkg.name}</p>
-								<Badge variant={pkg.active ? "default" : "outline"}>
-									{pkg.active ? "Aktif" : "Nonaktif"}
-								</Badge>
-							</div>
-							<p className="text-sm text-muted-foreground">{pkg.description}</p>
-							<p className="text-2xl font-semibold tracking-tight">
-								{fmtIdr(pkg.priceIdr)}
-							</p>
-							<p className="text-xs text-muted-foreground">
-								{fmtNum(pkg.tokens)} token · {fmtNum(pkg.validDays)} hari ·
-								terjual {fmtNum(pkg.sold)} · pemegang aktif{" "}
-								{fmtNum(pkg.activeHolders)}
-							</p>
-							<p className="break-all text-xs text-muted-foreground">
-								Model: {pkg.models.join(", ") || "-"}
-							</p>
-							<PackageForm pkg={pkg} enabled={isAdapter(data)} />
-						</CardContent>
-					</Card>
-				))}
+				{[...(data.packages ?? [])]
+					.sort((a, b) => a.priceIdr - b.priceIdr)
+					.map((pkg) => (
+						<Card key={pkg.id}>
+							<CardContent className="flex flex-col gap-2 p-4 sm:p-5">
+								<div className="flex items-center justify-between gap-2">
+									<p className="font-semibold">{pkg.name}</p>
+									<Badge
+										variant={pkg.active ? "green" : "blank"}
+										className="h-auto min-h-5 px-2 py-0.5"
+									>
+										{pkg.active ? "Aktif" : "Nonaktif"}
+									</Badge>
+								</div>
+								{pkg.description ? (
+									<p className="text-sm text-muted-foreground">
+										{pkg.description}
+									</p>
+								) : null}
+								<p className="text-2xl font-semibold tracking-tight">
+									{fmtIdr(pkg.priceIdr)}
+								</p>
+								<p className="text-xs text-muted-foreground">
+									{fmtNum(pkg.tokens)} token · {fmtNum(pkg.validDays)} hari ·
+									terjual {fmtNum(pkg.sold)} · pemegang aktif{" "}
+									{fmtNum(pkg.activeHolders)}
+								</p>
+								<p
+									className="break-all text-xs text-muted-foreground"
+									title={pkg.models.join(", ")}
+								>
+									Model: {pkg.models.join(", ") || "-"}
+								</p>
+								<PackageForm pkg={pkg} enabled={isAdapter(data)} />
+							</CardContent>
+						</Card>
+					))}
 			</div>
 			{(data.packages?.length ?? 0) === 0 && (
-				<p className="text-sm text-muted-foreground">Belum ada paket.</p>
+				<KukerEmpty
+					text="Belum ada paket token."
+					hint="Buat paket pertama dengan tombol Paket baru."
+				/>
 			)}
 		</div>
 	);
@@ -170,6 +188,7 @@ export function PaketSection({ data }: { data: Dashboard }) {
 
 export function VirtualKeysSection({ data }: { data: Dashboard }) {
 	const [query, setQuery] = useState("");
+	const [page, setPage] = useState(1);
 	const keys = (data.virtualKeys ?? []).filter((key) => {
 		const q = query.trim().toLowerCase();
 		if (!q) return true;
@@ -177,17 +196,23 @@ export function VirtualKeysSection({ data }: { data: Dashboard }) {
 			.toLowerCase()
 			.includes(q);
 	});
+	const keyPage = paginate(keys, page, 20);
 	return (
 		<div className="flex flex-col gap-4">
 			<PartError message={data.errors.virtualKeys} />
 			<SectionCard
-				title="Virtual Keys"
+				title="Kunci Virtual"
+				description="Hanya untuk dilihat di sini. Pelanggan membuat dan mencabut kuncinya sendiri di dashboard KukerKey."
 				search={
-					<Input
-						className="mt-2 max-w-sm"
-						placeholder="Cari nama key atau pemilik"
+					<KukerSearch
+						className="mt-2"
+						placeholder="Cari nama kunci atau pemilik"
+						label="Cari kunci virtual"
 						value={query}
-						onChange={(e) => setQuery(e.target.value)}
+						onChange={(v) => {
+							setQuery(v);
+							setPage(1);
+						}}
 					/>
 				}
 			>
@@ -208,7 +233,7 @@ export function VirtualKeysSection({ data }: { data: Dashboard }) {
 							</TableRow>
 						</TableHeader>
 						<TableBody>
-							{keys.map((key) => (
+							{keyPage.rows.map((key) => (
 								<TableRow key={key.id}>
 									<TableCell className="max-w-44 font-medium">
 										<span className="block truncate">{key.name || "-"}</span>
@@ -223,15 +248,15 @@ export function VirtualKeysSection({ data }: { data: Dashboard }) {
 										{key.ownerName || key.ownerEmail || "-"}
 									</TableCell>
 									<TableCell>
-										<Badge variant="secondary">{key.status || "-"}</Badge>
+										<KukerStatusBadge status={key.status || "-"} />
 									</TableCell>
 									<TableCell className="whitespace-nowrap text-right">
-										{fmtIdr(key.usageIdr)}
+										{fmtIdrPrecise(key.usageIdr)}
 									</TableCell>
 									<TableCell className="hidden whitespace-nowrap text-right sm:table-cell">
-										{key.creditLimitIdr > 0
+										{key.creditLimitIdr != null && key.creditLimitIdr > 0
 											? fmtIdr(key.creditLimitIdr)
-											: "Tanpa limit"}
+											: "Tanpa limit tercatat"}
 									</TableCell>
 									<TableCell className="hidden whitespace-nowrap lg:table-cell">
 										{fmtDate(key.lastUsedAt)}
@@ -241,6 +266,21 @@ export function VirtualKeysSection({ data }: { data: Dashboard }) {
 						</TableBody>
 					</Table>
 				</div>
+				{keys.length === 0 ? (
+					<KukerEmpty
+						text={
+							query
+								? "Tidak ada kunci cocok dengan pencarian."
+								: "Belum ada kunci virtual."
+						}
+					/>
+				) : null}
+				<KukerPagination
+					page={keyPage.page}
+					total={keys.length}
+					pageSize={20}
+					onPage={setPage}
+				/>
 			</SectionCard>
 		</div>
 	);
@@ -293,12 +333,12 @@ export function ProviderSection({ data }: { data: Dashboard }) {
 									<p className="pl-4 text-xs text-muted-foreground">
 										{fmtNum(provider.activeModels)} model aktif · key{" "}
 										{provider.keyConfigured ? "terisi" : "belum diset"}
-										{checked ? ` · terakhir dicek ${fmtDate(checked)}` : ""}
+										{checked ? ` · request terakhir ${fmtDate(checked)}` : ""}
 									</p>
 								</div>
 								<Badge
 									className="shrink-0 self-start sm:self-center"
-									variant={proven ? "default" : "outline"}
+									variant={proven ? "green" : "blank"}
 								>
 									{isAdapter(data)
 										? providerStatusLabel(provider.status)
@@ -320,12 +360,16 @@ export function ProviderSection({ data }: { data: Dashboard }) {
 				</div>
 			</SectionCard>
 			{isAdapter(data) && data.excludedProviders.length > 0 && (
-				<p className="text-sm text-muted-foreground">
-					Tidak dipakai:{" "}
-					{data.excludedProviders
-						.map((item) => `${item.slug} (${item.reason})`)
-						.join("; ")}
-				</p>
+				<SectionCard title="Provider tidak dipakai">
+					<div className="flex flex-col divide-y">
+						{data.excludedProviders.map((item) => (
+							<p key={item.slug} className="p-4 text-sm">
+								<span className="font-medium">{item.slug}</span>{" "}
+								<span className="text-muted-foreground">{item.reason}</span>
+							</p>
+						))}
+					</div>
+				</SectionCard>
 			)}
 		</div>
 	);
@@ -338,13 +382,25 @@ export function RequestLogsSection({ data }: { data: Dashboard }) {
 	const sukses = all.filter((l) => l.statusCode >= 200 && l.statusCode < 300);
 	const error = all.filter((l) => !(l.statusCode >= 200 && l.statusCode < 300));
 	const base = tab === "sukses" ? sukses : tab === "error" ? error : all;
+	const [page, setPage] = useState(1);
+	const sourceLabel = (source: string) =>
+		source === "balance"
+			? "Saldo"
+			: source === "free_quota"
+				? "Kuota gratis"
+				: source === "free_model"
+					? "Model gratis"
+					: source === "playground"
+						? "Playground"
+						: source;
 	const logs = base.filter((log) => {
 		const q = query.trim().toLowerCase();
 		if (!q) return true;
-		return `${log.model} ${log.provider} ${log.userEmail} ${log.statusCode}`
+		return `${log.model} ${sourceLabel(log.provider)}${log.keyName ? ` kunci ${log.keyName}` : ""} ${log.userEmail} ${log.statusCode}`
 			.toLowerCase()
 			.includes(q);
 	});
+	const logPage = paginate(logs, page, 20);
 	const fmtLatency = (ms: number) =>
 		ms <= 0
 			? "-"
@@ -355,7 +411,7 @@ export function RequestLogsSection({ data }: { data: Dashboard }) {
 		<div className="flex flex-col gap-4">
 			<PartError message={data.errors.logs} />
 			<div className="flex flex-wrap items-center gap-3">
-				<div className="flex rounded-md border p-0.5">
+				<div className="flex rounded-lg bg-muted p-1">
 					{(
 						[
 							["semua", `Semua (${all.length})`],
@@ -366,21 +422,31 @@ export function RequestLogsSection({ data }: { data: Dashboard }) {
 						<button
 							key={key}
 							type="button"
-							onClick={() => setTab(key)}
-							className={`rounded px-3 py-1.5 text-sm font-medium ${tab === key ? "bg-muted" : "text-muted-foreground"}`}
+							onClick={() => {
+								setTab(key);
+								setPage(1);
+							}}
+							aria-pressed={tab === key}
+							className={`min-h-11 rounded-md px-3 py-1.5 text-sm font-medium sm:min-h-9 ${tab === key ? "bg-background shadow-sm" : "text-muted-foreground"}`}
 						>
 							{label}
 						</button>
 					))}
 				</div>
-				<Input
-					className="max-w-sm"
-					placeholder="Cari model, provider, user, status"
+				<KukerSearch
+					placeholder="Cari model, sumber, pengguna, status"
+					label="Cari log request"
 					value={query}
-					onChange={(e) => setQuery(e.target.value)}
+					onChange={(v) => {
+						setQuery(v);
+						setPage(1);
+					}}
 				/>
 			</div>
-			<SectionCard title="Request Logs">
+			<SectionCard
+				title="Log Request"
+				description={`Menampilkan ${fmtNum(logs.length)} dari ${fmtNum(all.length)} log terakhir yang diambil.`}
+			>
 				<div className="overflow-x-auto">
 					<Table>
 						<TableHeader>
@@ -389,13 +455,13 @@ export function RequestLogsSection({ data }: { data: Dashboard }) {
 								<TableHead>Model</TableHead>
 								<TableHead className="hidden md:table-cell">User</TableHead>
 								<TableHead className="text-right">Latensi</TableHead>
-								<TableHead className="text-right">Revenue</TableHead>
-								<TableHead className="text-right">Profit</TableHead>
+								<TableHead className="text-right">Pendapatan</TableHead>
+								<TableHead className="text-right">Margin</TableHead>
 								<TableHead>Status</TableHead>
 							</TableRow>
 						</TableHeader>
 						<TableBody>
-							{logs.map((log) => {
+							{logPage.rows.map((log) => {
 								const profit = log.revenueIdr - log.costIdr;
 								const ok = log.statusCode >= 200 && log.statusCode < 300;
 								return (
@@ -408,7 +474,8 @@ export function RequestLogsSection({ data }: { data: Dashboard }) {
 												{log.model}
 											</span>
 											<span className="block truncate text-xs font-normal text-muted-foreground">
-												{log.provider}
+												{sourceLabel(log.provider)}
+												{log.keyName ? ` · kunci ${log.keyName}` : ""}
 												{log.errorType ? ` · ${log.errorType}` : ""}
 												<span className="block truncate md:hidden">
 													{log.userEmail}
@@ -431,11 +498,11 @@ export function RequestLogsSection({ data }: { data: Dashboard }) {
 											<span className="block text-xs text-muted-foreground">
 												{log.revenueIdr === 0 && log.costIdr === 0
 													? "Model gratis"
-													: "Pay as you go"}
+													: "Bayar per pemakaian"}
 											</span>
 										</TableCell>
 										<TableCell
-											className={`whitespace-nowrap text-right font-medium ${profit > 0 ? "text-emerald-500" : profit < 0 ? "text-red-500" : ""}`}
+											className={`whitespace-nowrap text-right font-medium ${profit < 0 ? "text-destructive" : ""}`}
 										>
 											{profit < 0 ? "-" : ""}
 											{fmtIdrPrecise(Math.abs(profit))}
@@ -455,11 +522,15 @@ export function RequestLogsSection({ data }: { data: Dashboard }) {
 						</TableBody>
 					</Table>
 				</div>
-				{logs.length === 0 && (
-					<p className="p-4 text-sm text-muted-foreground">
-						Tidak ada request.
-					</p>
-				)}
+				{logs.length === 0 ? (
+					<KukerEmpty text="Tidak ada request cocok." />
+				) : null}
+				<KukerPagination
+					page={logPage.page}
+					total={logs.length}
+					pageSize={20}
+					onPage={setPage}
+				/>
 			</SectionCard>
 		</div>
 	);
@@ -469,7 +540,7 @@ export function TiketSection({ data }: { data: Dashboard }) {
 	return (
 		<div className="flex flex-col gap-4">
 			<PartError message={data.errors.tickets} />
-			<SectionCard title="Tiket Support">
+			<SectionCard title="Tiket Bantuan">
 				<div className="overflow-x-auto">
 					<Table>
 						<TableHeader>
@@ -494,10 +565,17 @@ export function TiketSection({ data }: { data: Dashboard }) {
 										{ticket.email || "-"}
 									</TableCell>
 									<TableCell>
-										<Badge variant="secondary">{ticket.status || "-"}</Badge>
+										<KukerStatusBadge status={ticket.status || "-"} />
 									</TableCell>
 									<TableCell className="hidden sm:table-cell">
-										{ticket.priority || "-"}
+										{ticket.priority === "high"
+											? "Tinggi"
+											: ticket.priority === "low"
+												? "Rendah"
+												: ticket.priority === "normal" ||
+														ticket.priority === "medium"
+													? "Sedang"
+													: ticket.priority || "-"}
 									</TableCell>
 									<TableCell className="hidden whitespace-nowrap lg:table-cell">
 										{fmtDate(ticket.createdAt)}
@@ -515,9 +593,9 @@ export function TiketSection({ data }: { data: Dashboard }) {
 						</TableBody>
 					</Table>
 				</div>
-				{(data.tickets?.items.length ?? 0) === 0 && (
-					<p className="p-4 text-sm text-muted-foreground">Belum ada tiket.</p>
-				)}
+				{(data.tickets?.items.length ?? 0) === 0 ? (
+					<KukerEmpty text="Belum ada tiket bantuan." />
+				) : null}
 			</SectionCard>
 		</div>
 	);
@@ -563,7 +641,7 @@ export function MarketingSection({
 				{show("afiliasi") && (
 					<StatCard
 						icon={Users}
-						label="Afiliasi"
+						label="Pengguna afiliasi"
 						value={fmtNum(marketing?.affiliates.total ?? 0)}
 						hint={`${fmtNum(marketing?.affiliates.clicks ?? 0)} klik · ${fmtNum(marketing?.affiliates.registrants ?? 0)} daftar`}
 					/>
@@ -573,7 +651,7 @@ export function MarketingSection({
 						icon={CircleDollarSign}
 						label="Komisi afiliasi"
 						value={fmtIdr(marketing?.affiliates.commissionIdr ?? 0)}
-						hint={`Pending ${fmtIdr(marketing?.affiliates.pendingIdr ?? 0)} · cair ${fmtIdr(marketing?.affiliates.paidIdr ?? 0)}`}
+						hint={`Menunggu ${fmtIdr(marketing?.affiliates.pendingIdr ?? 0)} · cair ${fmtIdr(marketing?.affiliates.paidIdr ?? 0)}`}
 					/>
 				)}
 			</div>
@@ -610,11 +688,7 @@ export function MarketingSection({
 						{(marketing?.affiliates.items ?? []).every(
 							(a) =>
 								a.clicks === 0 && a.registrants === 0 && a.pendingIdr === 0,
-						) && (
-							<p className="p-4 text-sm text-muted-foreground">
-								Belum ada aktivitas afiliasi.
-							</p>
-						)}
+						) && <KukerEmpty text="Belum ada aktivitas afiliasi." />}
 					</div>
 				</SectionCard>
 			)}
@@ -646,7 +720,10 @@ export function MarketingSection({
 											</span>
 										</TableCell>
 										<TableCell>
-											<Badge variant={coupon.active ? "default" : "outline"}>
+											<Badge
+												variant={coupon.active ? "green" : "blank"}
+												className="h-auto min-h-5 px-2 py-0.5"
+											>
 												{coupon.active ? "Aktif" : "Nonaktif"}
 											</Badge>
 										</TableCell>
@@ -670,11 +747,12 @@ export function MarketingSection({
 							</TableBody>
 						</Table>
 					</div>
-					{(marketing?.coupons.length ?? 0) === 0 && (
-						<p className="p-4 text-sm text-muted-foreground">
-							Belum ada kupon.
-						</p>
-					)}
+					{(marketing?.coupons.length ?? 0) === 0 ? (
+						<KukerEmpty
+							text="Belum ada kupon."
+							hint="Buat kupon pertama dengan tombol Kupon baru di atas."
+						/>
+					) : null}
 				</SectionCard>
 			)}
 			{show("pengumuman") && (
@@ -688,7 +766,10 @@ export function MarketingSection({
 										{item.title || "-"}
 									</p>
 									<span className="flex items-center gap-2">
-										<Badge variant={item.active ? "default" : "outline"}>
+										<Badge
+											variant={item.active ? "green" : "blank"}
+											className="h-auto min-h-5 px-2 py-0.5"
+										>
 											{item.active ? "Aktif" : "Nonaktif"}
 										</Badge>
 										<AnnouncementToggle
@@ -703,11 +784,12 @@ export function MarketingSection({
 								</p>
 							</div>
 						))}
-						{(marketing?.announcements.length ?? 0) === 0 && (
-							<p className="text-sm text-muted-foreground">
-								Belum ada pengumuman.
-							</p>
-						)}
+						{(marketing?.announcements.length ?? 0) === 0 ? (
+							<KukerEmpty
+								text="Belum ada pengumuman."
+								hint="Buat pengumuman pertama dengan tombol Pengumuman baru di atas."
+							/>
+						) : null}
 					</div>
 				</SectionCard>
 			)}
@@ -717,22 +799,31 @@ export function MarketingSection({
 
 export function SystemLogsSection({ data }: { data: Dashboard }) {
 	const [query, setQuery] = useState("");
+	const [page, setPage] = useState(1);
 	const audit = (data.audit ?? []).filter((row) => {
 		const q = query.trim().toLowerCase();
 		if (!q) return true;
-		return `${row.action} ${row.actorEmail}`.toLowerCase().includes(q);
+		return `${row.action} ${row.actorEmail} ${row.targetType} ${row.detail}`
+			.toLowerCase()
+			.includes(q);
 	});
+	const auditPage = paginate(audit, page, 20);
 	return (
 		<div className="flex flex-col gap-4">
 			<PartError message={data.errors.audit} />
 			<SectionCard
-				title="System Logs"
+				title="Log Sistem"
+				description={`Audit admin, ${fmtNum(audit.length)} baris cocok.`}
 				search={
-					<Input
-						className="mt-2 max-w-sm"
-						placeholder="Cari aksi atau pelaku"
+					<KukerSearch
+						className="mt-2"
+						placeholder="Cari aksi, pelaku, atau target"
+						label="Cari log sistem"
 						value={query}
-						onChange={(e) => setQuery(e.target.value)}
+						onChange={(v) => {
+							setQuery(v);
+							setPage(1);
+						}}
 					/>
 				}
 			>
@@ -747,7 +838,7 @@ export function SystemLogsSection({ data }: { data: Dashboard }) {
 							</TableRow>
 						</TableHeader>
 						<TableBody>
-							{audit.map((row) => (
+							{auditPage.rows.map((row) => (
 								<TableRow key={row.id}>
 									<TableCell className="whitespace-nowrap text-xs">
 										{fmtDate(row.createdAt)}
@@ -766,14 +857,25 @@ export function SystemLogsSection({ data }: { data: Dashboard }) {
 						</TableBody>
 					</Table>
 				</div>
+				{audit.length === 0 ? <KukerEmpty text="Tidak ada log cocok." /> : null}
+				<KukerPagination
+					page={auditPage.page}
+					total={audit.length}
+					pageSize={20}
+					onPage={setPage}
+				/>
 			</SectionCard>
 			{data.security && (
 				<SectionCard title="Keamanan">
 					<div className="flex flex-col gap-3 p-4 sm:p-6">
 						<div className="flex flex-wrap gap-1.5">
 							{Object.entries(data.security.byType).map(([type, count]) => (
-								<Badge key={type} variant="secondary">
-									{type}: {fmtNum(count)}
+								<Badge
+									key={type}
+									variant="blank"
+									className="h-auto min-h-5 px-2 py-0.5"
+								>
+									{type === "honeypot" ? "Jebakan bot" : type}: {fmtNum(count)}
 								</Badge>
 							))}
 							{data.security.eventsTotal === 0 && (
@@ -788,8 +890,8 @@ export function SystemLogsSection({ data }: { data: Dashboard }) {
 							{fmtNum(data.security.config.authFailuresPer10m)}/10 menit,
 							kegagalan token admin maks{" "}
 							{fmtNum(data.security.config.adminFailuresPer10m)}/10 menit,
-							blokir {fmtNum(data.security.config.blockMinutes)} menit.
-							Honeypot: {data.security.honeypotPaths.join(", ")}.
+							blokir {fmtNum(data.security.config.blockMinutes)} menit. Jebakan
+							bot: {data.security.honeypotPaths.length} jalur.
 						</p>
 						{data.security.recent.slice(0, 20).map((event) => (
 							<div
@@ -797,14 +899,33 @@ export function SystemLogsSection({ data }: { data: Dashboard }) {
 								className="flex flex-wrap items-center justify-between gap-2 text-sm"
 							>
 								<span className="min-w-0 break-all">
-									<Badge variant="outline">{event.type}</Badge> {event.method}{" "}
-									{event.path}
+									<Badge
+										variant="yellow"
+										className="h-auto min-h-5 px-2 py-0.5"
+									>
+										{event.type === "honeypot" ? "Jebakan bot" : event.type}
+									</Badge>{" "}
+									{event.method} {event.path}
 								</span>
 								<span className="text-xs text-muted-foreground">
 									{event.ip} · {fmtDate(event.createdAt)}
 								</span>
 							</div>
 						))}
+						{data.security.blockedIps.length > 0 ? (
+							<p className="text-xs text-muted-foreground">
+								IP diblokir:{" "}
+								{data.security.blockedIps
+									.map((b) => `${b.ip} sampai ${fmtDate(b.until)}`)
+									.join("; ")}
+							</p>
+						) : null}
+						{data.security.recent.length > 20 ? (
+							<p className="text-xs text-muted-foreground">
+								Menampilkan 20 kejadian terbaru dari{" "}
+								{fmtNum(data.security.eventsTotal)}.
+							</p>
+						) : null}
 					</div>
 				</SectionCard>
 			)}
@@ -815,22 +936,27 @@ export function SystemLogsSection({ data }: { data: Dashboard }) {
 export function CopyBlock({ text }: { text: string }) {
 	const [copied, setCopied] = useState(false);
 	return (
-		<div className="relative">
-			<pre className="overflow-x-auto rounded-md bg-muted p-3 text-xs leading-5">
+		<div className="min-w-0 max-w-full">
+			<div className="mb-1 flex justify-end">
+				<Button
+					size="sm"
+					variant="outline"
+					className="min-h-11 sm:min-h-9"
+					onClick={async () => {
+						await navigator.clipboard.writeText(text).catch(() => undefined);
+						setCopied(true);
+						setTimeout(() => setCopied(false), 2000);
+					}}
+				>
+					{copied ? "Tersalin" : "Salin"}
+				</Button>
+			</div>
+			<pre className="max-w-full overflow-x-auto rounded-lg bg-muted p-3 font-mono text-xs leading-5">
 				{text}
 			</pre>
-			<Button
-				size="sm"
-				variant="outline"
-				className="absolute right-2 top-2"
-				onClick={async () => {
-					await navigator.clipboard.writeText(text).catch(() => undefined);
-					setCopied(true);
-					setTimeout(() => setCopied(false), 1500);
-				}}
-			>
-				{copied ? "Tersalin" : "Salin"}
-			</Button>
+			<span aria-live="polite" className="sr-only">
+				{copied ? "Tersalin ke papan klip" : ""}
+			</span>
 		</div>
 	);
 }

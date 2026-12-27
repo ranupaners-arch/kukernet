@@ -9,21 +9,21 @@
 export const KUKERKEY_SECTIONS = [
 	{ slug: "ringkasan", label: "Ringkasan" },
 	{ slug: "dokumentasi", label: "Dokumentasi API" },
-	{ slug: "integrasi", label: "Integrations" },
+	{ slug: "integrasi", label: "Integrasi" },
 	{ slug: "playground", label: "Playground" },
 	{ slug: "kuota-gratis", label: "Token gratis" },
 	{ slug: "paket", label: "Paket Token" },
-	{ slug: "user", label: "Users" },
-	{ slug: "virtual-keys", label: "Virtual Keys" },
+	{ slug: "user", label: "Pengguna" },
+	{ slug: "virtual-keys", label: "Kunci Virtual" },
 	{ slug: "model-provider", label: "Kelola Model" },
 	{ slug: "provider", label: "Kelola Provider" },
 	{ slug: "monitor", label: "Monitor Model" },
 	{ slug: "pembayaran", label: "Pembayaran" },
 	{ slug: "usage-margin", label: "Pemakaian dan Margin" },
-	{ slug: "request-logs", label: "Request Logs" },
-	{ slug: "tiket", label: "Tiket Support" },
+	{ slug: "request-logs", label: "Log Request" },
+	{ slug: "tiket", label: "Tiket Bantuan" },
 	{ slug: "marketing", label: "Marketing" },
-	{ slug: "system-logs", label: "System Logs" },
+	{ slug: "system-logs", label: "Log Sistem" },
 	// Slug lama: isinya pengaturan umum + payment provider, jadi tab
 	// Umum/Payment provider di item Pengaturan.
 	{ slug: "pengaturan-sistem", label: "Pengaturan" },
@@ -40,7 +40,7 @@ export const KUKERHUB_SECTIONS = [
 	{ slug: "domain", label: "Domain" },
 	{ slug: "tagihan", label: "Tagihan" },
 	{ slug: "kuota-metering", label: "Kuota dan Pemakaian" },
-	{ slug: "support", label: "Support" },
+	{ slug: "support", label: "Bantuan" },
 	{ slug: "pengaturan", label: "QRIS" },
 ] as const;
 

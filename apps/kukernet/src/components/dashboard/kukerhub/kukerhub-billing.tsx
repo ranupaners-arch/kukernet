@@ -1,5 +1,10 @@
 import { useState } from "react";
 import { toast } from "sonner";
+import {
+	KukerPagination,
+	KukerSearch,
+	paginate,
+} from "~/components/dashboard/kuker-shared-ui";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -12,7 +17,7 @@ import {
 import { Input } from "~/components/ui/input";
 import { Separator } from "~/components/ui/separator";
 import { Textarea } from "~/components/ui/textarea";
-import { fmtDateOnly, fmtIdr } from "~/lib/kuker-format";
+import { fmtDate, fmtDateOnly, fmtIdr, fmtNum } from "~/lib/kuker-format";
 import { api } from "~/utils/api";
 import {
 	type AskConfirm,
@@ -43,22 +48,59 @@ export function TagihanSection({
 	const invoiceStatus = api.kukerhub.invoiceStatus.useMutation(
 		opts("Tagihan ditandai lunas."),
 	);
+	const [query, setQuery] = useState("");
+	const [page, setPage] = useState(1);
+	const [serviceId, setServiceId] = useState("");
+	const [months, setMonths] = useState(1);
+	const filteredInvoices = d.invoices.filter((x) => {
+		const q = query.trim().toLowerCase();
+		return (
+			!q ||
+			`${serviceLabelOf(d, x.serviceId)} ${x.customerEmail ?? ""} ${x.id} ${x.paymentOrderId ?? ""}`
+				.toLowerCase()
+				.includes(q)
+		);
+	});
+	const invoicePage = paginate(filteredInvoices, page, 20);
+	const selectedService =
+		d.services.find((x) => x.id === serviceId) ?? d.services[0];
+	const selectedPlan = selectedService
+		? d.plans.find((pl) => pl.id === selectedService.planId)
+		: undefined;
 	return (
 		<div className="grid gap-4 lg:grid-cols-[1fr_320px]">
 			<Card>
 				<CardHeader>
-					<CardTitle>Tagihan ({d.invoices.length})</CardTitle>
+					<CardTitle>Tagihan ({fmtNum(d.invoices.length)})</CardTitle>
 					<CardDescription>
 						{s.payment.configured
-							? `QRIS ${s.payment.environment} tersambung.`
+							? s.payment.environment === "sandbox"
+								? "QRIS sandbox (uji, tanpa uang asli) tersambung."
+								: "QRIS live tersambung."
 							: "QRIS belum dikonfigurasi, pembayaran manual. Isi kunci di tab QRIS."}
 					</CardDescription>
+					<KukerSearch
+						value={query}
+						onChange={(v) => {
+							setQuery(v);
+							setPage(1);
+						}}
+						placeholder="Cari layanan, pelanggan, atau nomor tagihan"
+						label="Cari tagihan"
+						className="mt-2"
+					/>
 				</CardHeader>
 				<CardContent>
-					{d.invoices.length === 0 ? (
-						<Empty text="Belum ada tagihan." />
+					{filteredInvoices.length === 0 ? (
+						<Empty
+							text={
+								query
+									? "Tidak ada tagihan cocok dengan pencarian."
+									: "Belum ada tagihan."
+							}
+						/>
 					) : (
-						d.invoices.map((x) => (
+						invoicePage.rows.map((x) => (
 							<div key={x.id} className="border-b py-3 last:border-0">
 								<div className="flex flex-wrap items-center justify-between gap-2">
 									<div className="min-w-0">
@@ -108,6 +150,12 @@ export function TagihanSection({
 							</div>
 						))
 					)}
+					<KukerPagination
+						page={invoicePage.page}
+						total={filteredInvoices.length}
+						pageSize={20}
+						onPage={setPage}
+					/>
 				</CardContent>
 			</Card>
 			<Card>
@@ -119,15 +167,27 @@ export function TagihanSection({
 						className="flex flex-col gap-3"
 						onSubmit={(e) => {
 							e.preventDefault();
-							const form = new FormData(e.currentTarget);
-							invoiceCreate.mutate({
-								serviceId: String(form.get("serviceId") ?? ""),
-								months: Number(form.get("months")) || 1,
-							});
+							if (!selectedService) return;
+							invoiceCreate.mutate(
+								{ serviceId: selectedService.id, months },
+								{
+									onSuccess: () => {
+										setMonths(1);
+										e.currentTarget.reset();
+									},
+								},
+							);
 						}}
 					>
 						<Field label="Layanan" required>
-							<select name="serviceId" required className={selectCls}>
+							<select
+								id="perpanjangan-layanan"
+								name="serviceId"
+								required
+								className={selectCls}
+								value={selectedService?.id ?? ""}
+								onChange={(e) => setServiceId(e.target.value)}
+							>
 								{d.services.map((x) => (
 									<option key={x.id} value={x.id}>
 										{x.label} · {customerNameOf(d, x.customerId)}
@@ -163,7 +223,13 @@ export function TagihanSection({
 	);
 }
 
-export function SupportSection({ d }: { d: KukerHubDash }) {
+export function SupportSection({
+	d,
+	askConfirm,
+}: {
+	d: KukerHubDash;
+	askConfirm: AskConfirm;
+}) {
 	const opts = useKukerHubOpts();
 	const ticketStatus = api.kukerhub.ticketStatus.useMutation(
 		opts("Status tiket diperbarui."),
@@ -172,20 +238,50 @@ export function SupportSection({ d }: { d: KukerHubDash }) {
 		opts("Balasan terkirim."),
 	);
 	const [replying, setReplying] = useState<string | null>(null);
+	const [query, setQuery] = useState("");
+	const [page, setPage] = useState(1);
+	const filteredTickets = d.tickets.filter((t) => {
+		const q = query.trim().toLowerCase();
+		return (
+			!q ||
+			`${t.subject} ${customerNameOf(d, t.customerId)} ${t.customerEmail ?? ""}`
+				.toLowerCase()
+				.includes(q)
+		);
+	});
+	const ticketPage = paginate(filteredTickets, page, 20);
 	return (
 		<Card>
 			<CardHeader>
-				<CardTitle>Tiket ({d.tickets.length})</CardTitle>
+				<CardTitle>Tiket ({fmtNum(d.tickets.length)})</CardTitle>
+				<KukerSearch
+					value={query}
+					onChange={(v) => {
+						setQuery(v);
+						setPage(1);
+					}}
+					placeholder="Cari subjek atau pelanggan"
+					label="Cari tiket"
+					className="mt-2"
+				/>
 			</CardHeader>
 			<CardContent>
-				{d.tickets.length === 0 ? (
-					<Empty text="Belum ada tiket." />
+				{filteredTickets.length === 0 ? (
+					<Empty
+						text={
+							query
+								? "Tidak ada tiket cocok dengan pencarian."
+								: "Belum ada tiket."
+						}
+					/>
 				) : (
-					d.tickets.map((t) => (
+					ticketPage.rows.map((t) => (
 						<div key={t.id} className="border-b py-3 last:border-0">
 							<div className="flex flex-wrap items-center justify-between gap-2">
 								<div className="min-w-0">
-									<p className="truncate text-sm font-medium">{t.subject}</p>
+									<p className="truncate text-sm font-medium" title={t.subject}>
+										{t.subject}
+									</p>
 									<p className="truncate text-xs text-muted-foreground">
 										{customerNameOf(d, t.customerId)} ·{" "}
 										{fmtDateOnly(t.createdAt)}
@@ -206,11 +302,26 @@ export function SupportSection({ d }: { d: KukerHubDash }) {
 									<Button
 										key={st}
 										size="sm"
-										variant={t.status === st ? "default" : "outline"}
+										variant={t.status === st ? "secondary" : "outline"}
+										aria-pressed={t.status === st}
 										disabled={ticketStatus.isPending}
-										onClick={() =>
-											ticketStatus.mutate({ id: t.id, status: st })
-										}
+										onClick={() => {
+											if (t.status === st) return;
+											const label =
+												st === "open"
+													? "Terbuka"
+													: st === "answered"
+														? "Dijawab"
+														: "Selesai";
+											askConfirm({
+												title: `Ubah status tiket menjadi ${label}?`,
+												description: t.subject,
+												actionLabel: `Jadikan ${label}`,
+												destructive: st === "closed",
+												onConfirm: () =>
+													ticketStatus.mutateAsync({ id: t.id, status: st }),
+											});
+										}}
 									>
 										{st === "open"
 											? "Terbuka"
@@ -256,6 +367,12 @@ export function SupportSection({ d }: { d: KukerHubDash }) {
 						</div>
 					))
 				)}
+				<KukerPagination
+					page={ticketPage.page}
+					total={filteredTickets.length}
+					pageSize={20}
+					onPage={setPage}
+				/>
 			</CardContent>
 		</Card>
 	);
@@ -276,34 +393,36 @@ export function PengaturanSection({
 	const save = api.kukerhub.paymentConfigSave.useMutation({
 		onSuccess: () => {
 			utils.kukerhub.summary.invalidate();
-			setMsg("Tersimpan.");
-			toast.success("Tersimpan.");
+			setMsg("");
+			toast.success("Konfigurasi QRIS tersimpan.");
 		},
 		onError: (e) => {
 			setMsg(e.message);
-			toast.error(e.message);
 		},
 	});
 	const remove = api.kukerhub.paymentConfigDelete.useMutation({
 		onSuccess: () => {
 			utils.kukerhub.summary.invalidate();
-			setMsg("Dihapus.");
-			toast.success("Dihapus.");
+			setMsg("");
+			toast.success("Konfigurasi QRIS dihapus.");
 		},
 		onError: (e) => {
 			setMsg(e.message);
-			toast.error(e.message);
 		},
 	});
 	const rows: Array<[string, boolean, string]> = [
-		["Paymenter", s.paymenterConfigured, ""],
+		[
+			"Paymenter (panel tagihan lama)",
+			s.paymenterConfigured,
+			"Belum dipakai; tagihan berjalan lewat QRIS dan saldo.",
+		],
 		[
 			"QRIS",
 			s.sumopodQrisConfigured,
 			`${s.payment.environment} · secret ${s.payment.webhookSecretConfigured ? "terisi" : "belum diisi"} · token ${s.payment.webhookTokenConfigured ? "terisi" : "belum diisi"}${s.payment.configured ? "" : " · isi kunci di form ini"}`,
 		],
 		[
-			"Provisioning container",
+			"Pembuatan container",
 			s.provisioning.health.connected,
 			s.provisioning.health.note,
 		],
@@ -368,25 +487,27 @@ export function PengaturanSection({
 								/api/webhooks/sumopod.
 							</p>
 						) : null}
-						<Field label="API key">
+						<Field label="Kunci API QRIS">
 							<Input
 								name="apiKey"
 								type="password"
+								enablePasswordGenerator={false}
 								autoComplete="off"
-								aria-label="API key QRIS"
+								aria-label="Kunci API QRIS"
 								placeholder={
 									s.payment.configured
 										? "Sudah terisi, isi untuk mengganti"
-										: "Tempel API key sandbox"
+										: "Tempel kunci API sandbox"
 								}
 							/>
 						</Field>
-						<Field label="Webhook signing secret">
+						<Field label="Rahasia tanda tangan webhook">
 							<Input
 								name="webhookSigningSecret"
 								type="password"
+								enablePasswordGenerator={false}
 								autoComplete="off"
-								aria-label="Webhook signing secret"
+								aria-label="Rahasia tanda tangan webhook"
 								placeholder={
 									s.payment.webhookSecretConfigured
 										? "Sudah terisi, isi untuk mengganti"
@@ -408,7 +529,8 @@ export function PengaturanSection({
 										description:
 											"Nilai kunci tidak bisa dilihat lagi. QRIS mati sampai kunci ditempel ulang.",
 										actionLabel: "Hapus konfigurasi",
-										onConfirm: () => remove.mutate(),
+										destructive: true,
+										onConfirm: () => remove.mutateAsync(),
 									})
 								}
 							>
@@ -437,7 +559,7 @@ export function PengaturanSection({
 									) : null}
 								</div>
 								<Badge
-									variant={ready ? "default" : "outline"}
+									variant={ready ? "green" : "yellow"}
 									className="shrink-0 whitespace-nowrap"
 								>
 									{ready ? "Tersambung" : "Belum diset"}
@@ -460,7 +582,7 @@ export function PengaturanSection({
 						</p>
 					) : null}
 					{d.abuseLogs.length === 0 ? (
-						<Empty text="Belum ada serangan tercatat." />
+						<Empty text="Belum ada percobaan serangan tercatat." />
 					) : (
 						d.abuseLogs.slice(0, 15).map((log) => (
 							<div
@@ -472,12 +594,12 @@ export function PengaturanSection({
 										{log.kind} · {log.method ?? "-"} {log.path ?? ""}
 									</p>
 									<p className="truncate text-xs text-muted-foreground">
-										IP {log.ip ?? "-"} · {fmtDateOnly(log.createdAt)}
+										IP {log.ip ?? "-"} · {fmtDate(log.createdAt)}
 										{log.detail ? ` · ${log.detail}` : ""}
 									</p>
 								</div>
 								<Badge variant="outline" className="shrink-0">
-									{log.kind === "honeypot" ? "Honeypot" : "Ditolak"}
+									{log.kind === "honeypot" ? "Jebakan bot" : "Ditolak"}
 								</Badge>
 							</div>
 						))

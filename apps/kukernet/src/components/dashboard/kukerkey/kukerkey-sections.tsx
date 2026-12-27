@@ -9,6 +9,13 @@ import {
 import { useState } from "react";
 import type { AppRouter } from "@/server/api/root";
 import {
+	KukerEmpty,
+	KukerPagination,
+	KukerSearch,
+	KukerStatusBadge,
+	paginate,
+} from "~/components/dashboard/kuker-shared-ui";
+import {
 	AlertDialog,
 	AlertDialogAction,
 	AlertDialogCancel,
@@ -39,7 +46,13 @@ import {
 	TableHeader,
 	TableRow,
 } from "~/components/ui/table";
-import { fmtDate, fmtIdr, fmtIdrPrecise, fmtNum } from "~/lib/kuker-format";
+import {
+	fmtDate,
+	fmtDateOnly,
+	fmtIdr,
+	fmtIdrPrecise,
+	fmtNum,
+} from "~/lib/kuker-format";
 import { api } from "~/utils/api";
 import { KukerKeyTrafficChart } from "./kuker-charts";
 import {
@@ -59,8 +72,8 @@ function StatusRow({ label, ready }: { label: string; ready: boolean }) {
 		<div className="flex items-center justify-between gap-3 py-3">
 			<span className="min-w-0 text-sm leading-snug">{label}</span>
 			<Badge
-				className="shrink-0 whitespace-nowrap"
-				variant={ready ? "default" : "outline"}
+				className="h-auto min-h-5 shrink-0 px-2 py-0.5 whitespace-nowrap"
+				variant={ready ? "green" : "yellow"}
 			>
 				{ready ? "Tersambung" : "Belum diset"}
 			</Badge>
@@ -76,10 +89,16 @@ export function ConnectionsCard({ data }: { data: Dashboard }) {
 			</CardHeader>
 			<CardContent>
 				<StatusRow
-					label="KukerKey"
+					label="Adapter KukerKey"
 					ready={data.connections.adapterConfigured}
 				/>
 				<Separator />
+				<StatusRow label="AxonHub" ready={data.connections.axonhubConfigured} />
+				<Separator />
+				<StatusRow
+					label="QRIS Sumopod"
+					ready={data.connections.sumopodQrisConfigured}
+				/>
 			</CardContent>
 		</Card>
 	);
@@ -88,6 +107,7 @@ export function ConnectionsCard({ data }: { data: Dashboard }) {
 export function AdapterConfigCard({ data }: { data: Dashboard }) {
 	const utils = api.useUtils();
 	const [msg, setMsg] = useState("");
+	const [removeOpen, setRemoveOpen] = useState(false);
 	const invalidate = () => {
 		utils.kukerkey.dashboard.invalidate();
 		utils.kukerkey.summary.invalidate();
@@ -102,7 +122,8 @@ export function AdapterConfigCard({ data }: { data: Dashboard }) {
 	const remove = api.kukerkey.adapterConfigDelete.useMutation({
 		onSuccess: () => {
 			invalidate();
-			setMsg("Dihapus.");
+			setRemoveOpen(false);
+			setMsg("Koneksi dihapus.");
 		},
 		onError: (e) => setMsg(e.message),
 	});
@@ -112,7 +133,7 @@ export function AdapterConfigCard({ data }: { data: Dashboard }) {
 			<CardHeader>
 				<CardTitle>Koneksi</CardTitle>
 				<CardDescription className="leading-5">
-					Kosongkan kolom = nilai lama.
+					Kosongkan kolom untuk mempertahankan nilai lama.
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
@@ -144,8 +165,9 @@ export function AdapterConfigCard({ data }: { data: Dashboard }) {
 								: "belum ada"}
 					</p>
 					<div className="flex min-w-0 flex-col gap-1.5">
-						<Label>URL</Label>
+						<Label htmlFor="adapter-url">URL adapter</Label>
 						<Input
+							id="adapter-url"
 							name="adapterUrl"
 							type="url"
 							autoComplete="off"
@@ -158,10 +180,12 @@ export function AdapterConfigCard({ data }: { data: Dashboard }) {
 						/>
 					</div>
 					<div className="flex min-w-0 flex-col gap-1.5">
-						<Label>Token admin</Label>
+						<Label htmlFor="adapter-token">Token admin</Label>
 						<Input
+							id="adapter-token"
 							name="adapterToken"
 							type="password"
+							enablePasswordGenerator={false}
 							autoComplete="off"
 							aria-label="Token admin KukerKey"
 							placeholder={
@@ -175,7 +199,12 @@ export function AdapterConfigCard({ data }: { data: Dashboard }) {
 						<Button type="submit" disabled={save.isPending}>
 							Simpan
 						</Button>
-						<AlertDialog>
+						<AlertDialog
+							open={removeOpen}
+							onOpenChange={(open) => {
+								if (!remove.isPending) setRemoveOpen(open);
+							}}
+						>
 							<AlertDialogTrigger asChild>
 								<Button
 									variant="outline"
@@ -188,12 +217,22 @@ export function AdapterConfigCard({ data }: { data: Dashboard }) {
 								<AlertDialogHeader>
 									<AlertDialogTitle>Hapus koneksi?</AlertDialogTitle>
 									<AlertDialogDescription>
-										Data tidak dihapus.
+										Koneksi dihapus dari panel. Data pelanggan, saldo, dan model
+										di adapter tidak dihapus.
 									</AlertDialogDescription>
 								</AlertDialogHeader>
 								<AlertDialogFooter>
-									<AlertDialogCancel>Batal</AlertDialogCancel>
-									<AlertDialogAction onClick={() => remove.mutate()}>
+									<AlertDialogCancel disabled={remove.isPending}>
+										Batal
+									</AlertDialogCancel>
+									<AlertDialogAction
+										variant="destructive"
+										disabled={remove.isPending}
+										onClick={(e) => {
+											e.preventDefault();
+											remove.mutate();
+										}}
+									>
 										Hapus
 									</AlertDialogAction>
 								</AlertDialogFooter>
@@ -230,7 +269,7 @@ export function Ringkasan({ data }: { data: Dashboard }) {
 					icon={Activity}
 					label="Request hari ini"
 					value={fmtNum(today?.requests ?? 0)}
-					hint={today ? fmtDate(today.bucket) : undefined}
+					hint={today ? fmtDateOnly(today.bucket) : undefined}
 				/>
 				<StatCard
 					icon={Activity}
@@ -240,14 +279,14 @@ export function Ringkasan({ data }: { data: Dashboard }) {
 				<StatCard
 					icon={CircleDollarSign}
 					label="Pendapatan tercatat"
-					value={fmtIdr(data.analytics?.totals.revenueIdr ?? 0)}
-					hint={`Modal ${fmtIdr(data.analytics?.totals.upstreamCostIdr ?? 0)}`}
+					value={fmtIdrPrecise(data.analytics?.totals.revenueIdr ?? 0)}
+					hint={`Modal ${fmtIdrPrecise(data.analytics?.totals.upstreamCostIdr ?? 0)}`}
 				/>
 				<StatCard
 					icon={TriangleAlert}
-					label="Error rate"
+					label="Tingkat error"
 					value={`${errorRate.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%`}
-					hint={`${fmtNum(data.analytics?.totals.errors ?? 0)} error dari ${fmtNum(data.analytics?.totals.requests ?? 0)} request`}
+					hint={`${fmtNum(data.analytics?.totals.errors ?? 0)} error dari ${fmtNum(data.analytics?.totals.requests ?? 0)} request pelanggan (playground tidak dihitung)`}
 				/>
 				<StatCard
 					icon={Wallet}
@@ -258,12 +297,12 @@ export function Ringkasan({ data }: { data: Dashboard }) {
 					icon={Activity}
 					label="Playground"
 					value={fmtNum(data.analytics?.totals.playgroundRequests ?? 0)}
-					hint={`biaya ${fmtIdr(data.analytics?.totals.playgroundCostIdr ?? 0)}`}
+					hint={`biaya ${fmtIdrPrecise(data.analytics?.totals.playgroundCostIdr ?? 0)}`}
 				/>
 				<StatCard
 					icon={CircleDollarSign}
 					label="Margin tercatat"
-					value={fmtIdr(
+					value={fmtIdrPrecise(
 						(data.analytics?.totals.revenueIdr ?? 0) -
 							(data.analytics?.totals.upstreamCostIdr ?? 0),
 					)}
@@ -276,8 +315,11 @@ export function Ringkasan({ data }: { data: Dashboard }) {
 						<CardTitle>Model aktif</CardTitle>
 					</CardHeader>
 					<CardContent>
-						<p className="text-3xl font-semibold tracking-tight">
-							{fmtNum(models.length)}
+						<p className="text-3xl font-semibold tracking-tight tabular-nums">
+							{fmtNum(models.filter((m) => m.active).length)}
+						</p>
+						<p className="mt-1 text-sm text-muted-foreground">
+							dari {fmtNum(models.length)} model di katalog
 						</p>
 					</CardContent>
 				</Card>
@@ -301,7 +343,15 @@ export function Ringkasan({ data }: { data: Dashboard }) {
 									<span className="font-semibold">
 										{fmtIdr(lastPayment.amountIdr)}
 									</span>
-									<Badge variant="secondary">{lastPayment.status}</Badge>
+									<KukerStatusBadge status={lastPayment.status} />
+									{lastPayment.environment === "sandbox" ? (
+										<Badge
+											variant="yellow"
+											className="h-auto min-h-5 px-2 py-0.5"
+										>
+											Sandbox (uji)
+										</Badge>
+									) : null}
 								</div>
 							</div>
 						) : (
@@ -318,12 +368,51 @@ export function Ringkasan({ data }: { data: Dashboard }) {
 
 export function UserSection({ data }: { data: Dashboard }) {
 	const usage = new Map((data.analytics?.users ?? []).map((u) => [u.id, u]));
+	const [query, setQuery] = useState("");
+	const [statusFilter, setStatusFilter] = useState("semua");
+	const [page, setPage] = useState(1);
+	const filteredUsers = (data.users ?? []).filter((user) => {
+		const q = query.trim().toLowerCase();
+		const matchesQuery =
+			!q || `${user.name} ${user.email}`.toLowerCase().includes(q);
+		const matchesStatus =
+			statusFilter === "semua" ||
+			(statusFilter === "aktif" ? !user.disabled : user.disabled);
+		return matchesQuery && matchesStatus;
+	});
+	const userPage = paginate(filteredUsers, page, 20);
 	return (
 		<div className="flex flex-col gap-4">
 			<PartError message={data.errors.users} />
 			<Card>
 				<CardHeader>
-					<CardTitle>Pengguna</CardTitle>
+					<CardTitle>
+						Daftar pengguna ({fmtNum(filteredUsers.length)})
+					</CardTitle>
+					<div className="mt-2 flex flex-wrap gap-2">
+						<KukerSearch
+							value={query}
+							onChange={(v) => {
+								setQuery(v);
+								setPage(1);
+							}}
+							placeholder="Cari nama atau email pengguna"
+							label="Cari pengguna"
+						/>
+						<select
+							aria-label="Filter status pengguna"
+							className="h-11 rounded-lg border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 sm:h-10"
+							value={statusFilter}
+							onChange={(e) => {
+								setStatusFilter(e.target.value);
+								setPage(1);
+							}}
+						>
+							<option value="semua">Semua status</option>
+							<option value="aktif">Aktif</option>
+							<option value="nonaktif">Nonaktif</option>
+						</select>
+					</div>
 				</CardHeader>
 				<CardContent className="p-0 sm:p-0">
 					<div className="overflow-x-auto">
@@ -343,22 +432,28 @@ export function UserSection({ data }: { data: Dashboard }) {
 								</TableRow>
 							</TableHeader>
 							<TableBody>
-								{(data.users ?? []).map((user) => (
+								{userPage.rows.map((user) => (
 									<TableRow key={user.id}>
-										<TableCell className="max-w-40 truncate font-medium">
+										<TableCell
+											className="max-w-40 truncate font-medium"
+											title={user.email}
+										>
 											{user.name || "-"}
 											<span className="block truncate text-xs font-normal text-muted-foreground md:hidden">
 												{user.email}
 											</span>
 										</TableCell>
-										<TableCell className="hidden max-w-56 truncate md:table-cell">
+										<TableCell
+											className="hidden max-w-56 truncate md:table-cell"
+											title={user.email}
+										>
 											{user.email}
 										</TableCell>
 										<TableCell className="text-right">
-											{fmtIdr(user.balanceIdr)}
+											{fmtIdrPrecise(user.balanceIdr)}
 										</TableCell>
 										<TableCell className="hidden whitespace-nowrap sm:table-cell">
-											{fmtDate(user.createdAt)}
+											{fmtDateOnly(user.createdAt)}
 										</TableCell>
 										<TableCell className="text-right">
 											{fmtNum(usage.get(user.id)?.requests ?? 0)}
@@ -399,16 +494,16 @@ function PriceLines({
 	cache: number | null;
 }) {
 	const line = (label: string, value: number | null) =>
-		value == null ? null : (
+		value == null || value === 0 ? null : (
 			<span key={label} className="block whitespace-nowrap">
 				<span className="text-xs text-muted-foreground">{label} </span>
 				{fmtNum(Math.round(value))}
 			</span>
 		);
 	const lines = [
-		line("in", input),
-		line("out", output),
-		line("cache", cache),
+		line("Masuk", input),
+		line("Keluar", output),
+		line("Cache", cache),
 	].filter(Boolean);
 	return lines.length ? (
 		<>{lines}</>
@@ -419,10 +514,21 @@ function PriceLines({
 
 export function ModelHargaSection({ data }: { data: Dashboard }) {
 	const [query, setQuery] = useState("");
+	const [statusFilter, setStatusFilter] = useState("semua");
+	const [page, setPage] = useState(1);
 	const allModels = data.models ?? [];
 	const models = [...allModels]
-		.sort((a, b) => a.inputPriceIdr - b.inputPriceIdr)
+		.sort((a, b) => {
+			if (a.active !== b.active) return a.active ? -1 : 1;
+			const aPrice =
+				a.inputPriceIdr > 0 ? a.inputPriceIdr : Number.POSITIVE_INFINITY;
+			const bPrice =
+				b.inputPriceIdr > 0 ? b.inputPriceIdr : Number.POSITIVE_INFINITY;
+			return aPrice - bPrice;
+		})
 		.filter((model) => {
+			if (statusFilter === "aktif" && !model.active) return false;
+			if (statusFilter === "nonaktif" && model.active) return false;
 			const q = query.trim().toLowerCase();
 			if (!q) return true;
 			return (
@@ -431,19 +537,40 @@ export function ModelHargaSection({ data }: { data: Dashboard }) {
 			);
 		});
 	const adapter = isAdapter(data);
+	const modelPage = paginate(models, page, 20);
 	return (
 		<div className="flex flex-col gap-4">
 			<PartError message={data.errors.models} />
 			<Card>
 				<CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 					<div className="min-w-0">
-						<CardTitle>Kelola Model</CardTitle>
-						<Input
-							className="mt-2 w-full max-w-sm"
-							placeholder="Cari model atau provider"
-							value={query}
-							onChange={(e) => setQuery(e.target.value)}
-						/>
+						<CardTitle>
+							Model ({fmtNum(models.length)} dari {fmtNum(allModels.length)})
+						</CardTitle>
+						<div className="mt-2 flex flex-wrap gap-2">
+							<KukerSearch
+								placeholder="Cari model atau provider"
+								label="Cari model"
+								value={query}
+								onChange={(v) => {
+									setQuery(v);
+									setPage(1);
+								}}
+							/>
+							<select
+								aria-label="Filter status model"
+								className="h-11 rounded-lg border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 sm:h-10"
+								value={statusFilter}
+								onChange={(e) => {
+									setStatusFilter(e.target.value);
+									setPage(1);
+								}}
+							>
+								<option value="semua">Semua status</option>
+								<option value="aktif">Aktif</option>
+								<option value="nonaktif">Nonaktif</option>
+							</select>
+						</div>
 					</div>
 					<ModelToolbar models={allModels} enabled={adapter} />
 				</CardHeader>
@@ -476,7 +603,7 @@ export function ModelHargaSection({ data }: { data: Dashboard }) {
 								</TableRow>
 							</TableHeader>
 							<TableBody>
-								{models.map((model) => {
+								{modelPage.rows.map((model) => {
 									const margin =
 										model.costInputIdr != null && model.costInputIdr > 0
 											? Math.round(
@@ -486,7 +613,10 @@ export function ModelHargaSection({ data }: { data: Dashboard }) {
 									return (
 										<TableRow key={model.slug}>
 											<TableCell className="max-w-[84px] whitespace-normal px-1.5 py-3 align-top sm:max-w-56 sm:p-4">
-												<span className="block break-all font-medium">
+												<span
+													className="block break-all font-medium"
+													title={model.slug}
+												>
 													{model.slug}
 												</span>
 												<span className="mt-0.5 block break-words text-xs text-muted-foreground">
@@ -546,11 +676,15 @@ export function ModelHargaSection({ data }: { data: Dashboard }) {
 							</TableBody>
 						</Table>
 					</div>
-					{models.length === 0 && (
-						<p className="p-4 text-sm text-muted-foreground">
-							Tidak ada model cocok.
-						</p>
-					)}
+					{models.length === 0 ? (
+						<KukerEmpty text="Tidak ada model cocok dengan pencarian/filter." />
+					) : null}
+					<KukerPagination
+						page={modelPage.page}
+						total={models.length}
+						pageSize={20}
+						onPage={setPage}
+					/>
 				</CardContent>
 			</Card>
 		</div>
@@ -558,12 +692,56 @@ export function ModelHargaSection({ data }: { data: Dashboard }) {
 }
 
 export function PembayaranSection({ data }: { data: Dashboard }) {
+	const [query, setQuery] = useState("");
+	const [statusFilter, setStatusFilter] = useState("semua");
+	const [page, setPage] = useState(1);
+	const filteredPayments = (data.payments?.items ?? []).filter((payment) => {
+		const q = query.trim().toLowerCase();
+		const matchesQuery =
+			!q ||
+			`${payment.name} ${payment.email} ${payment.orderId} ${payment.packageName}`
+				.toLowerCase()
+				.includes(q);
+		return (
+			matchesQuery &&
+			(statusFilter === "semua" || payment.status === statusFilter)
+		);
+	});
+	const paymentPage = paginate(filteredPayments, page, 20);
 	return (
 		<div className="flex flex-col gap-4">
 			<PartError message={data.errors.payments} />
 			<Card>
 				<CardHeader>
-					<CardTitle>Pembayaran</CardTitle>
+					<CardTitle>
+						Daftar pembayaran ({fmtNum(filteredPayments.length)})
+					</CardTitle>
+					<div className="mt-2 flex flex-wrap gap-2">
+						<KukerSearch
+							value={query}
+							onChange={(v) => {
+								setQuery(v);
+								setPage(1);
+							}}
+							placeholder="Cari pelanggan atau nomor pesanan"
+							label="Cari pembayaran"
+						/>
+						<select
+							aria-label="Filter status pembayaran"
+							className="h-11 rounded-lg border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 sm:h-10"
+							value={statusFilter}
+							onChange={(e) => {
+								setStatusFilter(e.target.value);
+								setPage(1);
+							}}
+						>
+							<option value="semua">Semua status</option>
+							<option value="pending">Menunggu pembayaran</option>
+							<option value="paid">Lunas</option>
+							<option value="expired">Kedaluwarsa</option>
+							<option value="failed">Gagal</option>
+						</select>
+					</div>
 				</CardHeader>
 				<CardContent className="p-0">
 					<div className="overflow-x-auto">
@@ -581,9 +759,12 @@ export function PembayaranSection({ data }: { data: Dashboard }) {
 								</TableRow>
 							</TableHeader>
 							<TableBody>
-								{(data.payments?.items ?? []).map((payment) => (
+								{paymentPage.rows.map((payment) => (
 									<TableRow key={payment.orderId || payment.createdAt}>
-										<TableCell className="max-w-44 truncate font-medium">
+										<TableCell
+											className="max-w-44 truncate font-medium"
+											title={payment.email || payment.name}
+										>
 											{payment.name || payment.email || "-"}
 											{payment.packageName && (
 												<span className="block truncate text-xs font-normal text-muted-foreground">
@@ -616,11 +797,21 @@ export function PembayaranSection({ data }: { data: Dashboard }) {
 							</TableBody>
 						</Table>
 					</div>
-					{(data.payments?.items.length ?? 0) === 0 && (
-						<p className="p-4 text-sm text-muted-foreground">
-							Belum ada pembayaran.
-						</p>
-					)}
+					{filteredPayments.length === 0 ? (
+						<KukerEmpty
+							text={
+								query || statusFilter !== "semua"
+									? "Tidak ada pembayaran cocok dengan pencarian/filter."
+									: "Belum ada pembayaran."
+							}
+						/>
+					) : null}
+					<KukerPagination
+						page={paymentPage.page}
+						total={filteredPayments.length}
+						pageSize={20}
+						onPage={setPage}
+					/>
 				</CardContent>
 			</Card>
 		</div>
@@ -657,13 +848,14 @@ function TopList({
 		<Card>
 			<CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
 				<CardTitle>{title}</CardTitle>
-				<div className="flex rounded-md border p-0.5">
+				<div className="flex rounded-lg bg-muted p-1">
 					{(["pendapatan", "token", "request"] as TopTab[]).map((t) => (
 						<button
 							key={t}
 							type="button"
 							onClick={() => setTab(t)}
-							className={`rounded px-3 py-1.5 text-sm font-medium capitalize ${tab === t ? "bg-muted" : "text-muted-foreground"}`}
+							aria-pressed={tab === t}
+							className={`min-h-11 rounded-md px-3 py-1.5 text-sm font-medium capitalize sm:min-h-9 ${tab === t ? "bg-background shadow-sm" : "text-muted-foreground"}`}
 						>
 							{t}
 						</button>
@@ -706,18 +898,20 @@ function TopList({
 									<div className="mt-2 flex items-center gap-3">
 										<span className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-muted">
 											<span
-												className="block h-full rounded-full bg-blue-500"
+												className="block h-full rounded-full"
 												style={{
 													width: `${max > 0 ? Math.max(1, (value(row) / max) * 100) : 0}%`,
+													backgroundColor: "hsl(var(--chart-1))",
 												}}
 											/>
 										</span>
 										<span className="shrink-0 text-xs text-muted-foreground">
-											{fmtNum(row.requests)} req · {fmtNum(row.tokens)} tok
+											{fmtNum(row.requests)} request · {fmtNum(row.tokens)}{" "}
+											token
 										</span>
 										{marginPct != null && (
 											<span
-												className={`shrink-0 text-xs font-medium ${marginPct >= 0 ? "text-emerald-500" : "text-red-500"}`}
+												className={`shrink-0 text-xs font-medium ${marginPct < 0 ? "text-destructive" : ""}`}
 											>
 												{marginPct >= 0 ? "+" : ""}
 												{marginPct.toLocaleString("id-ID", {
@@ -731,9 +925,7 @@ function TopList({
 							</div>
 						);
 					})}
-					{sorted.length === 0 && (
-						<p className="p-4 text-sm text-muted-foreground">Belum ada data.</p>
-					)}
+					{sorted.length === 0 ? <KukerEmpty text="Belum ada data." /> : null}
 				</div>
 			</CardContent>
 		</Card>
@@ -752,9 +944,12 @@ export function UsageSection({ data }: { data: Dashboard }) {
 					label="Request 14 hari"
 					value={fmtNum(series.reduce((sum, row) => sum + row.requests, 0))}
 				/>
-				<StatCard label="Pendapatan 14 hari" value={fmtIdr(revenue)} />
-				<StatCard label="Modal 14 hari" value={fmtIdr(cost)} />
-				<StatCard label="Margin 14 hari" value={fmtIdr(revenue - cost)} />
+				<StatCard label="Pendapatan 14 hari" value={fmtIdrPrecise(revenue)} />
+				<StatCard label="Modal 14 hari" value={fmtIdrPrecise(cost)} />
+				<StatCard
+					label="Margin 14 hari"
+					value={fmtIdrPrecise(revenue - cost)}
+				/>
 			</div>
 			<KukerKeyTrafficChart series={series} days={14} showMoney />
 			<TopList

@@ -8,7 +8,14 @@ import {
 	TriangleAlert,
 } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 import type { AppRouter } from "@/server/api/root";
+import {
+	KukerEmpty,
+	KukerField,
+	KukerSearch,
+	paginate,
+} from "~/components/dashboard/kuker-shared-ui";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -55,6 +62,7 @@ import { Textarea } from "~/components/ui/textarea";
 import {
 	fmtAgo,
 	fmtDate,
+	fmtDateOnly,
 	fmtIdr,
 	fmtIdrPrecise,
 	fmtNum,
@@ -92,12 +100,7 @@ function Field({
 	label: string;
 	children: React.ReactNode;
 }) {
-	return (
-		<div className="flex min-w-0 flex-col gap-1.5">
-			<Label>{label}</Label>
-			{children}
-		</div>
-	);
+	return <KukerField label={label}>{children}</KukerField>;
 }
 
 export function ConfirmButton({
@@ -107,6 +110,7 @@ export function ConfirmButton({
 	confirmLabel,
 	disabled,
 	variant,
+	destructive,
 	onConfirm,
 }: {
 	label: string;
@@ -115,10 +119,18 @@ export function ConfirmButton({
 	confirmLabel?: string;
 	disabled?: boolean;
 	variant?: "default" | "outline" | "destructive" | "secondary" | "ghost";
-	onConfirm: () => void;
+	destructive?: boolean;
+	onConfirm: () => Promise<unknown> | unknown;
 }) {
+	const [open, setOpen] = useState(false);
+	const [pending, setPending] = useState(false);
 	return (
-		<AlertDialog>
+		<AlertDialog
+			open={open}
+			onOpenChange={(next) => {
+				if (!pending) setOpen(next);
+			}}
+		>
 			<AlertDialogTrigger asChild>
 				<Button size="sm" variant={variant ?? "outline"} disabled={disabled}>
 					{label}
@@ -130,9 +142,22 @@ export function ConfirmButton({
 					<AlertDialogDescription>{description}</AlertDialogDescription>
 				</AlertDialogHeader>
 				<AlertDialogFooter>
-					<AlertDialogCancel>Batal</AlertDialogCancel>
-					<AlertDialogAction onClick={onConfirm}>
-						{confirmLabel ?? label}
+					<AlertDialogCancel disabled={pending}>Batal</AlertDialogCancel>
+					<AlertDialogAction
+						variant={destructive ? "destructive" : "default"}
+						disabled={pending}
+						onClick={async (e) => {
+							e.preventDefault();
+							setPending(true);
+							try {
+								await onConfirm();
+								setOpen(false);
+							} finally {
+								setPending(false);
+							}
+						}}
+					>
+						{pending ? "Memproses..." : (confirmLabel ?? label)}
 					</AlertDialogAction>
 				</AlertDialogFooter>
 			</AlertDialogContent>
@@ -147,6 +172,8 @@ export function PendingConfirm({
 	title,
 	description,
 	confirmLabel,
+	destructive,
+	pending,
 	onCancel,
 	onConfirm,
 }: {
@@ -154,14 +181,16 @@ export function PendingConfirm({
 	title: string;
 	description: string;
 	confirmLabel: string;
+	destructive?: boolean;
+	pending?: boolean;
 	onCancel: () => void;
-	onConfirm: () => void;
+	onConfirm: () => Promise<unknown> | unknown;
 }) {
 	return (
 		<AlertDialog
 			open={open}
 			onOpenChange={(next) => {
-				if (!next) onCancel();
+				if (!next && !pending) onCancel();
 			}}
 		>
 			<AlertDialogContent>
@@ -170,9 +199,18 @@ export function PendingConfirm({
 					<AlertDialogDescription>{description}</AlertDialogDescription>
 				</AlertDialogHeader>
 				<AlertDialogFooter>
-					<AlertDialogCancel>Batal</AlertDialogCancel>
-					<AlertDialogAction onClick={onConfirm}>
-						{confirmLabel}
+					<AlertDialogCancel disabled={pending} onClick={onCancel}>
+						Batal
+					</AlertDialogCancel>
+					<AlertDialogAction
+						variant={destructive ? "destructive" : "default"}
+						disabled={pending}
+						onClick={async (e) => {
+							e.preventDefault();
+							await onConfirm();
+						}}
+					>
+						{pending ? "Memproses..." : confirmLabel}
 					</AlertDialogAction>
 				</AlertDialogFooter>
 			</AlertDialogContent>
@@ -253,7 +291,7 @@ export function UserActions({
 							<Input name="note" placeholder="alasan penyesuaian" />
 						</Field>
 						{msg ? <p className="text-sm text-destructive">{msg}</p> : null}
-						<DialogFooter>
+						<DialogFooter className="sticky bottom-0 -mx-6 -mb-6 border-t bg-background px-6 py-4">
 							<Button
 								type="button"
 								variant="outline"
@@ -278,14 +316,16 @@ export function UserActions({
 				}
 				confirmLabel="Ya, ubah saldo"
 				onCancel={() => setPending(null)}
-				onConfirm={() =>
-					pending &&
-					credit.mutate({
-						userId: user.id,
-						deltaIdr: pending.delta,
-						note: pending.note,
-					})
-				}
+				pending={credit.isPending}
+				destructive={pending !== null && pending.delta < 0}
+				onConfirm={async () => {
+					if (pending)
+						await credit.mutateAsync({
+							userId: user.id,
+							deltaIdr: pending.delta,
+							note: pending.note,
+						});
+				}}
 			/>
 			<ConfirmButton
 				label={user.disabled ? "Aktifkan" : "Nonaktifkan"}
@@ -301,9 +341,14 @@ export function UserActions({
 				}
 				disabled={status.isPending}
 				variant={user.disabled ? "outline" : "destructive"}
-				onConfirm={() =>
-					status.mutate({ userId: user.id, disabled: !user.disabled })
-				}
+				destructive={!user.disabled}
+				confirmLabel={user.disabled ? "Ya, aktifkan" : "Ya, nonaktifkan"}
+				onConfirm={async () => {
+					await status.mutateAsync({
+						userId: user.id,
+						disabled: !user.disabled,
+					});
+				}}
 			/>
 			{msg ? <span className="text-xs text-destructive">{msg}</span> : null}
 		</div>
@@ -331,6 +376,7 @@ export function ModelToolbar({
 	const [open, setOpen] = useState(false);
 	const [percent, setPercent] = useState("20");
 	const [onlyUnpriced, setOnlyUnpriced] = useState(false);
+	const [confirmMarkup, setConfirmMarkup] = useState(false);
 	const [msg, setMsg] = useState("");
 	const [err, setErr] = useState("");
 	const refresh = api.kukerkey.modelSyncFromUpstream.useMutation({
@@ -338,6 +384,7 @@ export function ModelToolbar({
 			invalidate();
 			setErr("");
 			setMsg("Model diperbarui.");
+			toast.success("Model diperbarui.");
 		},
 		onError: (e) => setErr(e.message),
 	});
@@ -347,9 +394,13 @@ export function ModelToolbar({
 			setOpen(false);
 			setErr("");
 			const updated = (data as { updated?: number } | null)?.updated;
-			setMsg(
-				updated != null ? `${updated} model terupdate.` : "Markup diterapkan.",
-			);
+			const text =
+				updated != null
+					? `${fmtNum(updated)} model diperbarui.`
+					: "Markup diterapkan.";
+			setMsg(text);
+			toast.success(text);
+			setConfirmMarkup(false);
 		},
 		onError: (e) => setErr(e.message),
 	});
@@ -357,6 +408,7 @@ export function ModelToolbar({
 	const percentValue = Number(percent);
 	const eligible = models.filter(
 		(model) =>
+			model.active &&
 			!model.isFree &&
 			model.costInputIdr != null &&
 			model.costOutputIdr != null &&
@@ -372,7 +424,7 @@ export function ModelToolbar({
 					onClick={() => refresh.mutate({})}
 				>
 					<RefreshCw className={refresh.isPending ? "animate-spin" : ""} />
-					Refresh model
+					Perbarui model
 				</Button>
 				<Dialog open={open} onOpenChange={setOpen}>
 					<DialogTrigger asChild>
@@ -391,7 +443,7 @@ export function ModelToolbar({
 									percentValue < -100 ||
 									percentValue > 10000
 								) {
-									setErr("Markup harus -100 sampai 10000 persen.");
+									setErr("Markup harus -100 sampai 10.000 persen.");
 									return;
 								}
 								setErr("");
@@ -426,10 +478,10 @@ export function ModelToolbar({
 								{Number.isFinite(percentValue) && percentValue < 0
 									? `- ${Math.abs(percentValue)}%`
 									: `+ ${Number.isFinite(percentValue) ? percentValue : 0}%`}
-								, {eligible} model.
+								, {fmtNum(eligible)} model aktif berbayar.
 							</p>
 							{err ? <p className="text-sm text-destructive">{err}</p> : null}
-							<DialogFooter>
+							<DialogFooter className="sticky bottom-0 -mx-6 -mb-6 border-t bg-background px-6 py-4">
 								<Button
 									type="button"
 									variant="outline"
@@ -559,9 +611,11 @@ export function ModelEditButton({
 				required={required}
 				defaultValue={value ?? ""}
 			/>
-			<p className="text-xs text-muted-foreground">
-				Modal {cost != null ? fmtIdr(cost) : "belum diketahui"}
-			</p>
+			{cost != null ? (
+				<p className="text-xs text-muted-foreground">
+					Modal {fmtIdrPrecise(cost)}
+				</p>
+			) : null}
 		</Field>
 	);
 	return (
@@ -587,7 +641,9 @@ export function ModelEditButton({
 			>
 				<DialogHeader>
 					<DialogTitle className="break-all">{model.slug}</DialogTitle>
-					<DialogDescription>Edit model.</DialogDescription>
+					<DialogDescription>
+						Harga jual, ketersediaan, dan label model ini.
+					</DialogDescription>
 				</DialogHeader>
 				<form
 					key={String(open)}
@@ -614,7 +670,7 @@ export function ModelEditButton({
 							prices.some((v) => v != null && (!Number.isFinite(v) || v < 0)) ||
 							(context != null && (!Number.isFinite(context) || context < 0))
 						) {
-							setErr("Harga dan context harus angka 0 atau lebih.");
+							setErr("Harga dan panjang konteks harus angka 0 atau lebih.");
 							return;
 						}
 						let schedule: Record<string, unknown> | null = null;
@@ -623,7 +679,7 @@ export function ModelEditButton({
 							try {
 								schedule = JSON.parse(scheduleText);
 							} catch {
-								setErr("Jadwal off-peak harus JSON valid.");
+								setErr("Jadwal di luar jam sibuk harus JSON yang valid.");
 								return;
 							}
 						}
@@ -666,21 +722,21 @@ export function ModelEditButton({
 						/>
 					</Field>
 					{priceRow(
-						"Harga jual input / 1M (Rp)",
+						"Harga jual masuk / 1 juta token (Rp)",
 						"prompt",
 						model.inputPriceIdr,
 						model.costInputIdr,
 						true,
 					)}
 					{priceRow(
-						"Harga jual output / 1M (Rp)",
+						"Harga jual keluar / 1 juta token (Rp)",
 						"completion",
 						model.outputPriceIdr,
 						model.costOutputIdr,
 						true,
 					)}
 					{priceRow(
-						"Harga jual cache / 1M (Rp, kosong = ikut input)",
+						"Harga jual cache / 1 juta token (Rp, kosong = ikut masuk)",
 						"cache",
 						model.sellCacheIdr,
 						model.costCacheIdr,
@@ -733,7 +789,7 @@ export function ModelEditButton({
 							</select>
 						</Field>
 					</div>
-					<Field label="Context length (token, kosong = bawaan)">
+					<Field label="Panjang konteks (token, kosong = bawaan)">
 						<Input
 							name="context"
 							type="number"
@@ -742,22 +798,34 @@ export function ModelEditButton({
 							defaultValue={model.contextLength ?? ""}
 						/>
 					</Field>
-					<p className="text-sm font-medium">Harga off-peak / 1M (Rp)</p>
-					{priceRow("Off-peak input", "offPrompt", model.offpeakInputIdr, null)}
+					<p className="text-sm font-medium">
+						Harga di luar jam sibuk / 1 juta token (Rp)
+					</p>
 					{priceRow(
-						"Off-peak output",
+						"Di luar jam sibuk, masuk",
+						"offPrompt",
+						model.offpeakInputIdr,
+						null,
+					)}
+					{priceRow(
+						"Di luar jam sibuk, keluar",
 						"offCompletion",
 						model.offpeakOutputIdr,
 						null,
 					)}
-					{priceRow("Off-peak cache", "offCache", model.offpeakCacheIdr, null)}
-					<Field label="Jadwal off-peak (JSON, kosong = bawaan)">
+					{priceRow(
+						"Di luar jam sibuk, cache",
+						"offCache",
+						model.offpeakCacheIdr,
+						null,
+					)}
+					<Field label="Jadwal di luar jam sibuk (JSON, kosong = bawaan)">
 						<Textarea
 							name="schedule"
 							rows={2}
 							defaultValue={
 								model.offpeakSchedule
-									? JSON.stringify(model.offpeakSchedule)
+									? JSON.stringify(model.offpeakSchedule, null, 2)
 									: ""
 							}
 							placeholder='{"windows":[{"weekdays":[1,2,3,4,5],"hours_utc":["16:30-00:30"]}]}'
@@ -778,12 +846,18 @@ export function ModelEditButton({
 									name={`discount-${v}`}
 									defaultChecked={model.discountOn.includes(v)}
 								/>
-								<Label htmlFor={`discount-${model.slug}-${v}`}>{v}</Label>
+								<Label htmlFor={`discount-${model.slug}-${v}`}>
+									{v === "input"
+										? "Masuk"
+										: v === "output"
+											? "Keluar"
+											: "Cache"}
+								</Label>
 							</div>
 						))}
 					</div>
 					{err ? <p className="text-sm text-destructive">{err}</p> : null}
-					<DialogFooter>
+					<DialogFooter className="sticky bottom-0 -mx-6 -mb-6 border-t bg-background px-6 py-4">
 						<Button
 							type="button"
 							variant="outline"
@@ -908,12 +982,16 @@ export function PackageForm({ pkg, enabled }: { pkg?: Pkg; enabled: boolean }) {
 								/>
 							</Field>
 							<div className="flex items-center gap-2">
-								<Switch checked={active} onCheckedChange={setActive} />
+								<Switch
+									checked={active}
+									onCheckedChange={setActive}
+									aria-label="Paket aktif dijual"
+								/>
 								<Label>Aktif dijual</Label>
 							</div>
 						</div>
 						{msg ? <p className="text-sm text-destructive">{msg}</p> : null}
-						<DialogFooter>
+						<DialogFooter className="sticky bottom-0 -mx-6 -mb-6 border-t bg-background px-6 py-4">
 							<Button
 								type="button"
 								variant="outline"
@@ -938,7 +1016,10 @@ export function PackageForm({ pkg, enabled }: { pkg?: Pkg; enabled: boolean }) {
 				}
 				confirmLabel="Ya, simpan"
 				onCancel={() => setPending(null)}
-				onConfirm={() => pending && upsert.mutate({ ...pending, active })}
+				pending={upsert.isPending}
+				onConfirm={async () => {
+					if (pending) await upsert.mutateAsync({ ...pending, active });
+				}}
 			/>
 		</>
 	);
@@ -950,9 +1031,9 @@ const providerStatusLabel = (status: string) =>
 	status === "proven_upstream"
 		? "Upstream terbukti"
 		: status === "key_configured_unproven"
-			? "Key terisi, belum terbukti"
+			? "Kunci terisi, belum terbukti"
 			: status === "waiting_provider_key"
-				? "Menunggu key provider"
+				? "Menunggu kunci provider"
 				: status;
 
 export function ProviderActions({
@@ -996,7 +1077,7 @@ export function ProviderActions({
 						required
 						min={1}
 						max={999}
-						className="h-8 w-20"
+						className="h-11 w-24 sm:h-10"
 						aria-label={`Prioritas ${provider.name}`}
 						defaultValue={provider.priority || ""}
 					/>
@@ -1014,12 +1095,14 @@ export function ProviderActions({
 					title={`Buat channel ${provider.name}?`}
 					description={
 						provider.keyConfigured
-							? `Key ${provider.keyHint} terisi. Channel dibuat dan diaktifkan.`
-							: `Key ${provider.keyHint} belum diset. Channel belum bisa dibuat.`
+							? `Kunci ${provider.keyHint} terisi. Channel dibuat dan diaktifkan.`
+							: `Kunci ${provider.keyHint} belum diisi. Channel belum bisa dibuat.`
 					}
 					confirmLabel="Ya, buat channel"
-					disabled={provision.isPending}
-					onConfirm={() => provision.mutate({ slug: provider.slug })}
+					disabled={provision.isPending || !provider.keyConfigured}
+					onConfirm={async () => {
+						await provision.mutateAsync({ slug: provider.slug });
+					}}
 				/>
 			</div>
 			{msg ? (
@@ -1163,7 +1246,7 @@ export function TicketActions({
 							<Textarea name="body" required rows={4} />
 						</Field>
 						{msg ? <p className="text-sm text-destructive">{msg}</p> : null}
-						<DialogFooter>
+						<DialogFooter className="sticky bottom-0 -mx-6 -mb-6 border-t bg-background px-6 py-4">
 							<Button
 								type="button"
 								variant="outline"
@@ -1182,19 +1265,25 @@ export function TicketActions({
 				<ConfirmButton
 					label="Tutup"
 					title="Tutup tiket ini?"
-					description="Tiket ditandai selesai."
+					description="Tiket ditandai selesai. Pelanggan masih bisa membalas bila perlu."
+					confirmLabel="Ya, tutup tiket"
+					destructive
 					disabled={status.isPending}
-					onConfirm={() => status.mutate({ id: ticket.id, status: "closed" })}
+					onConfirm={async () => {
+						await status.mutateAsync({ id: ticket.id, status: "closed" });
+					}}
 				/>
 			) : (
-				<Button
-					size="sm"
-					variant="outline"
+				<ConfirmButton
+					label="Buka lagi"
+					title="Buka lagi tiket ini?"
+					description="Tiket kembali berstatus terbuka."
+					confirmLabel="Ya, buka lagi"
 					disabled={status.isPending}
-					onClick={() => status.mutate({ id: ticket.id, status: "open" })}
-				>
-					Buka lagi
-				</Button>
+					onConfirm={async () => {
+						await status.mutateAsync({ id: ticket.id, status: "open" });
+					}}
+				/>
 			)}
 		</div>
 	);
@@ -1278,7 +1367,7 @@ export function MarketingActions({
 								</Field>
 							</div>
 							{msg ? <p className="text-sm text-destructive">{msg}</p> : null}
-							<DialogFooter>
+							<DialogFooter className="sticky bottom-0 -mx-6 -mb-6 border-t bg-background px-6 py-4">
 								<Button
 									type="button"
 									variant="outline"
@@ -1304,7 +1393,10 @@ export function MarketingActions({
 				}
 				confirmLabel="Ya, buat"
 				onCancel={() => setPendingCoupon(null)}
-				onConfirm={() => pendingCoupon && couponCreate.mutate(pendingCoupon)}
+				pending={couponCreate.isPending}
+				onConfirm={async () => {
+					if (pendingCoupon) await couponCreate.mutateAsync(pendingCoupon);
+				}}
 			/>
 			{(!show || show === "pengumuman") && (
 				<Dialog open={annOpen} onOpenChange={setAnnOpen}>
@@ -1336,7 +1428,7 @@ export function MarketingActions({
 								<Textarea name="body" required rows={4} />
 							</Field>
 							{msg ? <p className="text-sm text-destructive">{msg}</p> : null}
-							<DialogFooter>
+							<DialogFooter className="sticky bottom-0 -mx-6 -mb-6 border-t bg-background px-6 py-4">
 								<Button
 									type="button"
 									variant="outline"
@@ -1394,8 +1486,14 @@ export function CouponToggle({
 	const utils = api.useUtils();
 	const invalidate = useKukerKeyInvalidate();
 	const toggle = api.kukerkey.couponStatus.useMutation({
-		onSuccess: invalidate,
-		onError: () => utils.kukerkey.dashboard.invalidate({ part: "marketing" }),
+		onSuccess: () => {
+			invalidate();
+			toast.success("Status kupon diperbarui.");
+		},
+		onError: (e) => {
+			utils.kukerkey.dashboard.invalidate({ part: "marketing" });
+			toast.error(e.message);
+		},
 	});
 	const optimistic = useMarketingToggle(toggle, (data, input) => ({
 		...data,
@@ -1410,14 +1508,21 @@ export function CouponToggle({
 	}));
 	if (!enabled) return null;
 	return (
-		<Button
-			size="sm"
-			variant="outline"
+		<ConfirmButton
+			label={active ? "Nonaktifkan" : "Aktifkan"}
+			title={`${active ? "Nonaktifkan" : "Aktifkan"} kupon ${code}?`}
+			description={
+				active
+					? "Kupon tidak bisa ditebus lagi. Saldo yang sudah ditebus tidak berubah."
+					: "Kupon bisa ditebus pelanggan lagi."
+			}
+			confirmLabel={active ? "Ya, nonaktifkan" : "Ya, aktifkan"}
+			destructive={active}
 			disabled={toggle.isPending}
-			onClick={() => optimistic.mutate({ code, active: !active })}
-		>
-			{active ? "Nonaktifkan" : "Aktifkan"}
-		</Button>
+			onConfirm={async () => {
+				await optimistic.mutate({ code, active: !active });
+			}}
+		/>
 	);
 }
 
@@ -1433,8 +1538,14 @@ export function AnnouncementToggle({
 	const utils = api.useUtils();
 	const invalidate = useKukerKeyInvalidate();
 	const toggle = api.kukerkey.announcementStatus.useMutation({
-		onSuccess: invalidate,
-		onError: () => utils.kukerkey.dashboard.invalidate({ part: "marketing" }),
+		onSuccess: () => {
+			invalidate();
+			toast.success("Status pengumuman diperbarui.");
+		},
+		onError: (e) => {
+			utils.kukerkey.dashboard.invalidate({ part: "marketing" });
+			toast.error(e.message);
+		},
 	});
 	const optimistic = useMarketingToggle(toggle, (data, input) => ({
 		...data,
@@ -1449,14 +1560,21 @@ export function AnnouncementToggle({
 	}));
 	if (!enabled || !id) return null;
 	return (
-		<Button
-			size="sm"
-			variant="outline"
+		<ConfirmButton
+			label={active ? "Sembunyikan" : "Tampilkan"}
+			title={`${active ? "Sembunyikan" : "Tampilkan"} pengumuman ini?`}
+			description={
+				active
+					? "Pengumuman tidak lagi tampil ke pelanggan."
+					: "Pengumuman tampil ke pelanggan."
+			}
+			confirmLabel={active ? "Ya, sembunyikan" : "Ya, tampilkan"}
+			destructive={active}
 			disabled={toggle.isPending}
-			onClick={() => optimistic.mutate({ id, active: !active })}
-		>
-			{active ? "Sembunyikan" : "Tampilkan"}
-		</Button>
+			onConfirm={async () => {
+				await optimistic.mutate({ id, active: !active });
+			}}
+		/>
 	);
 }
 
@@ -1477,6 +1595,8 @@ export function PlaygroundSection({ data }: { data: Dashboard }) {
 		latencyMs: number;
 	} | null>(null);
 	const [msg, setMsg] = useState("");
+	const [modelQuery, setModelQuery] = useState("");
+	const [copied, setCopied] = useState(false);
 	const invalidate = useKukerKeyInvalidate();
 	const chat = api.kukerkey.playgroundChat.useMutation({
 		onSuccess: (value) => {
@@ -1506,7 +1626,7 @@ export function PlaygroundSection({ data }: { data: Dashboard }) {
 					<CardDescription>
 						Biaya owner, saldo pelanggan tidak bergerak.
 						{data.settings && !data.settings.playgroundConfigured
-							? " Key playground belum diset (KUKERKEY_PLAYGROUND_AXONHUB_KEY)."
+							? " Kunci playground belum diisi di server, jadi pengiriman akan gagal."
 							: ""}
 					</CardDescription>
 				</CardHeader>
@@ -1541,15 +1661,21 @@ export function PlaygroundSection({ data }: { data: Dashboard }) {
 									className="h-10 min-w-0 rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
 									defaultValue={defaultModel}
 								>
-									{models.map((item) => (
-										<option key={item.slug} value={item.slug}>
-											{item.slug}
-											{item.isFree ? " (gratis)" : ""}
-										</option>
-									))}
+									{models
+										.filter((item) =>
+											item.slug
+												.toLowerCase()
+												.includes(modelQuery.trim().toLowerCase()),
+										)
+										.map((item) => (
+											<option key={item.slug} value={item.slug}>
+												{item.slug}
+												{item.isFree ? " (gratis)" : ""}
+											</option>
+										))}
 								</select>
 							</Field>
-							<Field label="Temperature">
+							<Field label="Suhu (temperature)">
 								<Input
 									name="temperature"
 									type="number"
@@ -1560,7 +1686,7 @@ export function PlaygroundSection({ data }: { data: Dashboard }) {
 									defaultValue="0.7"
 								/>
 							</Field>
-							<Field label="Max tokens">
+							<Field label="Maks token keluar">
 								<Input
 									name="maxTokens"
 									type="number"
@@ -1570,7 +1696,7 @@ export function PlaygroundSection({ data }: { data: Dashboard }) {
 								/>
 							</Field>
 						</div>
-						<Field label="System prompt (opsional)">
+						<Field label="Instruksi sistem (opsional)">
 							<Textarea name="system" rows={2} />
 						</Field>
 						<Field label="Pesan">
@@ -1590,7 +1716,24 @@ export function PlaygroundSection({ data }: { data: Dashboard }) {
 						{result ? (
 							<div className="flex flex-col gap-2">
 								<Separator />
-								<p className="whitespace-pre-wrap text-sm">{result.content}</p>
+								<div className="flex items-start justify-between gap-2">
+									<p className="min-w-0 whitespace-pre-wrap text-sm">
+										{result.content}
+									</p>
+									<Button
+										type="button"
+										size="sm"
+										variant="outline"
+										className="min-h-11 shrink-0 sm:min-h-9"
+										onClick={async () => {
+											await navigator.clipboard.writeText(result.content);
+											setCopied(true);
+											window.setTimeout(() => setCopied(false), 1600);
+										}}
+									>
+										{copied ? "Tersalin" : "Salin hasil"}
+									</Button>
+								</div>
 								<p className="text-xs text-muted-foreground">
 									Token masuk {fmtNum(result.promptTokens)}, keluar{" "}
 									{fmtNum(result.completionTokens)} · modal{" "}
@@ -1618,6 +1761,8 @@ export function FreeQuotaSection({ data }: { data: Dashboard }) {
 		trialDays: number;
 	} | null>(null);
 	const [msg, setMsg] = useState("");
+	const [query, setQuery] = useState("");
+	const [page, setPage] = useState(1);
 	const update = api.kukerkey.freeQuotaUpdate.useMutation({
 		onSuccess: () => {
 			invalidate();
@@ -1639,6 +1784,12 @@ export function FreeQuotaSection({ data }: { data: Dashboard }) {
 		);
 	}
 	const eligible = freeQuota.users.filter((user) => user.eligible);
+	const filteredUsers = freeQuota.users.filter((user) =>
+		`${user.name} ${user.email}`
+			.toLowerCase()
+			.includes(query.trim().toLowerCase()),
+	);
+	const userPage = paginate(filteredUsers, page, 20);
 	return (
 		<div className="flex flex-col gap-4">
 			<div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -1682,7 +1833,11 @@ export function FreeQuotaSection({ data }: { data: Dashboard }) {
 					>
 						<div className="grid gap-3 sm:grid-cols-3">
 							<div className="flex items-center gap-2">
-								<Switch checked={enabled} onCheckedChange={setEnabled} />
+								<Switch
+									checked={enabled}
+									onCheckedChange={setEnabled}
+									aria-label="Kuota gratis aktif"
+								/>
 								<Label>Kuota gratis aktif</Label>
 							</div>
 							<Field label="Token per hari">
@@ -1723,13 +1878,34 @@ export function FreeQuotaSection({ data }: { data: Dashboard }) {
 						}
 						confirmLabel="Ya, simpan"
 						onCancel={() => setPending(null)}
-						onConfirm={() => pending && update.mutate({ enabled, ...pending })}
+						pending={update.isPending}
+						onConfirm={async () => {
+							if (pending) await update.mutateAsync({ enabled, ...pending });
+						}}
 					/>
 				</CardContent>
 			</Card>
 			<Card>
 				<CardHeader>
-					<CardTitle>Pengguna</CardTitle>
+					<CardTitle>Pengguna ({fmtNum(filteredUsers.length)})</CardTitle>
+					<CardDescription>
+						Model yang memakai kuota:{" "}
+						{freeQuota.config.modelSlugs.length > 0
+							? freeQuota.config.modelSlugs.join(", ")
+							: "belum ada model tercatat"}
+						.
+					</CardDescription>
+					<div className="mt-2">
+						<KukerSearch
+							value={query}
+							onChange={(v) => {
+								setQuery(v);
+								setPage(1);
+							}}
+							placeholder="Cari nama atau email pengguna"
+							label="Cari pengguna kuota gratis"
+						/>
+					</div>
 				</CardHeader>
 				<CardContent className="p-0">
 					<div className="overflow-x-auto">
@@ -1743,16 +1919,22 @@ export function FreeQuotaSection({ data }: { data: Dashboard }) {
 								</TableRow>
 							</TableHeader>
 							<TableBody>
-								{freeQuota.users.map((user) => (
+								{userPage.rows.map((user) => (
 									<TableRow key={user.id}>
-										<TableCell className="max-w-52 truncate font-medium">
+										<TableCell
+											className="max-w-52 truncate font-medium"
+											title={user.email}
+										>
 											{user.name || user.email}
 											<span className="block truncate text-xs font-normal text-muted-foreground">
-												{user.email} · daftar {fmtDate(user.createdAt)}
+												{user.email} · daftar {fmtDateOnly(user.createdAt)}
 											</span>
 										</TableCell>
 										<TableCell>
-											<Badge variant={user.eligible ? "default" : "outline"}>
+											<Badge
+												variant={user.eligible ? "green" : "blank"}
+												className="h-auto min-h-5 px-2 py-0.5"
+											>
 												{user.eligible
 													? `Trial, sisa ${user.daysLeft} hari`
 													: "Di luar trial"}
@@ -1765,9 +1947,10 @@ export function FreeQuotaSection({ data }: { data: Dashboard }) {
 											{fmtNum(user.remainingToday)}
 											<span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-muted">
 												<span
-													className="block h-full rounded-full bg-emerald-500"
+													className="block h-full rounded-full"
 													style={{
 														width: `${freeQuota.config.dailyTokens > 0 ? Math.min(100, (user.remainingToday / freeQuota.config.dailyTokens) * 100) : 0}%`,
+														backgroundColor: "hsl(var(--chart-1))",
 													}}
 												/>
 											</span>
@@ -1787,11 +1970,11 @@ export function FreeQuotaSection({ data }: { data: Dashboard }) {
 
 const healthLabel = (health: string) =>
 	health === "online"
-		? "Online"
+		? "Sehat"
 		: health === "degraded"
-			? "Degraded"
+			? "Terganggu"
 			: health === "down"
-				? "Down"
+				? "Gagal"
 				: "Belum ada trafik";
 
 export function MonitorSection({ data }: { data: Dashboard }) {
@@ -1828,9 +2011,9 @@ export function MonitorSection({ data }: { data: Dashboard }) {
 				/>
 				<StatCard
 					icon={Activity}
-					label="Model online"
+					label="Model sehat"
 					value={fmtNum(active.filter((m) => m.health === "online").length)}
-					hint="dari log 7 hari"
+					hint="berdasarkan log request 7 hari"
 				/>
 				<StatCard
 					icon={TriangleAlert}
@@ -1900,6 +2083,11 @@ export function MonitorSection({ data }: { data: Dashboard }) {
 			<Card>
 				<CardHeader>
 					<CardTitle>Kesehatan model</CardTitle>
+					<CardDescription>
+						Dihitung dari log request 7 hari terakhir. Bar 24 jam: hijau semua
+						berhasil, kuning sebagian error, merah semua error, abu-abu tidak
+						ada request.
+					</CardDescription>
 				</CardHeader>
 				<CardContent className="p-0">
 					<div className="flex flex-col divide-y">
@@ -1932,7 +2120,10 @@ export function MonitorSection({ data }: { data: Dashboard }) {
 											{model.slug}
 										</span>
 										{model.providers[0] && (
-											<Badge className="shrink-0" variant="secondary">
+											<Badge
+												className="h-auto min-h-5 shrink-0 px-2 py-0.5"
+												variant="blue"
+											>
 												<StatusDot
 													tone={model.health === "online" ? "green" : "gray"}
 												/>{" "}
@@ -1965,7 +2156,7 @@ export function MonitorSection({ data }: { data: Dashboard }) {
 											? ` · latensi ${fmtNum(model.avgLatencyMs)} ms`
 											: ""}
 										{model.lastAt
-											? ` · terakhir: ${model.lastSource || model.providers[0] || "-"}, ${fmtAgo(model.lastAt)}`
+											? ` · request terakhir lewat ${model.lastSource || model.providers[0] || "-"}, ${fmtAgo(model.lastAt)}`
 											: ""}
 									</p>
 									<div
@@ -1982,7 +2173,7 @@ export function MonitorSection({ data }: { data: Dashboard }) {
 											<span
 												key={i}
 												title={`${23 - i} jam lalu: ${b.requests} request, ${b.errors} error`}
-												className={`h-5 w-1.5 rounded-sm ${b.requests === 0 ? "bg-zinc-500/30" : b.errors === 0 ? "bg-emerald-500" : b.errors >= b.requests ? "bg-red-500" : "bg-amber-500"}`}
+												className={`h-5 w-1.5 rounded-sm ${b.requests === 0 ? "bg-muted-foreground/30" : b.errors === 0 ? "bg-[hsl(var(--chart-1))]" : b.errors >= b.requests ? "bg-[hsl(var(--chart-2))]" : "bg-[hsl(var(--chart-4))]"}`}
 											/>
 										))}
 									</div>
@@ -2035,7 +2226,13 @@ export function AdapterSettingsSection({
 		},
 		onError: (e) => setMsg(e.message),
 	});
-	if (!settings) return null;
+	if (!settings)
+		return (
+			<KukerEmpty
+				text="Pengaturan adapter belum terbaca."
+				hint="Periksa koneksi adapter di tab Koneksi, lalu muat ulang halaman ini."
+			/>
+		);
 	return (
 		<div className="flex flex-col gap-4">
 			<div
@@ -2046,7 +2243,7 @@ export function AdapterSettingsSection({
 						<CardHeader>
 							<CardTitle>Katalog</CardTitle>
 							<CardDescription>
-								{settings.catalog.source}
+								Sumber katalog: {settings.catalog.source}
 								{settings.catalog.generatedAt
 									? ` · ${fmtDate(settings.catalog.generatedAt)}`
 									: ""}{" "}
@@ -2133,19 +2330,23 @@ export function AdapterSettingsSection({
 					<Card>
 						<CardHeader>
 							<CardTitle>Pembayaran</CardTitle>
+							<CardDescription>
+								Baca-saja di panel ini. Nilai diubah di konfigurasi server
+								adapter.
+							</CardDescription>
 						</CardHeader>
 						<CardContent className="flex flex-col">
 							<SettingLine
 								label="QRIS Sumopod"
 								value={
 									settings.payment.configured
-										? `${settings.payment.environment} tersambung`
+										? `${settings.payment.environment === "sandbox" ? "Sandbox (uji)" : "Produksi"} tersambung`
 										: "Belum dikonfigurasi"
 								}
 							/>
 							<Separator />
 							<SettingLine
-								label="Top up"
+								label="Isi saldo"
 								value={`${fmtIdr(settings.payment.minTopupIdr)} sampai ${fmtIdr(settings.payment.maxTopupIdr)}`}
 							/>
 							<Separator />
@@ -2153,8 +2354,8 @@ export function AdapterSettingsSection({
 								label="Playground"
 								value={
 									settings.playgroundConfigured
-										? "Key playground terisi"
-										: "Key playground belum diset"
+										? "Kunci playground terisi"
+										: "Kunci playground belum diisi"
 								}
 							/>
 							<Separator />
@@ -2174,7 +2375,10 @@ function SettingLine({ label, value }: { label: string; value: string }) {
 	return (
 		<div className="flex items-center justify-between gap-3 py-2.5">
 			<span className="text-sm">{label}</span>
-			<span className="min-w-0 truncate text-right text-sm text-muted-foreground">
+			<span
+				className="min-w-0 truncate text-right text-sm text-muted-foreground"
+				title={value}
+			>
 				{value}
 			</span>
 		</div>

@@ -91,7 +91,8 @@ export function aggregatePeriods(entries: MeteringEntry[]): PeriodTotal[] {
 			period,
 			bandwidthGb: row.bandwidthGb,
 			storageGb: row.storageGb,
-			cpuPercent: row.entries > 0 ? Math.round(row.cpuSum / row.entries) : 0,
+			cpuPercent:
+				row.entries > 0 ? Math.round((row.cpuSum / row.entries) * 10) / 10 : 0,
 			entries: row.entries,
 		}));
 }

@@ -1,5 +1,10 @@
 import { useState } from "react";
 import { toast } from "sonner";
+import {
+	KukerPagination,
+	KukerSearch,
+	paginate,
+} from "~/components/dashboard/kuker-shared-ui";
 import { Button } from "~/components/ui/button";
 import {
 	Card,
@@ -10,7 +15,7 @@ import {
 } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
 import { Progress } from "~/components/ui/progress";
-import { fmtDateOnly } from "~/lib/kuker-format";
+import { fmtDateOnly, fmtGb, fmtNum, fmtPeriod } from "~/lib/kuker-format";
 import { api } from "~/utils/api";
 import {
 	type AskConfirm,
@@ -39,6 +44,21 @@ export function LayananSection({
 		opts("Status layanan diperbarui."),
 	);
 	const [provisionMsg, setProvisionMsg] = useState<Record<string, string>>({});
+	const [query, setQuery] = useState("");
+	const [statusFilter, setStatusFilter] = useState("semua");
+	const [page, setPage] = useState(1);
+	const filteredServices = d.services.filter((x) => {
+		const q = query.trim().toLowerCase();
+		const matchesQuery =
+			!q ||
+			`${x.label} ${customerNameOf(d, x.customerId)} ${planNameOf(d, x.planId)}`
+				.toLowerCase()
+				.includes(q);
+		return (
+			matchesQuery && (statusFilter === "semua" || x.status === statusFilter)
+		);
+	});
+	const servicePage = paginate(filteredServices, page, 20);
 	const serviceProvision = api.kukerhub.serviceProvision.useMutation({
 		onSuccess: (result, variables) => {
 			utils.kukerhub.dashboard.invalidate();
@@ -54,20 +74,55 @@ export function LayananSection({
 	return (
 		<Card>
 			<CardHeader>
-				<CardTitle>Layanan ({d.services.length})</CardTitle>
+				<CardTitle>Layanan ({fmtNum(d.services.length)})</CardTitle>
 				<CardDescription>
-					{s.provisioning.health.note}
+					Status layanan adalah catatan langganan; container adalah mesin yang
+					berjalan. Keduanya bisa berbeda. {s.provisioning.health.note}
 				</CardDescription>
+				<div className="mt-2 flex flex-wrap gap-2">
+					<KukerSearch
+						value={query}
+						onChange={(v) => {
+							setQuery(v);
+							setPage(1);
+						}}
+						placeholder="Cari layanan, pelanggan, atau paket"
+						label="Cari layanan"
+					/>
+					<select
+						aria-label="Filter status layanan"
+						className="h-11 rounded-lg border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 sm:h-10"
+						value={statusFilter}
+						onChange={(e) => {
+							setStatusFilter(e.target.value);
+							setPage(1);
+						}}
+					>
+						<option value="semua">Semua status</option>
+						<option value="active">Aktif</option>
+						<option value="suspended">Ditangguhkan</option>
+						<option value="stopped">Berhenti</option>
+						<option value="pending">Menunggu pembayaran</option>
+					</select>
+				</div>
 			</CardHeader>
 			<CardContent>
-				{d.services.length === 0 ? (
-					<Empty text="Belum ada layanan." />
+				{filteredServices.length === 0 ? (
+					<Empty
+						text={
+							query || statusFilter !== "semua"
+								? "Tidak ada layanan cocok dengan pencarian/filter."
+								: "Belum ada layanan."
+						}
+					/>
 				) : (
-					d.services.map((x) => (
+					servicePage.rows.map((x) => (
 						<div key={x.id} className="border-b py-3 last:border-0">
 							<div className="flex flex-wrap items-center justify-between gap-2">
 								<div className="min-w-0">
-									<p className="truncate text-sm font-medium">{x.label}</p>
+									<p className="truncate text-sm font-medium" title={x.label}>
+										{x.label}
+									</p>
 									<p className="truncate text-xs text-muted-foreground">
 										{customerNameOf(d, x.customerId)} ·{" "}
 										{planNameOf(d, x.planId)} · {fmtDateOnly(x.startDate)}{" "}
@@ -90,10 +145,20 @@ export function LayananSection({
 										size="sm"
 										disabled={serviceProvision.isPending}
 										onClick={() =>
-											serviceProvision.mutate({ id: x.id, action: "create" })
+											askConfirm({
+												title: `Buat container untuk ${x.label}?`,
+												description:
+													"Container layanan dibuat di server KukerNet.",
+												actionLabel: "Buat container",
+												onConfirm: () =>
+													serviceProvision.mutateAsync({
+														id: x.id,
+														action: "create",
+													}),
+											})
 										}
 									>
-										Provisioning container
+										Buat container
 									</Button>
 								) : (
 									<>
@@ -102,13 +167,20 @@ export function LayananSection({
 												size="sm"
 												disabled={serviceProvision.isPending}
 												onClick={() =>
-													serviceProvision.mutate({
-														id: x.id,
-														action: "unsuspend",
+													askConfirm({
+														title: `Jalankan lagi container ${x.label}?`,
+														description:
+															"Container yang ditangguhkan dijalankan lagi.",
+														actionLabel: "Jalankan lagi",
+														onConfirm: () =>
+															serviceProvision.mutateAsync({
+																id: x.id,
+																action: "unsuspend",
+															}),
 													})
 												}
 											>
-												Unsuspend
+												Jalankan lagi
 											</Button>
 										) : (
 											<Button
@@ -116,13 +188,21 @@ export function LayananSection({
 												variant="outline"
 												disabled={serviceProvision.isPending}
 												onClick={() =>
-													serviceProvision.mutate({
-														id: x.id,
-														action: "suspend",
+													askConfirm({
+														title: `Tangguhkan container ${x.label}?`,
+														description:
+															"Container berhenti berjalan sampai dijalankan lagi. Data tetap.",
+														actionLabel: "Tangguhkan container",
+														destructive: true,
+														onConfirm: () =>
+															serviceProvision.mutateAsync({
+																id: x.id,
+																action: "suspend",
+															}),
 													})
 												}
 											>
-												Suspend
+												Tangguhkan container
 											</Button>
 										)}
 										<Button
@@ -131,19 +211,20 @@ export function LayananSection({
 											disabled={serviceProvision.isPending}
 											onClick={() =>
 												askConfirm({
-													title: `Terminate container ${x.label}?`,
+													title: `Hapus container ${x.label}?`,
 													description:
 														"Container dihapus. Catatan layanan, tagihan, dan pemakaian tetap.",
-													actionLabel: "Terminate",
+													actionLabel: "Hapus container",
+													destructive: true,
 													onConfirm: () =>
-														serviceProvision.mutate({
+														serviceProvision.mutateAsync({
 															id: x.id,
 															action: "terminate",
 														}),
 												})
 											}
 										>
-											Terminate
+											Hapus container
 										</Button>
 									</>
 								)}
@@ -151,21 +232,26 @@ export function LayananSection({
 									<Button
 										key={st}
 										size="sm"
-										variant={x.status === st ? "default" : "outline"}
+										variant={x.status === st ? "secondary" : "outline"}
+										aria-pressed={x.status === st}
 										disabled={serviceStatus.isPending}
 										onClick={() => {
-											if (st === "stopped" && x.status !== "stopped") {
-												askConfirm({
-													title: `Hentikan layanan ${x.label}?`,
-													description:
-														"Dicatat berhenti. Container tidak ikut terhapus.",
-													actionLabel: "Berhenti",
-													onConfirm: () =>
-														serviceStatus.mutate({ id: x.id, status: st }),
-												});
-											} else {
-												serviceStatus.mutate({ id: x.id, status: st });
-											}
+											if (x.status === st) return;
+											const label =
+												st === "active"
+													? "Aktif"
+													: st === "suspended"
+														? "Ditangguhkan"
+														: "Berhenti";
+											askConfirm({
+												title: `Ubah status layanan ${x.label} menjadi ${label}?`,
+												description:
+													"Ini mengubah catatan langganan, bukan container. Container diatur lewat tombol container.",
+												actionLabel: `Jadikan ${label}`,
+												destructive: st !== "active",
+												onConfirm: () =>
+													serviceStatus.mutateAsync({ id: x.id, status: st }),
+											});
 										}}
 									>
 										{st === "active"
@@ -179,12 +265,24 @@ export function LayananSection({
 						</div>
 					))
 				)}
+				<KukerPagination
+					page={servicePage.page}
+					total={filteredServices.length}
+					pageSize={20}
+					onPage={setPage}
+				/>
 			</CardContent>
 		</Card>
 	);
 }
 
 export function DomainSection({ d }: { d: KukerHubDash }) {
+	const [query, setQuery] = useState("");
+	const [page, setPage] = useState(1);
+	const filteredDomains = d.domains.filter((x) =>
+		x.domain.toLowerCase().includes(query.trim().toLowerCase()),
+	);
+	const domainPage = paginate(filteredDomains, page, 20);
 	const [result, setResult] = useState<{
 		domain: string;
 		available: boolean;
@@ -209,11 +307,6 @@ export function DomainSection({ d }: { d: KukerHubDash }) {
 		onSuccess: (r) => {
 			setResult(r.result);
 			setError("");
-			toast.success(
-				r.result.available
-					? `${r.result.domain} kemungkinan tersedia menurut RDAP.`
-					: `${r.result.domain} terdaftar${r.result.registrar ? ` di ${r.result.registrar}` : ""}.`,
-			);
 		},
 		onError: (e) => toast.error(e.message),
 	});
@@ -222,7 +315,10 @@ export function DomainSection({ d }: { d: KukerHubDash }) {
 			<Card>
 				<CardHeader>
 					<CardTitle>Cek domain</CardTitle>
-					<CardDescription>Pembelian domain belum tersambung.</CardDescription>
+					<CardDescription>
+						Pembelian domain belum tersambung. Domain tercatat hanya untuk
+						dilihat di sini; pelanggan mengubahnya di dashboard KukerHub.
+					</CardDescription>
 				</CardHeader>
 				<CardContent className="flex flex-col gap-3">
 					<form
@@ -236,7 +332,11 @@ export function DomainSection({ d }: { d: KukerHubDash }) {
 						}}
 					>
 						<Input
+							id="cek-domain"
 							name="domain"
+							type="text"
+							inputMode="url"
+							autoComplete="off"
 							required
 							className="min-w-0 flex-1"
 							placeholder="namatoko.com"
@@ -282,17 +382,38 @@ export function DomainSection({ d }: { d: KukerHubDash }) {
 			</Card>
 			<Card>
 				<CardHeader>
-					<CardTitle>Domain ({d.domains.length})</CardTitle>
+					<CardTitle>Domain ({fmtNum(d.domains.length)})</CardTitle>
+					<KukerSearch
+						value={query}
+						onChange={(v) => {
+							setQuery(v);
+							setPage(1);
+						}}
+						placeholder="Cari domain"
+						label="Cari domain"
+						className="mt-2"
+					/>
 				</CardHeader>
 				<CardContent>
-					{d.domains.length === 0 ? (
-						<Empty text="Belum ada domain tercatat." />
+					{filteredDomains.length === 0 ? (
+						<Empty
+							text={
+								query
+									? "Tidak ada domain cocok dengan pencarian."
+									: "Belum ada domain tercatat."
+							}
+						/>
 					) : (
-						d.domains.map((x) => (
+						domainPage.rows.map((x) => (
 							<div key={x.id} className="border-b py-3 last:border-0">
 								<div className="flex flex-wrap items-center justify-between gap-2">
 									<div className="min-w-0">
-										<p className="truncate text-sm font-medium">{x.domain}</p>
+										<p
+											className="truncate text-sm font-medium"
+											title={x.domain}
+										>
+											{x.domain}
+										</p>
 										<p className="truncate text-xs text-muted-foreground">
 											{serviceLabelOf(d, x.serviceId)} · kedaluwarsa{" "}
 											{fmtDateOnly(x.expiresAt)}
@@ -314,6 +435,12 @@ export function DomainSection({ d }: { d: KukerHubDash }) {
 							</div>
 						))
 					)}
+					<KukerPagination
+						page={domainPage.page}
+						total={filteredDomains.length}
+						pageSize={20}
+						onPage={setPage}
+					/>
 				</CardContent>
 			</Card>
 		</div>
@@ -362,7 +489,7 @@ export function MeteringSection({ d }: { d: KukerHubDash }) {
 									summary.bandwidth.percent,
 								],
 								[
-									"Storage",
+									"Penyimpanan",
 									summary.storage.used,
 									summary.storage.quota,
 									"GB",
@@ -383,7 +510,7 @@ export function MeteringSection({ d }: { d: KukerHubDash }) {
 								<CardTitle>{service.label}</CardTitle>
 								<CardDescription>
 									{summary?.latestPeriod
-										? `Periode terakhir ${summary.latestPeriod}`
+										? `Periode terakhir ${fmtPeriod(summary.latestPeriod)}`
 										: "Belum ada catatan pemakaian."}
 								</CardDescription>
 							</CardHeader>
@@ -410,7 +537,10 @@ export function MeteringSection({ d }: { d: KukerHubDash }) {
 												{percent != null ? ` · ${percent}%` : ""}
 											</span>
 										</div>
-										<Progress value={Math.min(100, percent ?? 0)} />
+										<Progress
+											value={Math.min(100, percent ?? 0)}
+											aria-label={`${label} ${service.label}: ${fmtGb(used)} ${unit}${quota > 0 ? ` dari ${fmtGb(quota)} ${unit}` : ""}`}
+										/>
 									</div>
 								))}
 							</CardContent>
@@ -418,31 +548,36 @@ export function MeteringSection({ d }: { d: KukerHubDash }) {
 					);
 				})
 			)}
-			<Card>
-				<CardHeader>
-					<CardTitle>Pemakaian ({d.metering.length})</CardTitle>
-				</CardHeader>
-				<CardContent>
-					{d.metering.length === 0 ? (
-						<Empty text="Belum ada catatan pemakaian." />
-					) : (
-						d.metering.map((m) => (
-							<div
-								key={m.id}
-								className="flex flex-wrap items-center justify-between gap-2 border-b py-2.5 last:border-0"
-							>
-								<p className="min-w-0 truncate text-sm font-medium">
-									{serviceLabelOf(d, m.serviceId)}
-								</p>
-								<p className="text-xs text-muted-foreground">
-									{m.period} · bandwidth {m.bandwidthGb} GB · storage{" "}
-									{m.storageGb} GB · CPU {m.cpuPercent}%
-								</p>
-							</div>
-						))
-					)}
-				</CardContent>
-			</Card>
+			{d.metering.length > 0 ? (
+				<Card>
+					<CardHeader>
+						<CardTitle>
+							Catatan pemakaian ({fmtNum(d.metering.length)})
+						</CardTitle>
+					</CardHeader>
+					<CardContent>
+						{d.metering.length === 0 ? (
+							<Empty text="Belum ada catatan pemakaian." />
+						) : (
+							d.metering.map((m) => (
+								<div
+									key={m.id}
+									className="flex flex-wrap items-center justify-between gap-2 border-b py-2.5 last:border-0"
+								>
+									<p className="min-w-0 truncate text-sm font-medium">
+										{serviceLabelOf(d, m.serviceId)}
+									</p>
+									<p className="text-xs text-muted-foreground">
+										{fmtPeriod(m.period)} · bandwidth {fmtGb(m.bandwidthGb)} GB
+										· penyimpanan {fmtGb(m.storageGb)} GB · CPU{" "}
+										{fmtGb(m.cpuPercent)}%
+									</p>
+								</div>
+							))
+						)}
+					</CardContent>
+				</Card>
+			) : null}
 		</div>
 	);
 }

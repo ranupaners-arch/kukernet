@@ -1,5 +1,9 @@
 import { Plug } from "lucide-react";
 import { useState } from "react";
+import {
+	KukerEmpty,
+	KukerSearch,
+} from "~/components/dashboard/kuker-shared-ui";
 import { Badge } from "~/components/ui/badge";
 import {
 	Card,
@@ -8,7 +12,6 @@ import {
 	CardHeader,
 	CardTitle,
 } from "~/components/ui/card";
-import { Input } from "~/components/ui/input";
 import { Separator } from "~/components/ui/separator";
 import {
 	Table,
@@ -24,23 +27,25 @@ const OPENAI_BASE = "https://api.kukerjain.dev/v1";
 const ANTHROPIC_BASE = "https://api.kukerjain.dev";
 
 function DocCard({
+	id,
 	title,
 	description,
 	children,
 }: {
+	id: string;
 	title: string;
 	description?: string;
 	children: React.ReactNode;
 }) {
 	return (
-		<Card>
+		<Card id={id} className="min-w-0 scroll-mt-24">
 			<CardHeader>
 				<CardTitle>{title}</CardTitle>
 				{description && (
 					<CardDescription className="leading-5">{description}</CardDescription>
 				)}
 			</CardHeader>
-			<CardContent className="flex flex-col gap-3 text-sm leading-6">
+			<CardContent className="flex min-w-0 flex-col gap-3 text-sm leading-6">
 				{children}
 			</CardContent>
 		</Card>
@@ -51,24 +56,44 @@ const ENDPOINTS: [string, string, string][] = [
 	["POST", "/v1/chat/completions", "Chat OpenAI, streaming SSE"],
 	["POST", "/v1/responses", "Responses OpenAI"],
 	["POST", "/v1/messages", "Messages Anthropic, x-api-key"],
-	["GET", "/v1/models", "Daftar model untuk key"],
+	["GET", "/v1/models", "Daftar model untuk kunci ini"],
 	["POST", "/v1/embeddings", "Embedding teks"],
 	["POST", "/v1/images/generations", "Pembuatan gambar"],
 	["POST", "/v1/audio/transcriptions", "Transkripsi audio"],
-	["GET", "/v1/usage/balance", "Saldo dan pemakaian key"],
+	["GET", "/v1/usage/balance", "Saldo dan pemakaian kunci ini"],
 ];
 
 const ERRORS: [string, string][] = [
-	["401", "Key salah/tidak ada/dicabut"],
+	["401", "Kunci salah/tidak ada/dicabut"],
 	["402", "Saldo/paket/kuota tidak cukup"],
 	["404", "Model atau endpoint tidak ditemukan"],
-	["429", "Rate limit RPM/TPM terlampaui"],
+	["429", "Batas laju RPM/TPM terlampaui"],
 ];
 
 export function DokumentasiSection() {
 	return (
-		<div className="flex flex-col gap-4">
+		<div className="flex min-w-0 flex-col gap-4">
+			<nav aria-label="Daftar isi dokumentasi" className="flex flex-wrap gap-2">
+				{[
+					["#dok-base-url", "Base URL"],
+					["#dok-endpoint", "Endpoint"],
+					["#dok-curl", "curl"],
+					["#dok-sdk", "Python & JavaScript"],
+					["#dok-fitur", "Fitur model"],
+					["#dok-tagihan", "Penagihan"],
+					["#dok-error", "Error"],
+				].map(([href, label]) => (
+					<a
+						key={href}
+						href={href}
+						className="inline-flex min-h-11 items-center rounded-lg border px-3 text-sm font-medium hover:bg-muted sm:min-h-9"
+					>
+						{label}
+					</a>
+				))}
+			</nav>
 			<DocCard
+				id="dok-base-url"
 				title="Base URL dan autentikasi"
 				description="OpenAI: base /v1. Anthropic: root."
 			>
@@ -76,30 +101,36 @@ export function DokumentasiSection() {
 					text={`OpenAI base URL    ${OPENAI_BASE}\nAnthropic base URL ${ANTHROPIC_BASE}\n\nAuthorization: Bearer <API_KEY>\nx-api-key: <API_KEY>   (format Anthropic)`}
 				/>
 				<p className="text-muted-foreground">
-					Key tampil utuh sekali saat dibuat. Jangan taruh di kode publik/repo.
+					Kunci API tampil utuh sekali saat dibuat. Jangan taruh di kode
+					publik/repo.
 				</p>
 			</DocCard>
 
-			<DocCard title="Endpoint">
-				<div className="overflow-x-auto">
+			<DocCard id="dok-endpoint" title="Endpoint">
+				<div className="min-w-0 overflow-x-auto">
 					<Table>
 						<TableHeader>
 							<TableRow>
 								<TableHead>Metode</TableHead>
 								<TableHead>Path</TableHead>
-								<TableHead className="hidden sm:table-cell">Fungsi</TableHead>
+								<TableHead>Fungsi</TableHead>
 							</TableRow>
 						</TableHeader>
 						<TableBody>
 							{ENDPOINTS.map(([method, path, desc]) => (
 								<TableRow key={path}>
 									<TableCell>
-										<Badge variant="secondary">{method}</Badge>
+										<Badge
+											variant={method === "GET" ? "blue" : "green"}
+											className="h-auto min-h-5 px-2 py-0.5"
+										>
+											{method}
+										</Badge>
 									</TableCell>
 									<TableCell className="break-all font-medium">
 										{path}
 									</TableCell>
-									<TableCell className="hidden sm:table-cell">{desc}</TableCell>
+									<TableCell className="min-w-40">{desc}</TableCell>
 								</TableRow>
 							))}
 						</TableBody>
@@ -107,7 +138,7 @@ export function DokumentasiSection() {
 				</div>
 			</DocCard>
 
-			<DocCard title="Contoh curl">
+			<DocCard id="dok-curl" title="Contoh curl">
 				<CopyBlock
 					text={`curl ${OPENAI_BASE}/chat/completions \\\n  -H "Authorization: Bearer <API_KEY>" \\\n  -H "Content-Type: application/json" \\\n  -d '{\n    "model": "<MODEL_ID>",\n    "messages": [{"role": "user", "content": "Halo"}]\n  }'`}
 				/>
@@ -116,13 +147,16 @@ export function DokumentasiSection() {
 				/>
 			</DocCard>
 
-			<div className="grid gap-4 xl:grid-cols-2">
-				<DocCard title="Contoh Python">
+			<div
+				id="dok-sdk"
+				className="grid min-w-0 gap-4 scroll-mt-24 xl:grid-cols-2"
+			>
+				<DocCard id="dok-python" title="Contoh Python">
 					<CopyBlock
 						text={`from openai import OpenAI\n\nclient = OpenAI(\n    base_url="${OPENAI_BASE}",\n    api_key="<API_KEY>",\n)\n\nresponse = client.chat.completions.create(\n    model="<MODEL_ID>",\n    messages=[{"role": "user", "content": "Halo"}],\n)\nprint(response.choices[0].message.content)`}
 					/>
 				</DocCard>
-				<DocCard title="Contoh JavaScript">
+				<DocCard id="dok-javascript" title="Contoh JavaScript">
 					<CopyBlock
 						text={`import OpenAI from "openai";\n\nconst client = new OpenAI({\n  baseURL: "${OPENAI_BASE}",\n  apiKey: "<API_KEY>",\n});\n\nconst response = await client.chat.completions.create({\n  model: "<MODEL_ID>",\n  messages: [{ role: "user", content: "Halo" }],\n});\nconsole.log(response.choices[0].message.content);`}
 					/>
@@ -130,8 +164,9 @@ export function DokumentasiSection() {
 			</div>
 
 			<DocCard
+				id="dok-fitur"
 				title="Streaming, tool calling, vision, JSON mode, reasoning"
-				description="Sesuai label model di Model & Harga."
+				description="Sesuai label model di Kelola Model."
 			>
 				<ul className="list-disc flex flex-col gap-1 pl-5 text-muted-foreground">
 					<li>
@@ -150,20 +185,21 @@ export function DokumentasiSection() {
 			</DocCard>
 
 			<DocCard
-				title="Penagihan dan rate limit"
-				description="Harga per 1M token di Model & Harga."
+				id="dok-tagihan"
+				title="Penagihan dan batas laju"
+				description="Harga per 1 juta token di Kelola Model."
 			>
 				<ul className="list-disc flex flex-col gap-1 pl-5 text-muted-foreground">
 					<li>Paket sebelum saldo; kuota gratis sesuai aturannya.</li>
 					<li>Cache mengikuti harga cache model bila dilaporkan provider.</li>
 					<li>Model gratis Rp0 tidak memotong saldo.</li>
-					<li>Rate limit RPM/TPM per key, lewat = 429.</li>
-					<li>Saldo habis = 402. Top up QRIS mulai Rp10.000.</li>
+					<li>Batas laju RPM/TPM per kunci, lewat = 429.</li>
+					<li>Saldo habis = 402. Isi saldo QRIS mulai Rp10.000.</li>
 				</ul>
 			</DocCard>
 
-			<DocCard title="Error">
-				<div className="overflow-x-auto">
+			<DocCard id="dok-error" title="Error">
+				<div className="min-w-0 overflow-x-auto">
 					<Table>
 						<TableHeader>
 							<TableRow>
@@ -175,7 +211,9 @@ export function DokumentasiSection() {
 							{ERRORS.map(([code, desc]) => (
 								<TableRow key={code}>
 									<TableCell>
-										<Badge variant="destructive">{code}</Badge>
+										<Badge variant="red" className="h-auto min-h-5 px-2 py-0.5">
+											{code}
+										</Badge>
 									</TableCell>
 									<TableCell>{desc}</TableCell>
 								</TableRow>
@@ -378,36 +416,60 @@ const INTEGRATIONS: Integration[] = [
 
 export function IntegrasiSection() {
 	const [query, setQuery] = useState("");
-	const items = INTEGRATIONS.filter((item) =>
-		item.name.toLowerCase().includes(query.trim().toLowerCase()),
-	);
+	const [kind, setKind] = useState("semua");
+	const items = INTEGRATIONS.filter((item) => {
+		const q = query.trim().toLowerCase();
+		const matchesQuery =
+			!q ||
+			`${item.name} ${item.kind} ${item.steps.join(" ")}`
+				.toLowerCase()
+				.includes(q);
+		return matchesQuery && (kind === "semua" || item.kind === kind);
+	});
 	return (
-		<div className="flex flex-col gap-4">
+		<div className="flex min-w-0 flex-col gap-4">
 			<div className="flex flex-wrap items-center gap-3">
-				<Input
-					className="max-w-sm"
-					placeholder="Cari integrasi"
+				<KukerSearch
 					value={query}
-					onChange={(e) => setQuery(e.target.value)}
+					onChange={setQuery}
+					placeholder="Cari nama, jenis, atau langkah integrasi"
+					label="Cari integrasi"
 				/>
-				<p className="text-sm text-muted-foreground">
-					{items.length} dari {INTEGRATIONS.length} integrasi, base URL{" "}
+				<select
+					aria-label="Filter jenis integrasi"
+					className="h-11 rounded-lg border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 sm:h-10"
+					value={kind}
+					onChange={(e) => setKind(e.target.value)}
+				>
+					<option value="semua">Semua jenis</option>
+					<option value="Coding agent">Coding agent</option>
+					<option value="Chat dan workflow">Chat dan workflow</option>
+					<option value="SDK">SDK</option>
+				</select>
+				<p className="min-w-0 text-sm break-all text-muted-foreground">
+					{items.length} dari {INTEGRATIONS.length} integrasi · base URL{" "}
 					{OPENAI_BASE}
 				</p>
 			</div>
-			<div className="grid gap-4 xl:grid-cols-2">
+			<p className="text-sm text-muted-foreground">
+				Langkah berikut pola umum format OpenAI/Anthropic. Nama menu tiap alat
+				bisa berubah mengikuti versi alatnya.
+			</p>
+			<div className="grid min-w-0 gap-4 xl:grid-cols-2">
 				{items.map((item) => (
-					<Card key={item.name}>
+					<Card key={item.name} className="min-w-0">
 						<CardHeader>
 							<div className="flex flex-wrap items-center gap-2">
 								<CardTitle className="flex items-center gap-2">
 									<Plug className="size-4 shrink-0" />
 									{item.name}
 								</CardTitle>
-								<Badge variant="secondary">{item.kind}</Badge>
+								<Badge variant="blue" className="h-auto min-h-5 px-2 py-0.5">
+									{item.kind}
+								</Badge>
 							</div>
 						</CardHeader>
-						<CardContent className="flex flex-col gap-3 text-sm leading-6">
+						<CardContent className="flex min-w-0 flex-col gap-3 text-sm leading-6">
 							<ol className="list-decimal flex flex-col gap-1 pl-5 text-muted-foreground">
 								{item.steps.map((step) => (
 									<li key={step}>{step}</li>
@@ -419,11 +481,9 @@ export function IntegrasiSection() {
 					</Card>
 				))}
 			</div>
-			{items.length === 0 && (
-				<p className="text-sm text-muted-foreground">
-					Tidak ada integrasi cocok.
-				</p>
-			)}
+			{items.length === 0 ? (
+				<KukerEmpty text="Tidak ada integrasi cocok dengan pencarian/filter." />
+			) : null}
 		</div>
 	);
 }

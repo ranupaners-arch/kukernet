@@ -1,18 +1,26 @@
 import { useState } from "react";
 import { toast } from "sonner";
+import {
+	KukerEmpty,
+	KukerError,
+	KukerPagination,
+	KukerSearch,
+	paginate,
+} from "~/components/dashboard/kuker-shared-ui";
 import { KukerCardSkeleton } from "~/components/dashboard/kuker-skeleton";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { Switch } from "~/components/ui/switch";
-import { fmtDateTimeShort } from "~/lib/kuker-format";
+import { fmtDate } from "~/lib/kuker-format";
 import { api } from "~/utils/api";
+import type { AskConfirm } from "./kukerhub-shared";
 
 // Akun dashboard pelanggan KukerHub (hub.kukerjain.dev): metode login
 // (password, Google, passkey, MFA), sesi aktif, notifikasi, riwayat
 // perubahan pengaturan, dan toggle kebijakan global + per pelanggan.
 
-const fmtDateTime = fmtDateTimeShort;
+const fmtDateTime = fmtDate;
 
 const EVENT_LABEL: Record<string, string> = {
 	"profile.updated": "Profil diubah",
@@ -82,11 +90,10 @@ function ToggleRow({
 		<div className="flex items-center justify-between gap-3 py-2">
 			<div className="min-w-0">
 				<p className="text-sm font-medium">{label}</p>
-				{hint ? (
-					<p className="truncate text-xs text-muted-foreground">{hint}</p>
-				) : null}
+				{hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
 			</div>
 			<Switch
+				aria-label={label}
 				checked={checked}
 				disabled={disabled}
 				onCheckedChange={onChange}
@@ -98,21 +105,27 @@ function ToggleRow({
 function MethodBadge({ on, label }: { on: boolean; label: string }) {
 	return (
 		<Badge
-			variant={on ? "default" : "outline"}
-			className="shrink-0 whitespace-nowrap"
+			variant={on ? "green" : "blank"}
+			className="h-auto min-h-5 shrink-0 px-2 py-0.5 whitespace-nowrap"
 		>
 			{label}
-			{on ? "" : " mati"}
+			{on ? " aktif" : " tidak aktif"}
 		</Badge>
 	);
 }
 
-export function ShowKukerHubAccounts() {
+export function ShowKukerHubAccounts({
+	askConfirm,
+}: {
+	askConfirm: AskConfirm;
+}) {
 	const utils = api.useUtils();
 	const accounts = api.kukerhub.accounts.useQuery(undefined, {
 		staleTime: 30_000,
 	});
 	const [openId, setOpenId] = useState<string | null>(null);
+	const [query, setQuery] = useState("");
+	const [page, setPage] = useState(1);
 	const detail = api.kukerhub.accountDetail.useQuery(
 		{ id: openId ?? "" },
 		{ enabled: !!openId, staleTime: 30_000 },
@@ -186,17 +199,21 @@ export function ShowKukerHubAccounts() {
 	if (accounts.isLoading) return <KukerCardSkeleton label="akun pelanggan" />;
 	if (accounts.error || !accounts.data)
 		return (
-			<Card>
-				<CardContent className="p-4 text-sm text-destructive">
-					Akun pelanggan belum bisa dimuat. {accounts.error?.message ?? ""}
-				</CardContent>
-			</Card>
+			<KukerError
+				message={accounts.error?.message ?? "Akun pelanggan belum bisa dimuat."}
+				onRetry={() => accounts.refetch()}
+			/>
 		);
 	const data = accounts.data;
 	const busy =
 		policyUpdate.isPending ||
 		accountPolicy.isPending ||
 		accountStatus.isPending;
+	const filteredAccounts = data.items.filter((a) => {
+		const q = query.trim().toLowerCase();
+		return !q || `${a.name} ${a.email}`.toLowerCase().includes(q);
+	});
+	const accountPage = paginate(filteredAccounts, page, 20);
 
 	return (
 		<div className="grid gap-4 lg:grid-cols-[320px_1fr]">
@@ -219,7 +236,15 @@ export function ShowKukerHubAccounts() {
 							}
 							checked={data.policy[row.key]}
 							disabled={busy}
-							onChange={(v) => policyUpdate.mutate({ [row.key]: v })}
+							onChange={(v) =>
+								askConfirm({
+									title: `${v ? "Aktifkan" : "Matikan"} ${row.label} untuk semua pelanggan?`,
+									description: row.hint,
+									actionLabel: v ? "Aktifkan" : "Matikan",
+									destructive: !v,
+									onConfirm: () => policyUpdate.mutateAsync({ [row.key]: v }),
+								})
+							}
 						/>
 					))}
 				</CardContent>
@@ -227,15 +252,33 @@ export function ShowKukerHubAccounts() {
 
 			<Card>
 				<CardHeader>
-					<CardTitle>Akun ({data.items.length})</CardTitle>
+					<CardTitle>Pelanggan ({data.items.length})</CardTitle>
+					<p className="text-sm text-muted-foreground">
+						Satu daftar akun pelanggan. Detail berisi kebijakan, passkey, sesi,
+						MFA, dan riwayat.
+					</p>
+					<KukerSearch
+						value={query}
+						onChange={(v) => {
+							setQuery(v);
+							setPage(1);
+						}}
+						placeholder="Cari nama atau email pelanggan"
+						label="Cari pelanggan"
+						className="mt-2"
+					/>
 				</CardHeader>
 				<CardContent>
-					{data.items.length === 0 ? (
-						<p className="py-6 text-center text-sm text-muted-foreground">
-							Belum ada akun pelanggan.
-						</p>
+					{filteredAccounts.length === 0 ? (
+						<KukerEmpty
+							text={
+								query
+									? "Tidak ada pelanggan cocok dengan pencarian."
+									: "Belum ada akun pelanggan."
+							}
+						/>
 					) : (
-						data.items.map((a) => (
+						accountPage.rows.map((a) => (
 							<div key={a.id} className="border-b py-3 last:border-0">
 								<div className="flex flex-wrap items-center justify-between gap-2">
 									<div className="min-w-0">
@@ -273,7 +316,7 @@ export function ShowKukerHubAccounts() {
 									<MethodBadge on={a.mfa_enabled} label="MFA" />
 									<MethodBadge
 										on={a.notifications.low_balance_alert}
-										label="Notif saldo"
+										label="Notifikasi saldo"
 									/>
 								</div>
 
@@ -308,9 +351,17 @@ export function ShowKukerHubAccounts() {
 																	checked={a.policy[row.key]}
 																	disabled={busy}
 																	onChange={(v) =>
-																		accountPolicy.mutate({
-																			id: a.id,
-																			overrides: { [row.key]: v },
+																		askConfirm({
+																			title: `${v ? "Aktifkan" : "Matikan"} ${row.label} untuk ${a.email}?`,
+																			description:
+																				"Kebijakan khusus akun ini, mengalahkan pengaturan global.",
+																			actionLabel: v ? "Aktifkan" : "Matikan",
+																			destructive: !v,
+																			onConfirm: () =>
+																				accountPolicy.mutateAsync({
+																					id: a.id,
+																					overrides: { [row.key]: v },
+																				}),
 																		})
 																	}
 																/>
@@ -320,9 +371,16 @@ export function ShowKukerHubAccounts() {
 																	size="sm"
 																	variant="ghost"
 																	onClick={() =>
-																		accountPolicy.mutate({
-																			id: a.id,
-																			overrides: { [row.key]: null },
+																		askConfirm({
+																			title: `Kembalikan ${row.label} ${a.email} ke pengaturan global?`,
+																			description:
+																				"Pengaturan khusus akun ini dihapus.",
+																			actionLabel: "Ikut global",
+																			onConfirm: () =>
+																				accountPolicy.mutateAsync({
+																					id: a.id,
+																					overrides: { [row.key]: null },
+																				}),
 																		})
 																	}
 																>
@@ -364,9 +422,17 @@ export function ShowKukerHubAccounts() {
 																variant="outline"
 																disabled={passkeyRemove.isPending}
 																onClick={() =>
-																	passkeyRemove.mutate({
-																		id: a.id,
-																		passkeyId: p.id,
+																	askConfirm({
+																		title: `Hapus passkey ${p.name} milik ${a.email}?`,
+																		description:
+																			"Passkey ini tidak bisa dipakai masuk lagi. Pelanggan bisa mendaftarkan passkey baru.",
+																		actionLabel: "Hapus passkey",
+																		destructive: true,
+																		onConfirm: () =>
+																			passkeyRemove.mutateAsync({
+																				id: a.id,
+																				passkeyId: p.id,
+																			}),
 																	})
 																}
 															>
@@ -388,7 +454,15 @@ export function ShowKukerHubAccounts() {
 															variant="outline"
 															disabled={sessionsRevokeAll.isPending}
 															onClick={() =>
-																sessionsRevokeAll.mutate({ id: a.id })
+																askConfirm({
+																	title: `Cabut semua sesi ${a.email}?`,
+																	description:
+																		"Pelanggan keluar dari semua perangkat dan harus masuk lagi.",
+																	actionLabel: "Cabut semua sesi",
+																	destructive: true,
+																	onConfirm: () =>
+																		sessionsRevokeAll.mutateAsync({ id: a.id }),
+																})
 															}
 														>
 															Cabut semua
@@ -412,9 +486,17 @@ export function ShowKukerHubAccounts() {
 															variant="outline"
 															disabled={sessionRevoke.isPending}
 															onClick={() =>
-																sessionRevoke.mutate({
-																	id: a.id,
-																	sessionId: s.id,
+																askConfirm({
+																	title: `Cabut sesi ${a.email}?`,
+																	description:
+																		"Perangkat itu keluar dan harus masuk lagi.",
+																	actionLabel: "Cabut sesi",
+																	destructive: true,
+																	onConfirm: () =>
+																		sessionRevoke.mutateAsync({
+																			id: a.id,
+																			sessionId: s.id,
+																		}),
 																})
 															}
 														>
@@ -430,19 +512,42 @@ export function ShowKukerHubAccounts() {
 														size="sm"
 														variant="outline"
 														disabled={mfaReset.isPending}
-														onClick={() => mfaReset.mutate({ id: a.id })}
+														onClick={() =>
+															askConfirm({
+																title: `Reset MFA ${a.email}?`,
+																description:
+																	"Authenticator pelanggan dimatikan. Pelanggan masuk lagi tanpa MFA dan bisa mengaktifkannya ulang.",
+																actionLabel: "Reset MFA",
+																destructive: true,
+																onConfirm: () =>
+																	mfaReset.mutateAsync({ id: a.id }),
+															})
+														}
 													>
 														Reset MFA
 													</Button>
 												) : null}
 												<Button
 													size="sm"
-													variant={a.disabled ? "default" : "outline"}
+													variant={a.disabled ? "outline" : "destructive"}
 													disabled={accountStatus.isPending}
 													onClick={() =>
-														accountStatus.mutate({
-															id: a.id,
-															disabled: !a.disabled,
+														askConfirm({
+															title: a.disabled
+																? `Aktifkan akun ${a.email}?`
+																: `Nonaktifkan akun ${a.email}?`,
+															description: a.disabled
+																? "Pelanggan bisa masuk lagi."
+																: "Pelanggan tidak bisa masuk dan sesi aktif dicabut. Layanan dan tagihan tetap tercatat.",
+															actionLabel: a.disabled
+																? "Aktifkan akun"
+																: "Nonaktifkan akun",
+															destructive: !a.disabled,
+															onConfirm: () =>
+																accountStatus.mutateAsync({
+																	id: a.id,
+																	disabled: !a.disabled,
+																}),
 														})
 													}
 												>
@@ -481,6 +586,12 @@ export function ShowKukerHubAccounts() {
 							</div>
 						))
 					)}
+					<KukerPagination
+						page={accountPage.page}
+						total={filteredAccounts.length}
+						pageSize={20}
+						onPage={setPage}
+					/>
 					{data.deleted.length > 0 ? (
 						<div className="mt-3 border-t pt-3">
 							<p className="text-xs uppercase tracking-wider text-muted-foreground">

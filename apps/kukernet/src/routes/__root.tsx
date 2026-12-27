@@ -8,7 +8,7 @@ import {
 	useRouterState,
 } from "@tanstack/react-router";
 import { ThemeProvider } from "next-themes";
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { lazy, type ReactNode, Suspense, useEffect, useState } from "react";
 import { ErrorPage } from "~/components/shared/error-page";
 import { SensitiveActionDialog } from "~/components/shared/sensitive-action-dialog";
 import { Toaster } from "~/components/ui/sonner";
@@ -19,7 +19,7 @@ import type { RouterContext } from "~/router";
 import appCss from "../styles.css?url";
 
 const DEFAULT_DESCRIPTION =
-	"The Open Source alternative to Netlify, Vercel, Heroku.";
+	"KukerNet: panel deploy dan kelola aplikasi, database, KukerKey, dan KukerHub di server sendiri.";
 
 const NavigationProgress = () => {
 	const loading = useRouterState({ select: (s) => s.status === "pending" });
@@ -75,7 +75,7 @@ const Providers = ({ children }: { children: ReactNode }) => {
 };
 
 const RootDocument = ({ children }: { children: ReactNode }) => (
-	<html lang="en" className="font-sans" suppressHydrationWarning>
+	<html lang="id" className="font-sans" suppressHydrationWarning>
 		<head>
 			<HeadContent />
 		</head>

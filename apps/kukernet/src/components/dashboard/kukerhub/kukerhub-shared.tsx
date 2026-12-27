@@ -1,8 +1,11 @@
 import type { inferRouterOutputs } from "@trpc/server";
 import { toast } from "sonner";
 import type { AppRouter } from "@/server/api/root";
-import { Badge } from "~/components/ui/badge";
-import { Label } from "~/components/ui/label";
+import {
+	KukerEmpty,
+	KukerField,
+	KukerStatusBadge,
+} from "~/components/dashboard/kuker-shared-ui";
 import { api } from "~/utils/api";
 
 export type KukerHubDash =
@@ -14,37 +17,33 @@ export type ConfirmRequest = {
 	title: string;
 	description: string;
 	actionLabel: string;
-	onConfirm: () => void;
+	destructive?: boolean;
+	onConfirm: () => Promise<unknown> | unknown;
 };
 export type AskConfirm = (request: ConfirmRequest) => void;
 
 export const selectCls =
-	"flex h-10 w-full min-w-0 rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+	"flex h-11 sm:h-10 w-full min-w-0 rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
-export function Field({
-	label,
-	required,
-	children,
-}: {
+export function Field(props: {
 	label: string;
 	required?: boolean;
+	hint?: string;
 	children: React.ReactNode;
 }) {
-	return (
-		<div className="flex min-w-0 flex-col gap-1.5">
-			<Label>
-				{label}
-				{required ? <span className="text-destructive"> *</span> : null}
-			</Label>
-			{children}
-		</div>
-	);
+	return <KukerField {...props} />;
 }
 
-export function Empty({ text }: { text: string }) {
-	return (
-		<p className="py-6 text-center text-sm text-muted-foreground">{text}</p>
-	);
+export function Empty({
+	text,
+	hint,
+	action,
+}: {
+	text: string;
+	hint?: string;
+	action?: React.ReactNode;
+}) {
+	return <KukerEmpty text={text} hint={hint} action={action} />;
 }
 
 const STATUS_LABEL: Record<string, string> = {
@@ -63,27 +62,15 @@ const STATUS_LABEL: Record<string, string> = {
 	closed: "Selesai",
 	yes: "Aktif",
 	no: "Nonaktif",
-	none: "Belum provisioning",
+	none: "Container belum dibuat",
 	provisioned: "Container jalan",
+	suspended_container: "Container ditangguhkan",
 	terminated: "Container dihapus",
-	error: "Provisioning error",
+	error: "Container gagal dibuat",
 };
 
 export function StatusBadge({ status }: { status: string }) {
-	return (
-		<Badge
-			variant={
-				["active", "paid", "yes", "provisioned"].includes(status)
-					? "default"
-					: status === "error"
-						? "destructive"
-						: "outline"
-			}
-			className="shrink-0 whitespace-nowrap"
-		>
-			{STATUS_LABEL[status] ?? status}
-		</Badge>
-	);
+	return <KukerStatusBadge status={status} label={STATUS_LABEL[status]} />;
 }
 
 // Opsi mutasi bersama: refresh dashboard + toast hasil.

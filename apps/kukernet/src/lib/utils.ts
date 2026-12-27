@@ -13,30 +13,42 @@ export async function generateSHA256Hash(text: string) {
 	return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+const timestampFmt = new Intl.DateTimeFormat("id-ID", {
+	day: "numeric",
+	month: "short",
+	year: "numeric",
+	hour: "2-digit",
+	minute: "2-digit",
+	timeZone: "Asia/Jakarta",
+});
+const tickDayFmt = new Intl.DateTimeFormat("id-ID", {
+	month: "short",
+	day: "numeric",
+	timeZone: "Asia/Jakarta",
+});
+const tickTimeFmt = new Intl.DateTimeFormat("id-ID", {
+	hour: "2-digit",
+	minute: "2-digit",
+	timeZone: "Asia/Jakarta",
+});
+
 export function formatTimestamp(timestamp: string | number | undefined) {
-	try {
-		if (typeof timestamp === "number") {
-			return new Date(timestamp).toLocaleString();
-		}
-		// Si es un string ISO, lo parseamos directamente
-		if (typeof timestamp === "string" && timestamp.includes("T")) {
-			const date = new Date(timestamp);
-			if (!Number.isNaN(date.getTime())) {
-				return date.toLocaleString();
-			}
-		}
-		return "Fecha inválida";
-	} catch {
-		return "Fecha inválida";
-	}
+	const date =
+		typeof timestamp === "number"
+			? new Date(timestamp)
+			: typeof timestamp === "string" && timestamp.includes("T")
+				? new Date(timestamp)
+				: null;
+	if (!date || Number.isNaN(date.getTime())) return "Tanggal tidak valid";
+	return timestampFmt.format(date);
 }
 
 export function formatChartTick(value: number, domain: [number, number]) {
 	const date = new Date(value);
 	if (domain[1] - domain[0] > 24 * 60 * 60 * 1000) {
-		return date.toLocaleDateString([], { month: "short", day: "numeric" });
+		return tickDayFmt.format(date);
 	}
-	return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+	return tickTimeFmt.format(date);
 }
 
 export function getFallbackAvatarInitials(

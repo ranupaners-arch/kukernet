@@ -1,4 +1,8 @@
-import { MetricChart } from "~/components/dashboard/monitoring/server/metric-chart";
+import { KukerEmpty } from "~/components/dashboard/kuker-shared-ui";
+import {
+	MetricChart,
+	seriesColor,
+} from "~/components/dashboard/monitoring/server/metric-chart";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import {
 	fmtCompact,
@@ -18,9 +22,20 @@ export interface KukerKeyDay {
 }
 
 // Chart admin Kuker memakai komponen yang sama persis dengan monitoring
-// KukerNet native (MetricChart). Satu chart per kartu: metrik beda skala
-// memakai sumbu kanan, bukan chart terpisah.
+// KukerNet native (MetricChart + seriesColor(i) = hsl(var(--chart-1..5))
+// berurutan). Informasi muncul saat chart diklik, nilai 0 tampil.
 const ts = (value: string) => {
+	// Bucket harian "YYYY-MM-DD" (hari Asia/Jakarta): pakai tengah hari
+	// WIB supaya tanggal tooltip/sumbu tidak geser karena UTC.
+	const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+	if (match) {
+		return Date.UTC(
+			Number(match[1]),
+			Number(match[2]) - 1,
+			Number(match[3]),
+			5,
+		);
+	}
 	const t = new Date(value).getTime();
 	return Number.isNaN(t) ? 0 : t;
 };
@@ -28,6 +43,19 @@ const domainOf = (rows: Array<{ timestamp: number }>): [number, number] => [
 	rows[0]?.timestamp ?? 0,
 	rows[rows.length - 1]?.timestamp ?? 0,
 ];
+
+function EmptyChart({ title, text }: { title: string; text: string }) {
+	return (
+		<Card className="bg-transparent">
+			<CardHeader className="pb-2">
+				<CardTitle>{title}</CardTitle>
+			</CardHeader>
+			<CardContent>
+				<KukerEmpty text={text} />
+			</CardContent>
+		</Card>
+	);
+}
 
 export function KukerKeyTrafficChart({
 	series,
@@ -46,18 +74,20 @@ export function KukerKeyTrafficChart({
 		pendapatan: r.revenueIdr,
 		biaya: r.upstreamCostIdr,
 	}));
-	if (rows.length === 0) {
+	const hasData = rows.some(
+		(r) =>
+			r.requests > 0 ||
+			r.errors > 0 ||
+			r.tokens > 0 ||
+			r.pendapatan !== 0 ||
+			r.biaya !== 0,
+	);
+	if (rows.length === 0 || !hasData) {
 		return (
-			<Card>
-				<CardHeader>
-					<CardTitle>Traffic {days} hari</CardTitle>
-				</CardHeader>
-				<CardContent>
-					<p className="text-sm text-muted-foreground">
-						Belum ada data traffic.
-					</p>
-				</CardContent>
-			</Card>
+			<EmptyChart
+				title={`Traffic ${days} hari`}
+				text="Belum ada data untuk rentang ini."
+			/>
 		);
 	}
 	return (
@@ -71,12 +101,22 @@ export function KukerKeyTrafficChart({
 			data={rows}
 			domain={domainOf(rows)}
 			series={[
-				{ key: "requests", label: "Request", color: "hsl(var(--chart-1))" },
-				{ key: "errors", label: "Error", color: "var(--destructive)" },
+				{
+					key: "requests",
+					label: "Request",
+					color: seriesColor(0),
+					format: (v) => fmtNum(v),
+				},
+				{
+					key: "errors",
+					label: "Error",
+					color: seriesColor(1),
+					format: (v) => fmtNum(v),
+				},
 				{
 					key: "tokens",
 					label: "Token",
-					color: "hsl(var(--chart-2))",
+					color: seriesColor(2),
 					axis: "right",
 					format: (v) => fmtCompact(v),
 				},
@@ -85,22 +125,25 @@ export function KukerKeyTrafficChart({
 							{
 								key: "pendapatan",
 								label: "Pendapatan",
-								color: "hsl(var(--chart-3))",
+								color: seriesColor(3),
 								format: (v: number) => fmtIdrPrecise(v),
 							},
 							{
 								key: "biaya",
 								label: "Biaya provider",
-								color: "hsl(var(--chart-4))",
+								color: seriesColor(4),
 								format: (v: number) => fmtIdrPrecise(v),
 							},
 						]
 					: []),
 			]}
-			format={(v) => fmtNum(v)}
+			format={(v) => fmtCompact(v)}
 			formatRight={(v) => fmtCompact(v)}
 			legend
 			allowDecimals={false}
+			tooltipTrigger="click"
+			compactAxis
+			dateOnlyTooltip
 		/>
 	);
 }
@@ -137,14 +180,21 @@ export function KukerHubActivityChart({
 	for (const i of invoices) bump(i.createdAt, "tagihan");
 	const rows = [];
 	for (let i = days - 1; i >= 0; i--) {
-		const d = new Date();
-		d.setDate(d.getDate() - i);
-		const row = counts.get(todayJakarta(d)) ?? {
-			pelanggan: 0,
-			layanan: 0,
-			tagihan: 0,
-		};
-		rows.push({ timestamp: d.getTime(), ...row });
+		// Tanggal hari Asia/Jakarta, timestamp tengah hari WIB.
+		const day = todayJakarta(new Date(Date.now() - i * 86400e3));
+		const row = counts.get(day) ?? { pelanggan: 0, layanan: 0, tagihan: 0 };
+		rows.push({ timestamp: ts(day), ...row });
+	}
+	const hasData = rows.some(
+		(r) => r.pelanggan > 0 || r.layanan > 0 || r.tagihan > 0,
+	);
+	if (!hasData) {
+		return (
+			<EmptyChart
+				title={`Aktivitas ${days} hari`}
+				text="Belum ada data untuk rentang ini."
+			/>
+		);
 	}
 	return (
 		<MetricChart
@@ -156,23 +206,25 @@ export function KukerHubActivityChart({
 				{
 					key: "pelanggan",
 					label: "Pelanggan baru",
-					color: "hsl(var(--chart-1))",
+					color: seriesColor(0),
 				},
 				{
 					key: "layanan",
 					label: "Layanan baru",
-					color: "hsl(var(--chart-2))",
+					color: seriesColor(1),
 				},
 				{
 					key: "tagihan",
 					label: "Tagihan dibuat",
-					color: "hsl(var(--chart-3))",
+					color: seriesColor(2),
 				},
 			]}
 			format={(v) => fmtNum(v)}
 			legend
-			stacked
 			allowDecimals={false}
+			tooltipTrigger="click"
+			compactAxis
+			dateOnlyTooltip
 		/>
 	);
 }
@@ -187,7 +239,8 @@ export function KukerKeyMonitorChart({
 	const lat = new Map<string, { sum: number; n: number }>();
 	for (const log of logs) {
 		if (!log.latencyMs) continue;
-		const k = log.createdAt.slice(0, 10);
+		// Kunci hari Asia/Jakarta, sama dengan bucket analytics.
+		const k = todayJakarta(new Date(log.createdAt));
 		const row = lat.get(k) ?? { sum: 0, n: 0 };
 		row.sum += log.latencyMs;
 		row.n += 1;
@@ -202,7 +255,17 @@ export function KukerKeyMonitorChart({
 			latency: l ? Math.round(l.sum / l.n) : 0,
 		};
 	});
-	if (rows.every((r) => r.requests === 0)) return null;
+	if (
+		rows.length === 0 ||
+		rows.every((r) => r.requests === 0 && r.errors === 0)
+	) {
+		return (
+			<EmptyChart
+				title="Traffic 14 hari"
+				text="Belum ada data untuk rentang ini."
+			/>
+		);
+	}
 	return (
 		<MetricChart
 			title="Traffic 14 hari"
@@ -210,20 +273,33 @@ export function KukerKeyMonitorChart({
 			data={rows}
 			domain={domainOf(rows)}
 			series={[
-				{ key: "requests", label: "Request", color: "hsl(var(--chart-1))" },
-				{ key: "errors", label: "Error", color: "var(--destructive)" },
+				{
+					key: "requests",
+					label: "Request",
+					color: seriesColor(0),
+					format: (v) => fmtNum(v),
+				},
+				{
+					key: "errors",
+					label: "Error",
+					color: seriesColor(1),
+					format: (v) => fmtNum(v),
+				},
 				{
 					key: "latency",
 					label: "Latensi rata-rata",
-					color: "hsl(var(--chart-2))",
+					color: seriesColor(2),
 					axis: "right",
 					format: (v) => `${fmtCompact(v)} ms`,
 				},
 			]}
-			format={(v) => fmtNum(v)}
-			formatRight={(v) => `${fmtCompact(v)} ms`}
+			format={(v) => fmtCompact(v)}
+			formatRight={(v) => fmtCompact(v)}
 			legend
 			allowDecimals={false}
+			tooltipTrigger="click"
+			compactAxis
+			dateOnlyTooltip
 		/>
 	);
 }

@@ -215,10 +215,10 @@ const parseAdapterVirtualKeys = (data: unknown) =>
 		ownerEmail: str(row.owner_email),
 		status: str(row.status),
 		usageIdr: num(row.usage_idr),
-		creditLimitIdr: 0,
-		budgetPeriod: "",
+		creditLimitIdr: numOrNull(row.credit_limit_idr),
+		budgetPeriod: str(row.budget_period),
 		rpmLimit: num(row.rpm_limit),
-		expiresAt: "",
+		expiresAt: str(row.expires_at),
 		lastUsedAt: str(row.last_used_at),
 		allowedModels: strArray(row.allowed_models),
 		requests: num(row.requests),
@@ -239,6 +239,9 @@ const parseAdapterPayments = (data: unknown) => {
 			status: str(row.status),
 			paidAt: str(row.paid_at),
 			createdAt: str(row.created_at),
+			environment: str(row.environment),
+			feeIdr: numOrNull(row.fee_idr),
+			netAmountIdr: numOrNull(row.net_amount_idr),
 		})),
 	};
 };
@@ -258,7 +261,8 @@ const parseAdapterLogs = (data: unknown) =>
 		costIdr: num(row.upstream_cost_idr),
 		latencyMs: num(row.latency_ms),
 		ttftMs: numOrNull(row.ttft_ms),
-		errorType: "",
+		errorType: str(row.error_type),
+		totalTokens: num(row.total_tokens),
 	}));
 
 const parseAdapterTickets = (data: unknown) => {
@@ -335,7 +339,11 @@ const parseAdapterAudit = (data: unknown) =>
 		actorEmail: str(row.actor),
 		action: str(row.action),
 		targetType: str(row.target),
-		ip: "",
+		detail:
+			row.detail && typeof row.detail === "object"
+				? JSON.stringify(row.detail)
+				: str(row.detail),
+		ip: str(row.ip),
 		createdAt: str(row.created_at),
 	}));
 
@@ -347,6 +355,7 @@ const parseAdapterFreeQuota = (data: unknown) => {
 			enabled: config.enabled !== false,
 			dailyTokens: num(config.daily_tokens),
 			trialDays: num(config.trial_days),
+			modelSlugs: strArray(config.model_slugs),
 		},
 		users: asArray(root.users).map((row) => ({
 			id: str(row.id),
@@ -781,6 +790,7 @@ export const kukerkeyRouter = createTRPCRouter({
 						: "KukerKey tidak bisa dihubungi";
 				return {
 					...emptyDashboard(connections),
+					configured: true as const,
 					source: "adapter" as const,
 					errors: { adapter: message },
 				};

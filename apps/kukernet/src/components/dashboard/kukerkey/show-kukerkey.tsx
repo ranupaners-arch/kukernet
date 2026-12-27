@@ -1,20 +1,29 @@
 import {
+	Activity,
 	BookOpen,
+	Boxes,
 	ChartColumn,
+	ClipboardList,
 	FlaskConical,
 	Gift,
 	KeyRound,
 	LayoutGrid,
+	LifeBuoy,
+	type LucideIcon,
 	Megaphone,
+	Network,
 	Package,
 	Plug,
+	ScrollText,
 	Settings,
 	Share2,
 	TicketPercent,
+	Users,
 	Wallet,
 } from "lucide-react";
 import { useEffect } from "react";
 import { KukerFrame } from "~/components/dashboard/kuker-frame";
+import { KukerError } from "~/components/dashboard/kuker-shared-ui";
 import { KukerPageSkeleton } from "~/components/dashboard/kuker-skeleton";
 import {
 	type KukerTabItem,
@@ -136,7 +145,7 @@ function kukerKeyTabBar(
 				section === "pengaturan-sistem" && tab !== "payment",
 			),
 			item(
-				"Payment provider",
+				"Penyedia pembayaran",
 				Wallet,
 				{ section: "pengaturan-sistem", tab: "payment" },
 				section === "pengaturan-sistem" && tab === "payment",
@@ -168,7 +177,7 @@ function kukerKeyTabBar(
 				section === "dokumentasi",
 			),
 			item(
-				"Integrations",
+				"Integrasi",
 				Plug,
 				{ section: "integrasi" },
 				section === "integrasi",
@@ -177,6 +186,97 @@ function kukerKeyTabBar(
 	}
 	return null;
 }
+
+// Ikon + deskripsi per section, pola header Projects (ikon judul
+// sesuai section, bukan satu ikon untuk semua).
+const SECTION_META: Record<
+	KukerKeySection,
+	{ icon: LucideIcon; description: string }
+> = {
+	ringkasan: {
+		icon: LayoutGrid,
+		description: "Pengguna, request, pendapatan, dan pembayaran terakhir.",
+	},
+	"usage-margin": {
+		icon: ChartColumn,
+		description: "Pemakaian, pendapatan, modal, dan margin per hari.",
+	},
+	user: { icon: Users, description: "Pengguna, saldo, dan status akun." },
+	"virtual-keys": {
+		icon: KeyRound,
+		description: "Kunci API pelanggan dan pemakaiannya.",
+	},
+	pembayaran: {
+		icon: Wallet,
+		description: "Pembayaran pelanggan dan statusnya.",
+	},
+	tiket: { icon: LifeBuoy, description: "Tiket bantuan dari pelanggan." },
+	marketing: {
+		icon: Megaphone,
+		description: "Kupon, paket token, token gratis, pengumuman, dan afiliasi.",
+	},
+	paket: {
+		icon: Package,
+		description: "Paket token yang dijual ke pelanggan.",
+	},
+	"kuota-gratis": {
+		icon: Gift,
+		description: "Kuota token gratis harian untuk pengguna baru.",
+	},
+	"model-provider": {
+		icon: Boxes,
+		description: "Model, modal, harga jual, dan status aktif.",
+	},
+	provider: {
+		icon: Network,
+		description: "Provider upstream dan status sambungannya.",
+	},
+	monitor: {
+		icon: Activity,
+		description: "Kesehatan model dari log request 7 hari terakhir.",
+	},
+	"request-logs": {
+		icon: ScrollText,
+		description: "Log request pelanggan, latensi, dan margin.",
+	},
+	"system-logs": {
+		icon: ClipboardList,
+		description: "Audit admin dan kejadian keamanan.",
+	},
+	"pengaturan-sistem": {
+		icon: Settings,
+		description: "Markup bawaan, katalog, dan pembayaran.",
+	},
+	pengaturan: {
+		icon: KeyRound,
+		description: "Koneksi adapter KukerKey.",
+	},
+	playground: {
+		icon: FlaskConical,
+		description: "Coba model langsung dari panel.",
+	},
+	dokumentasi: {
+		icon: BookOpen,
+		description: "Dokumentasi API untuk pelanggan.",
+	},
+	integrasi: {
+		icon: Plug,
+		description: "Panduan menyambungkan alat ke KukerKey.",
+	},
+};
+
+const SKELETON_VARIANT: Partial<
+	Record<KukerKeySection, "ringkasan" | "tabel" | "kartu" | "form">
+> = {
+	ringkasan: "ringkasan",
+	"usage-margin": "ringkasan",
+	monitor: "ringkasan",
+	paket: "kartu",
+	marketing: "kartu",
+	"pengaturan-sistem": "form",
+	pengaturan: "form",
+	playground: "form",
+};
 
 // Data yang diambil per section aktif; dokumentasi/integrasi statis.
 const PART_BY_SECTION: Partial<
@@ -228,7 +328,7 @@ export function ShowKukerKey({
 	tab?: string;
 }) {
 	const part = PART_BY_SECTION[section];
-	const { data, isLoading, error } = api.kukerkey.dashboard.useQuery(
+	const { data, isLoading, error, refetch } = api.kukerkey.dashboard.useQuery(
 		{ part },
 		{ enabled: part !== undefined, staleTime: 30_000 },
 	);
@@ -239,8 +339,9 @@ export function ShowKukerKey({
 	const tabs = kukerKeyTabBar(section, tab);
 	const frame = (body: React.ReactNode) => (
 		<KukerFrame
-			icon={KeyRound}
+			icon={SECTION_META[section].icon}
 			title={kukerKeySectionLabel(section)}
+			description={SECTION_META[section].description}
 			tabs={tabs ? <KukerTabs items={tabs} /> : undefined}
 		>
 			{body}
@@ -250,10 +351,25 @@ export function ShowKukerKey({
 	// Halaman statis tidak menunggu query apa pun.
 	if (section === "dokumentasi") return frame(<DokumentasiSection />);
 	if (section === "integrasi") return frame(<IntegrasiSection />);
-	if (isLoading) return frame(<KukerPageSkeleton label="KukerKey" />);
+	if (isLoading)
+		return frame(
+			<KukerPageSkeleton
+				label={kukerKeySectionLabel(section)}
+				variant={SKELETON_VARIANT[section] ?? "tabel"}
+			/>,
+		);
 	if (error || !data)
 		return frame(
-			<p className="text-sm text-destructive">KukerKey belum bisa dimuat.</p>,
+			<KukerError
+				message={error?.message ?? "KukerKey belum bisa dimuat."}
+				onRetry={() => refetch()}
+			/>,
+		);
+	// Error adapter (429/500/timeout) ditampilkan apa adanya + coba
+	// lagi, BUKAN "Belum dikonfigurasi".
+	if (data.errors.adapter && section !== "pengaturan")
+		return frame(
+			<KukerError message={data.errors.adapter} onRetry={() => refetch()} />,
 		);
 
 	return frame(

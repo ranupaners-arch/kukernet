@@ -173,10 +173,15 @@ export const HandleProject = ({ projectId }: Props) => {
 					</Button>
 				)}
 			</DialogTrigger>
-			<DialogContent className="sm:m:max-w-lg ">
+			<DialogContent
+				className="sm:max-w-lg"
+				onOpenAutoFocus={(e) => e.preventDefault()}
+			>
 				<DialogHeader>
 					<DialogTitle>{projectId ? "Update" : "Add a"} project</DialogTitle>
-					<DialogDescription>The home of something big!</DialogDescription>
+					<DialogDescription>
+						Proyek mengelompokkan aplikasi, database, dan domain.
+					</DialogDescription>
 				</DialogHeader>
 				{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
 				<Form {...form}>
@@ -193,7 +198,7 @@ export const HandleProject = ({ projectId }: Props) => {
 									<FormItem>
 										<FormLabel>Name</FormLabel>
 										<FormControl>
-											<Input placeholder="Vandelay Industries" {...field} />
+											<Input placeholder="Nama proyek" {...field} />
 										</FormControl>
 
 										<FormMessage />
@@ -210,7 +215,7 @@ export const HandleProject = ({ projectId }: Props) => {
 									<FormLabel>Description</FormLabel>
 									<FormControl>
 										<Textarea
-											placeholder="Description about your project..."
+											placeholder="Deskripsi singkat proyek (opsional)"
 											className="resize-none"
 											{...field}
 										/>

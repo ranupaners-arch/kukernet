@@ -38,7 +38,11 @@ export const UserNav = () => {
 						<AvatarImage
 							className="object-cover"
 							src={data?.user?.image || ""}
-							alt={data?.user?.image || ""}
+							alt={
+								data?.user
+									? `Foto profil ${`${data.user.firstName ?? ""} ${data.user.lastName ?? ""}`.trim() || data.user.email}`
+									: "Foto profil"
+							}
 						/>
 						<AvatarFallback className="rounded-lg">
 							{getFallbackAvatarInitials(
@@ -65,7 +69,7 @@ export const UserNav = () => {
 			>
 				<div className="flex items-center justify-between px-2 py-1.5">
 					<DropdownMenuLabel className="flex flex-col">
-						My Account
+						Akun saya
 						<span className="text-xs font-normal text-muted-foreground">
 							{data?.user?.email}
 						</span>
@@ -80,12 +84,12 @@ export const UserNav = () => {
 							navigate({ to: "/dashboard/settings/profile" });
 						}}
 					>
-						Profile
+						Profil
 					</DropdownMenuItem>
 					<DropdownMenuItem
 						className="cursor-pointer"
 						onClick={() => {
-							navigate({ to: "/dashboard/home" });
+							navigate({ to: "/dashboard/projects" });
 						}}
 					>
 						Projects
@@ -97,7 +101,7 @@ export const UserNav = () => {
 								navigate({ to: "/dashboard/monitoring" });
 							}}
 						>
-							Monitoring
+							Pemantauan
 						</DropdownMenuItem>
 					)}
 					{permissions?.traefikFiles.read && (
@@ -133,7 +137,7 @@ export const UserNav = () => {
 						// });
 					}}
 				>
-					Log out
+					Keluar
 				</DropdownMenuItem>
 			</DropdownMenuContent>
 		</DropdownMenu>

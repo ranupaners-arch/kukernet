@@ -1,15 +1,11 @@
 import { Receipt, Server, Users, Wallet } from "lucide-react";
 import { Badge } from "~/components/ui/badge";
-import {
-	Card,
-	CardContent,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { Separator } from "~/components/ui/separator";
-import { fmtDateOnly, fmtIdr } from "~/lib/kuker-format";
+import { fmtDateOnly, fmtIdr, fmtNum } from "~/lib/kuker-format";
 import { KukerHubActivityChart } from "../kukerkey/kuker-charts";
 import { StatCard } from "../kukerkey/kukerkey-extra";
+import type { AskConfirm } from "./kukerhub-shared";
 import {
 	customerNameOf,
 	Empty,
@@ -28,15 +24,15 @@ export function RingkasanSection({
 	s: KukerHubSummary;
 }) {
 	const cards = [
-		{ label: "Pelanggan aktif", value: String(d.stats.customers), icon: Users },
+		{ label: "Pelanggan aktif", value: fmtNum(d.stats.customers), icon: Users },
 		{
 			label: "Layanan aktif",
-			value: String(d.stats.activeServices),
+			value: fmtNum(d.stats.activeServices),
 			icon: Server,
 		},
 		{
 			label: "Tagihan belum dibayar",
-			value: String(d.stats.unpaidInvoices),
+			value: fmtNum(d.stats.unpaidInvoices),
 			hint: fmtIdr(d.stats.unpaidAmount),
 			icon: Receipt,
 		},
@@ -63,6 +59,9 @@ export function RingkasanSection({
 				<Card>
 					<CardHeader>
 						<CardTitle>Layanan terbaru</CardTitle>
+						<p className="text-sm text-muted-foreground">
+							Lima layanan paling baru.
+						</p>
 					</CardHeader>
 					<CardContent>
 						{d.services.length === 0 ? (
@@ -74,7 +73,9 @@ export function RingkasanSection({
 									className="flex items-center justify-between gap-3 border-b py-2.5 last:border-0"
 								>
 									<div className="min-w-0">
-										<p className="truncate text-sm font-medium">{x.label}</p>
+										<p className="truncate text-sm font-medium" title={x.label}>
+											{x.label}
+										</p>
 										<p className="truncate text-xs text-muted-foreground">
 											{customerNameOf(d, x.customerId)} ·{" "}
 											{planNameOf(d, x.planId)} · jatuh tempo{" "}
@@ -92,23 +93,36 @@ export function RingkasanSection({
 						<CardTitle>Perlu perhatian</CardTitle>
 					</CardHeader>
 					<CardContent>
-						{[
-							["Tagihan belum dibayar", String(d.stats.unpaidInvoices)],
-							["Tiket terbuka", String(d.stats.openTickets)],
+						{(
 							[
-								"QRIS",
-								s.payment.configured
-									? `Tersambung · ${s.payment.environment}`
-									: "Belum diset",
-							],
-						].map(([label, value], i) => (
+								[
+									"Tagihan belum dibayar",
+									fmtNum(d.stats.unpaidInvoices),
+									d.stats.unpaidInvoices > 0 ? "yellow" : "blank",
+								],
+								[
+									"Tiket terbuka",
+									fmtNum(d.stats.openTickets),
+									d.stats.openTickets > 0 ? "yellow" : "blank",
+								],
+								[
+									"QRIS",
+									s.payment.configured
+										? s.payment.environment === "sandbox"
+											? "Sandbox (uji)"
+											: "Live tersambung"
+										: "Belum diset",
+									s.payment.configured ? "blank" : "yellow",
+								],
+							] as const
+						).map(([label, value, variant], i) => (
 							<div key={label}>
 								{i > 0 ? <Separator /> : null}
 								<div className="flex items-center justify-between gap-3 py-2.5">
 									<span className="min-w-0 truncate text-sm">{label}</span>
 									<Badge
-										variant="outline"
-										className="shrink-0 whitespace-nowrap"
+										variant={variant}
+										className="h-auto min-h-5 shrink-0 px-2 py-0.5 whitespace-nowrap"
 									>
 										{value}
 									</Badge>
@@ -122,40 +136,15 @@ export function RingkasanSection({
 	);
 }
 
-// Pelanggan daftar dan mengelola akunnya sendiri; admin hanya melihat.
-export function PelangganSection({ d }: { d: KukerHubDash }) {
-	return (
-		<div className="flex flex-col gap-4">
-			<ShowKukerHubAccounts />
-			<Card>
-				<CardHeader>
-					<CardTitle>Pelanggan ({d.customers.length})</CardTitle>
-				</CardHeader>
-				<CardContent>
-					{d.customers.length === 0 ? (
-						<Empty text="Belum ada pelanggan." />
-					) : (
-						d.customers.map((c) => (
-							<div
-								key={c.id}
-								className="flex flex-wrap items-center justify-between gap-2 border-b py-3 last:border-0"
-							>
-								<div className="min-w-0">
-									<p className="truncate text-sm font-medium">{c.name}</p>
-									<p className="truncate text-xs text-muted-foreground">
-										{c.email}
-										{c.phone ? ` · ${c.phone}` : ""} · sejak{" "}
-										{fmtDateOnly(c.createdAt)}
-									</p>
-								</div>
-								<StatusBadge status={c.status} />
-							</div>
-						))
-					)}
-				</CardContent>
-			</Card>
-		</div>
-	);
+// Satu daftar pelanggan (akun dashboard). Daftar kedua yang sama
+// dihapus supaya hitungan tidak dobel membingungkan.
+export function PelangganSection({
+	askConfirm,
+}: {
+	d: KukerHubDash;
+	askConfirm: AskConfirm;
+}) {
+	return <ShowKukerHubAccounts askConfirm={askConfirm} />;
 }
 
 // Paket dan harga mengikuti katalog KukerHub; tidak diubah dari sini.
@@ -163,7 +152,9 @@ export function PaketSection({ d }: { d: KukerHubDash }) {
 	return (
 		<div className="flex flex-col gap-4">
 			<p className="text-sm text-muted-foreground">
-				Paket yang dijual ke pelanggan.
+				Paket yang dijual ke pelanggan. Daftar ini hanya untuk dilihat; nama,
+				harga, dan kuota diubah di katalog KukerHub (foundation), bukan dari
+				panel ini.
 			</p>
 			<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
 				{d.plans.length === 0 ? (
@@ -175,7 +166,7 @@ export function PaketSection({ d }: { d: KukerHubDash }) {
 				) : (
 					d.plans.map((p) => (
 						<Card key={p.id}>
-							<CardContent className="flex flex-col gap-2 p-4">
+							<CardContent className="flex h-full flex-col gap-2 p-4 sm:p-5">
 								<div className="flex items-start justify-between gap-2">
 									<p className="min-w-0 text-sm font-semibold break-words">
 										{p.name}

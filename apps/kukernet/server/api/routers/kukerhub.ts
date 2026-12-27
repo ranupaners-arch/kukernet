@@ -227,7 +227,13 @@ export const kukerhubRouter = createTRPCRouter({
 				dueDate: str(sv.due_date),
 				notes:
 					[str(sv.type), str(sv.email)].filter(Boolean).join(" · ") || null,
-				provisionStatus: str(sv.status),
+				provisionStatus: str(sv.provisioning_error)
+					? "error"
+					: str(sv.container_name)
+						? str(sv.status) === "suspended"
+							? "suspended"
+							: "provisioned"
+						: "none",
 				provisionRef: str(sv.container_name) || null,
 				provisionNote: str(sv.provisioning_error) || null,
 				provisionedAt: null as string | null,
@@ -254,7 +260,9 @@ export const kukerhubRouter = createTRPCRouter({
 			status: str(i.status),
 			dueDate: str(i.due_date),
 			paidAt: str(i.paid_at) || null,
-			notes: str(i.notes) || str(i.email) || null,
+			notes: str(i.notes) || null,
+			customerEmail: str(i.email) || null,
+			customerId: str(i.user_id) || null,
 			paymentOrderId: str(i.payment_order_id) || null,
 			paymentId: null as string | null,
 			paymentStatus: str(i.payment_status) || null,
@@ -269,22 +277,34 @@ export const kukerhubRouter = createTRPCRouter({
 			organizationId: org,
 			serviceId: str(m.service_id),
 			period: str(m.period),
-			bandwidthGb: Math.round(num(m.bandwidth_gb)),
-			storageGb: Math.round(num(m.storage_gb)),
-			cpuPercent: Math.round(num(m.cpu_percent)),
+			bandwidthGb: num(m.bandwidth_gb),
+			storageGb: num(m.storage_gb),
+			cpuPercent: num(m.cpu_percent),
 			createdAt: str(m.created_at),
 		}));
 		const tickets = (overview.tickets ?? []).map((t) => {
-			const messages = Array.isArray(t.messages) ? t.messages : [];
-			const last = (messages.at(-1) ?? {}) as Record<string, unknown>;
+			const messages = (Array.isArray(t.messages) ? t.messages : []).map(
+				(m) => {
+					const row = (m ?? {}) as Record<string, unknown>;
+					return {
+						id: str(row.id),
+						author: str(row.author),
+						body: str(row.body),
+						createdAt: str(row.created_at),
+					};
+				},
+			);
 			return {
 				id: str(t.id),
 				organizationId: org,
 				customerId: str(t.user_id) || null,
+				customerEmail: str(t.email) || null,
 				subject: str(t.subject),
-				body: str(last.body) || str(t.email) || null,
+				body: messages.at(-1)?.body || null,
+				messages,
 				status: str(t.status),
 				createdAt: str(t.created_at),
+				updatedAt: str(t.updated_at),
 			};
 		});
 		const stats = overview.stats ?? {};

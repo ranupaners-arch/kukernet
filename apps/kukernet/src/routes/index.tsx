@@ -36,8 +36,8 @@ import { api } from "~/utils/api";
 import { useWhitelabelingPublic } from "~/utils/hooks/use-whitelabeling";
 
 const LoginSchema = z.object({
-	email: z.string().trim().email(),
-	password: z.string().min(8),
+	email: z.string().trim().email("Masukkan alamat email yang valid."),
+	password: z.string().min(1, "Masukkan kata sandi."),
 });
 
 const _TwoFactorSchema = z.object({
@@ -281,7 +281,12 @@ function Home() {
 							<FormItem>
 								<FormLabel>Email</FormLabel>
 								<FormControl>
-									<Input placeholder="john@example.com" {...field} />
+									<Input
+										type="email"
+										autoComplete="email"
+										placeholder="nama@contoh.id"
+										{...field}
+									/>
 								</FormControl>
 								<FormMessage />
 							</FormItem>
@@ -292,11 +297,13 @@ function Home() {
 						name="password"
 						render={({ field }) => (
 							<FormItem>
-								<FormLabel>Password</FormLabel>
+								<FormLabel>Kata sandi</FormLabel>
 								<FormControl>
 									<Input
 										type="password"
-										placeholder="Enter your password"
+										placeholder="Masukkan kata sandi"
+										autoComplete="current-password"
+										enablePasswordGenerator={false}
 										{...field}
 									/>
 								</FormControl>
@@ -317,7 +324,7 @@ function Home() {
 				isLoading={isPasskeyLoading}
 			>
 				<Fingerprint className="size-4" />
-				Sign in with Passkey
+				Masuk dengan passkey
 			</Button>
 		</>
 	);
@@ -352,11 +359,11 @@ function Home() {
 								undefined
 							}
 						/>
-						Sign in
+						Masuk
 					</div>
 				</h1>
 				<p className="text-sm text-muted-foreground">
-					Enter your email and password to sign in
+					Masukkan email dan kata sandi untuk masuk
 				</p>
 			</div>
 			{error && (
@@ -530,8 +537,8 @@ function Home() {
 								onClick={() => setShowForgotPassword((prev) => !prev)}
 							>
 								{showForgotPassword
-									? "Go back to login"
-									: "Lost your password?"}
+									? "Kembali ke halaman masuk"
+									: "Lupa kata sandi?"}
 							</button>
 						) : !hasCustomPasswordReset ? (
 							<a
@@ -540,7 +547,7 @@ function Home() {
 								target="_blank"
 								rel="noreferrer"
 							>
-								Lost your password?
+								Lupa kata sandi?
 							</a>
 						) : null}
 					</div>

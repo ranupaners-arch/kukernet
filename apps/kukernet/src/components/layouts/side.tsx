@@ -38,6 +38,7 @@ import {
 	Plug,
 	Receipt,
 	ScrollText,
+	Search,
 	Server,
 	Settings,
 	ShieldCheck,
@@ -201,16 +202,16 @@ const kukerKeyNavItems: SingleNavItem[] = [
 	kukerKeyItem("Kelola Provider", "Routing AI", Network, "provider"),
 	kukerKeyItem("Kelola Model", "Routing AI", BoxesIcon, "model-provider"),
 	kukerKeyItem("Monitor Model", "Routing AI", Activity, "monitor"),
-	kukerKeyItem("Users", "Pelanggan", Users, "user"),
-	kukerKeyItem("Virtual Keys", "Pelanggan", KeyRound, "virtual-keys"),
+	kukerKeyItem("Pengguna", "Pelanggan", Users, "user"),
+	kukerKeyItem("Kunci Virtual", "Pelanggan", KeyRound, "virtual-keys"),
 	kukerKeyItem("Pembayaran", "Pelanggan", Wallet, "pembayaran"),
-	kukerKeyItem("Tiket Support", "Pelanggan", LifeBuoy, "tiket"),
+	kukerKeyItem("Tiket Bantuan", "Pelanggan", LifeBuoy, "tiket"),
 	kukerKeyItem("Marketing", "Pelanggan", Megaphone, "marketing", {
 		search: { section: "marketing", tab: "kupon" },
 		activeSections: ["marketing", "paket", "kuota-gratis"],
 	}),
-	kukerKeyItem("Request Logs", "Sistem", ScrollText, "request-logs"),
-	kukerKeyItem("System Logs", "Sistem", ClipboardList, "system-logs"),
+	kukerKeyItem("Log Request", "Sistem", ScrollText, "request-logs"),
+	kukerKeyItem("Log Sistem", "Sistem", ClipboardList, "system-logs"),
 	kukerKeyItem("Pengaturan", "Sistem", Settings, "pengaturan-sistem", {
 		search: { section: "pengaturan-sistem", tab: "umum" },
 		activeSections: ["pengaturan-sistem", "pengaturan"],
@@ -240,7 +241,7 @@ const kukerHubItem = (
 const kukerHubNavItems: SingleNavItem[] = [
 	kukerHubItem("Ringkasan", "Utama", LayoutGrid, "ringkasan"),
 	kukerHubItem("Pelanggan", "Pelanggan", Users, "pelanggan"),
-	kukerHubItem("Support", "Pelanggan", LifeBuoy, "support"),
+	kukerHubItem("Bantuan", "Pelanggan", LifeBuoy, "support"),
 	kukerHubItem("Layanan", "Layanan", Server, "layanan", {
 		activeSections: ["layanan", "domain", "kuota-metering"],
 	}),
@@ -260,7 +261,7 @@ const MENU: Menu = {
 	home: [
 		{
 			isSingle: true,
-			title: "Home",
+			title: "Beranda",
 			url: "/dashboard/home",
 			icon: House,
 			activeUrls: ["/dashboard/overview"],
@@ -287,14 +288,14 @@ const MENU: Menu = {
 		},
 		{
 			isSingle: true,
-			title: "Monitoring",
+			title: "Pemantauan",
 			url: "/dashboard/monitoring",
 			icon: BarChartHorizontalBigIcon,
 			isEnabled: ({ permissions }) => !!permissions?.monitoring.read,
 		},
 		{
 			isSingle: false,
-			title: "Server",
+			title: "Infrastruktur",
 			icon: Server,
 			items: [
 				{
@@ -304,7 +305,7 @@ const MENU: Menu = {
 					isEnabled: ({ permissions }) => !!permissions?.docker.read,
 				},
 				{
-					title: "Requests",
+					title: "Request",
 					url: "/dashboard/requests",
 					icon: Forward,
 					isEnabled: ({ permissions }) => !!permissions?.docker.read,
@@ -316,13 +317,13 @@ const MENU: Menu = {
 					isEnabled: ({ permissions }) => !!permissions?.traefikFiles.read,
 				},
 				{
-					title: "Sandboxes",
+					title: "Sandbox",
 					url: "/dashboard/sandboxes",
 					icon: Box,
 					isEnabled: ({ permissions }) => !!permissions?.sandbox.read,
 				},
 				{
-					title: "Schedules",
+					title: "Jadwal",
 					url: "/dashboard/schedules",
 					icon: Clock,
 					isEnabled: ({ permissions }) => !!permissions?.organization.update,
@@ -336,16 +337,16 @@ const MENU: Menu = {
 	settings: [
 		{
 			isSingle: false,
-			title: "Profile",
+			title: "Profil",
 			icon: User,
 			items: [
 				{
-					title: "Profile",
+					title: "Profil",
 					url: "/dashboard/settings/profile",
 					icon: User,
 				},
 				{
-					title: "Sessions",
+					title: "Sesi",
 					icon: Smartphone,
 					url: "/dashboard/settings/sessions",
 				},
@@ -370,13 +371,13 @@ const MENU: Menu = {
 					isEnabled: ({ permissions }) => !!permissions?.organization.update,
 				},
 				{
-					title: "Remote Servers",
+					title: "Server Jarak Jauh",
 					url: "/dashboard/settings/servers",
 					icon: Server,
 					isEnabled: ({ permissions }) => !!permissions?.server.read,
 				},
 				{
-					title: "Deployments",
+					title: "Deployment",
 					url: "/dashboard/settings/deployments",
 					icon: Boxes,
 					isEnabled: ({ permissions }) => !!permissions?.server.read,
@@ -388,13 +389,13 @@ const MENU: Menu = {
 					isEnabled: ({ permissions }) => !!permissions?.sshKeys.read,
 				},
 				{
-					title: "Certificates",
+					title: "Sertifikat",
 					url: "/dashboard/settings/certificates",
 					icon: ShieldCheck,
 					isEnabled: ({ permissions }) => !!permissions?.certificate.read,
 				},
 				{
-					title: "DNS Providers",
+					title: "Penyedia DNS",
 					url: "/dashboard/settings/dns",
 					icon: Globe,
 					isEnabled: ({ permissions }) => !!permissions?.dnsProvider.read,
@@ -419,25 +420,25 @@ const MENU: Menu = {
 					isEnabled: ({ permissions }) => !!permissions?.registry.read,
 				},
 				{
-					title: "S3 Destinations",
+					title: "Tujuan S3",
 					url: "/dashboard/settings/destinations",
 					icon: HardDrive,
 					isEnabled: ({ permissions }) => !!permissions?.destination.read,
 				},
 				{
-					title: "Notifications",
+					title: "Notifikasi",
 					url: "/dashboard/settings/notifications",
 					icon: Bell,
 					isEnabled: ({ permissions }) => !!permissions?.notification.read,
 				},
 				{
-					title: "Secrets",
+					title: "Rahasia",
 					url: "/dashboard/settings/secrets",
 					icon: Vault,
 					isEnabled: ({ permissions }) => !!permissions?.vaultProvider.create,
 				},
 				{
-					title: "Logs & Metrics",
+					title: "Log & Metrik",
 					url: "/dashboard/settings/logs-and-metrics",
 					icon: ScrollText,
 					isEnabled: ({ permissions }) => !!permissions?.telemetryProvider.read,
@@ -474,13 +475,13 @@ const MENU: Menu = {
 					isEnabled: ({ permissions }) => !!permissions?.organization.update,
 				},
 				{
-					title: "Whitelabeling",
+					title: "Label Putih",
 					url: "/dashboard/settings/whitelabeling",
 					icon: Palette,
 					isEnabled: ({ auth }) => auth?.role === "owner",
 				},
 				{
-					title: "Audit Logs",
+					title: "Log Audit",
 					icon: ClipboardList,
 					url: "/dashboard/settings/audit-logs",
 					isEnabled: ({ permissions }) => !!permissions?.auditLog.read,
@@ -491,12 +492,12 @@ const MENU: Menu = {
 
 	help: [
 		{
-			name: "Documentation",
+			name: "Dokumentasi KukerNet",
 			url: DOCS_URL,
 			icon: BookIcon,
 		},
 		{
-			name: "Support",
+			name: "Bantuan KukerNet",
 			url: SUPPORT_URL,
 			icon: CircleHelp,
 		},
@@ -535,10 +536,10 @@ function createMenuForAuthUser(opts: {
 
 	// Apply whitelabeling URL overrides to help items
 	const helpItems = MENU.help.filter(enabled).map((item) => {
-		if (opts.whitelabeling?.docsUrl && item.name === "Documentation") {
+		if (opts.whitelabeling?.docsUrl && item.name === "Dokumentasi KukerNet") {
 			return { ...item, url: opts.whitelabeling.docsUrl };
 		}
-		if (opts.whitelabeling?.supportUrl && item.name === "Support") {
+		if (opts.whitelabeling?.supportUrl && item.name === "Bantuan KukerNet") {
 			return { ...item, url: opts.whitelabeling.supportUrl };
 		}
 		return item;
@@ -804,14 +805,14 @@ function SidebarLogo() {
 				>
 					<Bell className="size-4" />
 					{pendingCount > 0 && (
-						<span className="absolute top-0 right-0 flex size-4 items-center justify-center rounded-full bg-blue-500 text-xs text-white">
+						<span className="absolute top-0 right-0 flex size-4 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground">
 							{pendingCount}
 						</span>
 					)}
 				</Button>
 			</DropdownMenuTrigger>
 			<DropdownMenuContent align="start" side={"right"} className="w-80">
-				<DropdownMenuLabel>Pending Invitations</DropdownMenuLabel>
+				<DropdownMenuLabel>Undangan menunggu</DropdownMenuLabel>
 				<div className="flex flex-col gap-2">
 					{ownershipTransfer && (
 						<DropdownMenuItem
@@ -875,7 +876,9 @@ function SidebarLogo() {
 							</div>
 						))
 					) : pendingCount === 0 ? (
-						<DropdownMenuItem disabled>No pending invitations</DropdownMenuItem>
+						<DropdownMenuItem disabled>
+							Tidak ada undangan menunggu
+						</DropdownMenuItem>
 					) : null}
 				</div>
 			</DropdownMenuContent>
@@ -935,12 +938,12 @@ function SidebarLogo() {
 								>
 									<Command>
 										<CommandInput
-											placeholder="Search organizations..."
+											placeholder="Cari organisasi..."
 											className="h-9"
 										/>
 										<CommandList className="max-h-[min(60vh,24rem)]">
-											<CommandEmpty>No organizations found.</CommandEmpty>
-											<CommandGroup heading="Organizations">
+											<CommandEmpty>Tidak ada organisasi cocok.</CommandEmpty>
+											<CommandGroup heading="Organisasi">
 												{organizations?.map((org) => {
 													const isDefault =
 														org.members?.[0]?.isDefault ?? false;
@@ -1200,8 +1203,32 @@ export default function Page({ children }: Props) {
 					{/* </SidebarMenuButton> */}
 				</SidebarHeader>
 				<SidebarContent>
+					<div className="px-2 pt-2 group-data-[collapsible=icon]:hidden">
+						<Button
+							type="button"
+							variant="outline"
+							className="h-11 w-full justify-start gap-2 text-muted-foreground sm:h-9"
+							onClick={() =>
+								document.dispatchEvent(
+									new KeyboardEvent("keydown", {
+										code: "KeyJ",
+										ctrlKey: true,
+										bubbles: true,
+									}),
+								)
+							}
+						>
+							<Search className="size-4" />
+							<span className="min-w-0 flex-1 truncate text-left">
+								Cari proyek atau pengaturan
+							</span>
+							<kbd className="rounded border bg-muted px-1.5 py-0.5 text-[11px] font-medium">
+								Ctrl J
+							</kbd>
+						</Button>
+					</div>
 					<SidebarGroup>
-						<SidebarGroupLabel>Home</SidebarGroupLabel>
+						<SidebarGroupLabel>Utama</SidebarGroupLabel>
 						<SidebarMenu>
 							{filteredHome.map((item) => (
 								<SidebarNavItem
@@ -1214,7 +1241,7 @@ export default function Page({ children }: Props) {
 						</SidebarMenu>
 					</SidebarGroup>
 					<SidebarGroup>
-						<SidebarGroupLabel>Settings</SidebarGroupLabel>
+						<SidebarGroupLabel>Pengaturan</SidebarGroupLabel>
 						<SidebarMenu className="gap-1">
 							{filteredSettings.map((item) => (
 								<SidebarNavItem
@@ -1227,7 +1254,7 @@ export default function Page({ children }: Props) {
 						</SidebarMenu>
 					</SidebarGroup>
 					<SidebarGroup className="group-data-[collapsible=icon]:hidden">
-						<SidebarGroupLabel>Extra</SidebarGroupLabel>
+						<SidebarGroupLabel>Bantuan</SidebarGroupLabel>
 						<SidebarMenu>
 							{help.map((item: ExternalLink) => (
 								<SidebarMenuItem key={item.name}>
