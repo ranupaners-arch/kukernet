@@ -262,6 +262,7 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 					<TooltipTrigger asChild>
 						<DialogTrigger asChild>
 							<Button
+								aria-label="Edit provider"
 								variant="ghost"
 								size="icon"
 								className="text-muted-foreground"

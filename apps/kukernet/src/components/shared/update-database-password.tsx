@@ -94,7 +94,7 @@ export const UpdateDatabasePassword = ({
 			}}
 		>
 			<DialogTrigger asChild>
-				<Button variant="ghost" size="icon">
+				<Button aria-label="Pen Box" variant="ghost" size="icon">
 					<PenBox className="size-3.5 text-muted-foreground" />
 				</Button>
 			</DialogTrigger>

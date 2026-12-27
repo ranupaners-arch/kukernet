@@ -29,7 +29,12 @@ export const DnsHelperModal = ({ domain, serverIp }: Props) => {
 	return (
 		<Dialog>
 			<DialogTrigger>
-				<Button variant="ghost" size="icon" className="group">
+				<Button
+					aria-label="Bantuan"
+					variant="ghost"
+					size="icon"
+					className="group"
+				>
 					<HelpCircle className="size-4" />
 				</Button>
 			</DialogTrigger>
@@ -71,6 +76,7 @@ export const DnsHelperModal = ({ domain, serverIp }: Props) => {
 											</p>
 										</div>
 										<Button
+											aria-label="Salin"
 											variant="ghost"
 											size="icon"
 											onClick={() => copyToClipboard(serverIp || "")}

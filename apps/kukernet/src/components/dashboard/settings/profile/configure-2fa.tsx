@@ -198,7 +198,10 @@ export const Configure2FA = () => {
 
 		const backupCodesText = backupCodeTemplate
 			.replace(USERNAME_PLACEHOLDER, currentUser?.user?.email || "unknown")
-			.replace(DATE_PLACEHOLDER, date.toLocaleString())
+			.replace(
+				DATE_PLACEHOLDER,
+				date.toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }),
+			)
 			.replace(BACKUP_CODES_PLACEHOLDER, backupCodesFormatted);
 
 		const blob = new Blob([backupCodesText], { type: "text/plain" });
@@ -221,7 +224,10 @@ export const Configure2FA = () => {
 
 		const backupCodesText = backupCodeTemplate
 			.replace(USERNAME_PLACEHOLDER, currentUser?.user?.email || "unknown")
-			.replace(DATE_PLACEHOLDER, date.toLocaleString())
+			.replace(
+				DATE_PLACEHOLDER,
+				date.toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }),
+			)
 			.replace(BACKUP_CODES_PLACEHOLDER, backupCodesFormatted);
 
 		copy(backupCodesText);

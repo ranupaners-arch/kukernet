@@ -63,7 +63,12 @@ export const ShowBackupFiles = ({ backupId }: Props) => {
 				<Tooltip>
 					<TooltipTrigger asChild>
 						<DialogTrigger asChild>
-							<Button variant="ghost" size="icon" className="size-8">
+							<Button
+								aria-label="Buka folder"
+								variant="ghost"
+								size="icon"
+								className="size-8"
+							>
 								<FolderOpen className="size-4" />
 							</Button>
 						</DialogTrigger>
@@ -128,7 +133,9 @@ export const ShowBackupFiles = ({ backupId }: Props) => {
 										</TableCell>
 										<TableCell className="whitespace-nowrap text-sm text-muted-foreground">
 											{file.ModTime
-												? new Date(file.ModTime).toLocaleString()
+												? new Date(file.ModTime).toLocaleString("id-ID", {
+														timeZone: "Asia/Jakarta",
+													})
 												: "—"}
 										</TableCell>
 										<TableCell className="whitespace-nowrap text-sm text-muted-foreground">
@@ -136,6 +143,7 @@ export const ShowBackupFiles = ({ backupId }: Props) => {
 										</TableCell>
 										<TableCell>
 											<Button
+												aria-label="Memuat"
 												variant="ghost"
 												size="icon"
 												className="size-8"

@@ -162,7 +162,9 @@ export const ShowDockerEvents = ({ serverId }: Props) => {
 				cell: ({ row }) => (
 					<span className="text-xs text-muted-foreground whitespace-nowrap">
 						{row.original.time
-							? new Date(row.original.time * 1000).toLocaleTimeString()
+							? new Date(row.original.time * 1000).toLocaleTimeString("id-ID", {
+									timeZone: "Asia/Jakarta",
+								})
 							: "-"}
 					</span>
 				),
@@ -250,7 +252,7 @@ export const ShowDockerEvents = ({ serverId }: Props) => {
 					<CardHeader>
 						<div className="flex flex-wrap items-center justify-between gap-2">
 							<div>
-								<CardTitle className="text-xl flex flex-row gap-2">
+								<CardTitle as="h1" className="text-xl flex flex-row gap-2">
 									<Activity className="size-6 text-muted-foreground self-center" />
 									Docker Events
 								</CardTitle>

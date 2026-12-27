@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { Inbox, RotateCw, Search, TriangleAlert, X } from "lucide-react";
+import type * as React from "react";
 import type { ReactElement, ReactNode } from "react";
 import { cloneElement, isValidElement, useId } from "react";
 import { Badge } from "~/components/ui/badge";
@@ -193,6 +194,27 @@ export function KukerField({
 	const control = child
 		? cloneElement(child, {
 				id: childId,
+				onInvalid: (e: React.InvalidEvent<HTMLInputElement>) => {
+					const el = e.currentTarget;
+					if (el.validity.valueMissing)
+						el.setCustomValidity(`${label} wajib diisi.`);
+					else if (el.validity.typeMismatch)
+						el.setCustomValidity(`${label} formatnya tidak valid.`);
+					else if (el.validity.rangeUnderflow || el.validity.rangeOverflow)
+						el.setCustomValidity(`${label} di luar rentang yang diizinkan.`);
+					else el.setCustomValidity("");
+					const orig = child.props.onInvalid as
+						| ((ev: React.InvalidEvent<HTMLInputElement>) => void)
+						| undefined;
+					orig?.(e);
+				},
+				onInput: (e: React.FormEvent<HTMLInputElement>) => {
+					e.currentTarget.setCustomValidity("");
+					const orig = child.props.onInput as
+						| ((ev: React.FormEvent<HTMLInputElement>) => void)
+						| undefined;
+					orig?.(e);
+				},
 				"aria-invalid": error ? true : child.props["aria-invalid"],
 				"aria-describedby": error
 					? `${childId}-error`

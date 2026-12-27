@@ -70,7 +70,7 @@ export const ShowHealth = ({ serverId }: Props) => {
 		: 0;
 
 	const daemonLogsWindowText = health?.daemonLogsWindow
-		? `Logs from ${new Date(health.daemonLogsWindow.fromEpoch * 1000).toLocaleString()} to ${new Date(health.daemonLogsWindow.toEpoch * 1000).toLocaleString()}`
+		? `Logs from ${new Date(health.daemonLogsWindow.fromEpoch * 1000).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })} to ${new Date(health.daemonLogsWindow.toEpoch * 1000).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })}`
 		: null;
 	const daemonErrorsText = [
 		daemonLogsWindowText,
@@ -85,7 +85,9 @@ export const ShowHealth = ({ serverId }: Props) => {
 		if (!health) return "";
 		const lines: string[] = [];
 		lines.push("# KukerNet server health report");
-		lines.push(`Generated: ${new Date(health.checkedAt).toLocaleString()}`);
+		lines.push(
+			`Generated: ${new Date(health.checkedAt).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })}`,
+		);
 		lines.push(
 			`Window: ${SINCE_HOURS_OPTIONS.find((o) => o.value === sinceHours)?.label ?? `${sinceHours}h`}`,
 		);
@@ -299,14 +301,15 @@ export const ShowHealth = ({ serverId }: Props) => {
 								</div>
 								<div className="text-sm">
 									max_user_instances: {health.inotify.currentInstances} /{" "}
-									{health.inotify.maxInstances.toLocaleString()} (
+									{health.inotify.maxInstances.toLocaleString("id-ID")} (
 									{inotifyUsedPct}%)
 								</div>
 								<Progress value={inotifyUsedPct} className="h-2 mt-1" />
 								<div className="text-xs text-muted-foreground mt-2">
-									max_user_watches: {health.inotify.maxWatches.toLocaleString()}{" "}
-									· max_queued_events:{" "}
-									{health.inotify.maxQueuedEvents.toLocaleString()}
+									max_user_watches:{" "}
+									{health.inotify.maxWatches.toLocaleString("id-ID")} ·
+									max_queued_events:{" "}
+									{health.inotify.maxQueuedEvents.toLocaleString("id-ID")}
 								</div>
 							</Card>
 

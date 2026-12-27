@@ -63,7 +63,7 @@ function SandboxPage() {
 				<div className="rounded-xl bg-background shadow-md">
 					<CardHeader className="flex flex-row flex-wrap justify-between items-start gap-4">
 						<div className="flex flex-col gap-2">
-							<CardTitle className="text-xl flex items-center gap-2">
+							<CardTitle as="h1" className="text-xl flex items-center gap-2">
 								<Box className="size-6 text-muted-foreground" />
 								{data?.name}
 								{data && <SandboxStatusBadge status={data.status} />}
@@ -120,7 +120,7 @@ function SandboxPage() {
 												.catch(() => toast.error("Error deleting the sandbox"));
 										}}
 									>
-										<Button variant="ghost" size="icon">
+										<Button aria-label="Hapus" variant="ghost" size="icon">
 											<Trash2 className="size-4 text-destructive" />
 										</Button>
 									</DialogAction>

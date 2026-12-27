@@ -112,7 +112,9 @@ export const AssignNetworks = ({ id, type }: Props) => {
 		<Card className="bg-background">
 			<CardHeader className="flex flex-row items-center justify-between flex-wrap gap-2">
 				<div className="flex flex-col gap-1">
-					<CardTitle className="text-xl">Networks</CardTitle>
+					<CardTitle as="h1" className="text-xl">
+						Networks
+					</CardTitle>
 					<CardDescription>
 						Attach additional Docker networks to this service so it can reach
 						services on those networks. Takes effect on the next deploy.

@@ -152,9 +152,7 @@ export function RegisterOidcDialog({
 
 	const changeIssuer = (issuer: string) =>
 		// While registering, claim defaults follow the issuer.
-		editing
-			? patch({ issuer })
-			: patch({ issuer, claims: claimsFor(issuer) });
+		editing ? patch({ issuer }) : patch({ issuer, claims: claimsFor(issuer) });
 
 	const submit = async () => {
 		const checked = formSchema.safeParse(form);

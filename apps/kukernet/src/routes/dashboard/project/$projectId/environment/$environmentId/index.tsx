@@ -767,7 +767,10 @@ function EnvironmentPage() {
 					<div className="rounded-xl bg-background shadow-md">
 						<div className="flex justify-between gap-4 w-full items-center flex-wrap p-4 sm:p-6">
 							<CardHeader className="p-0 min-w-0 flex-1">
-								<CardTitle className="text-xl flex flex-row gap-2 items-center min-w-0">
+								<CardTitle
+									as="h1"
+									className="text-xl flex flex-row gap-2 items-center min-w-0"
+								>
 									<FolderInput className="size-6 shrink-0 text-muted-foreground self-center" />
 									<p className="text-base font-medium max-w-[110px] sm:max-w-[250px] truncate">
 										{currentEnvironment.project.name}
@@ -777,7 +780,11 @@ function EnvironmentPage() {
 										currentEnvironmentId={environmentId}
 									/>
 									<EnvironmentVariables environmentId={environmentId}>
-										<Button variant="ghost" size="icon">
+										<Button
+											aria-label="Square Terminal"
+											variant="ghost"
+											size="icon"
+										>
 											<SquareTerminal className="size-5 text-muted-foreground cursor-pointer" />
 										</Button>
 									</EnvironmentVariables>

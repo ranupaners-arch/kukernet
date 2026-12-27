@@ -594,6 +594,7 @@ export const AdvanceBreadcrumb = () => {
 
 							{/* Close button to go back to environment */}
 							<Button
+								aria-label="Tombol aksi"
 								variant="ghost"
 								size="icon"
 								className="size-7 ml-1 hidden md:flex"

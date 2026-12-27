@@ -148,6 +148,7 @@ export const HandleCertificate = ({ certificateId }: Props) => {
 			<DialogTrigger asChild>
 				{certificateId ? (
 					<Button
+						aria-label="Ubah"
 						variant="ghost"
 						size="icon"
 						className="group hover:bg-blue-500/10"

@@ -289,6 +289,7 @@ export const ShowPreviewSettings = ({ applicationId }: Props) => {
 														/>
 													</FormControl>
 													<Button
+														aria-label="Tambah"
 														type="button"
 														variant="outline"
 														size="icon"

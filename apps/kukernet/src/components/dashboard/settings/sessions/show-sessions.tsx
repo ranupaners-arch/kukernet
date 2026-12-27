@@ -244,6 +244,7 @@ export const ShowSessions = () => {
 								onClick={async () => handleRevoke(row.original.id)}
 							>
 								<Button
+									aria-label="Keluar"
 									variant="ghost"
 									size="icon"
 									className="h-8 w-8"
@@ -278,7 +279,7 @@ export const ShowSessions = () => {
 			<Card className="h-full bg-sidebar p-1.5 sm:p-2.5 rounded-xl max-w-6xl mx-auto">
 				<div className="rounded-xl bg-background shadow-md">
 					<CardHeader>
-						<CardTitle className="text-xl flex flex-row gap-2">
+						<CardTitle as="h1" className="text-xl flex flex-row gap-2">
 							<Smartphone className="size-6 text-muted-foreground self-center" />
 							Sessions
 						</CardTitle>

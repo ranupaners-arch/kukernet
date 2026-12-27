@@ -118,7 +118,9 @@ export const ShowDeployments = ({
 		<Card className="bg-background border-0">
 			<CardHeader className="flex flex-row items-center justify-between flex-wrap gap-2">
 				<div className="flex flex-col gap-2">
-					<CardTitle className="text-xl">Deployments</CardTitle>
+					<CardTitle as="h1" className="text-xl">
+						Deployments
+					</CardTitle>
 					<CardDescription>
 						See the last 10 deployments for this {type}
 					</CardDescription>

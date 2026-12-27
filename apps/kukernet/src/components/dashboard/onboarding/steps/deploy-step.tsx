@@ -199,6 +199,7 @@ export const DeployStep = ({ environmentId, onNext, plainTitle }: Props) => {
 							</span>
 							<div className="flex items-center gap-1 shrink-0">
 								<Button
+									aria-label="Salin"
 									variant="ghost"
 									size="icon"
 									onClick={() => {
@@ -208,7 +209,12 @@ export const DeployStep = ({ environmentId, onNext, plainTitle }: Props) => {
 								>
 									<CopyIcon className="size-4" />
 								</Button>
-								<Button variant="ghost" size="icon" asChild>
+								<Button
+									aria-label="Arrow Up Right"
+									variant="ghost"
+									size="icon"
+									asChild
+								>
 									<a href={deploying.url} target="_blank" rel="noreferrer">
 										<ArrowUpRightIcon className="size-4" />
 									</a>

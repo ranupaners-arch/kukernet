@@ -416,7 +416,6 @@ function Home() {
 										inputMode="numeric"
 										maxLength={6}
 										readOnly={isTwoFactorLoading}
-										autoFocus
 										className={cn(
 											"h-8 border-0 py-0 pr-0 pl-[calc((2rem_-_1ch)/2)] font-mono text-base tracking-[calc(2rem_-_1ch)] focus-visible:ring-0 md:text-base dark:bg-transparent",
 											twoFactorCursor === 6 && "caret-transparent",

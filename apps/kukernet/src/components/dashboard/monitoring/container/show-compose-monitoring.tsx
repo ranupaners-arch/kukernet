@@ -68,7 +68,9 @@ export const ComposeMonitoring = ({
 		<div>
 			<Card className="bg-background border-0">
 				<CardHeader>
-					<CardTitle className="text-xl">Monitoring</CardTitle>
+					<CardTitle as="h1" className="text-xl">
+						Monitoring
+					</CardTitle>
 					<CardDescription>Watch the usage of your compose</CardDescription>
 				</CardHeader>
 				<CardContent className="flex flex-col gap-4">

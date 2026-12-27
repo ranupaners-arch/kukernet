@@ -69,6 +69,8 @@ type ApiRoute = () => Promise<{
 
 const staticApiRoutes: Record<string, ApiRoute> = {
 	"/api/health": () => import("./routes/health"),
+	"/api/kukerkey/playground/stream": () =>
+		import("./routes/kukerkey-playground-stream"),
 	"/api/webhooks/sumopod": () => import("./routes/webhooks/sumopod"),
 	// Honeypot KukerHub: path umpan pemindai, terisolasi, hanya mencatat.
 	"/api/kukerhub/.env": () => import("./routes/kukerhub/honeypot"),

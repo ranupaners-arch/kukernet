@@ -83,6 +83,7 @@ export const TogglePanelPort = () => {
 									{data.recoveryCommand}
 								</code>
 								<Button
+									aria-label="Salin"
 									type="button"
 									variant="ghost"
 									size="icon"

@@ -94,7 +94,7 @@ export const FreshVolumes = ({ composeId }: Props) => {
 	return (
 		<Card className="bg-background border-destructive/50">
 			<CardHeader>
-				<CardTitle className="text-xl flex items-center gap-2">
+				<CardTitle as="h1" className="text-xl flex items-center gap-2">
 					<AlertTriangle className="h-5 w-5 text-destructive" />
 					Danger Zone
 				</CardTitle>

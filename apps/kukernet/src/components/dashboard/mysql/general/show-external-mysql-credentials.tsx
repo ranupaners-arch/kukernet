@@ -100,7 +100,9 @@ export const ShowExternalMysqlCredentials = ({ mysqlId }: Props) => {
 			<div className="flex w-full flex-col gap-5 ">
 				<Card className="bg-background">
 					<CardHeader>
-						<CardTitle className="text-xl">External Credentials</CardTitle>
+						<CardTitle as="h1" className="text-xl">
+							External Credentials
+						</CardTitle>
 						<CardDescription>
 							In order to make the database reachable through the internet, you
 							must set a port and ensure that the port is not being used by

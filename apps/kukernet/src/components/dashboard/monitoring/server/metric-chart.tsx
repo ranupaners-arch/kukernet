@@ -1,6 +1,14 @@
 import type { ReactNode } from "react";
 import { useRef, useState } from "react";
-import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import {
+	Area,
+	AreaChart,
+	Bar,
+	BarChart,
+	CartesianGrid,
+	XAxis,
+	YAxis,
+} from "recharts";
 import {
 	Card,
 	CardAction,
@@ -45,6 +53,8 @@ interface Props {
 	compactAxis?: boolean;
 	// Tooltip hanya tanggal (data harian), format id-ID Asia/Jakarta.
 	dateOnlyTooltip?: boolean;
+	// bar: data diskret per hari, tidak dihaluskan. step: tangga.
+	variant?: "area" | "bar" | "step";
 }
 
 const PALETTE = [1, 2, 3, 4, 5].map((i) => `hsl(var(--chart-${i}))`);
@@ -60,14 +70,21 @@ export const formatBytes = (bytes: number) => {
 		value /= 1024;
 		unit++;
 	}
-	return `${value.toFixed(value >= 100 || unit === 0 ? 0 : 1)} ${units[unit]}`;
+	const num = new Intl.NumberFormat("id-ID", {
+		maximumFractionDigits: value >= 100 || unit === 0 ? 0 : 1,
+		minimumFractionDigits: value >= 100 || unit === 0 ? 0 : 1,
+	}).format(value);
+	return `${num} ${units[unit]}`;
 };
 
 export const formatRate = (bytesPerSecond: number) =>
 	`${formatBytes(bytesPerSecond)}/s`;
 
 export const formatPercent = (value: number) =>
-	`${value < 10 ? value.toFixed(1) : value.toFixed(1)}%`;
+	`${new Intl.NumberFormat("id-ID", {
+		minimumFractionDigits: 1,
+		maximumFractionDigits: 1,
+	}).format(value)}%`;
 
 const dateOnlyFmt = new Intl.DateTimeFormat("id-ID", {
 	day: "numeric",
@@ -94,6 +111,7 @@ export function MetricChart({
 	tooltipTrigger = "hover",
 	compactAxis,
 	dateOnlyTooltip,
+	variant = "area",
 }: Props) {
 	const config = Object.fromEntries(
 		series.map((s) => [s.key, { label: s.label, color: s.color }]),
@@ -114,6 +132,7 @@ export function MetricChart({
 		y: number;
 	} | null>(null);
 	const clickMode = tooltipTrigger === "click";
+	const ChartRoot = variant === "bar" ? BarChart : AreaChart;
 
 	// Klik di mana pun (termasuk area sumbu kanan/kiri di luar plot)
 	// dipetakan ke titik terdekat dengan clamp, jadi tanggalnya benar
@@ -164,20 +183,6 @@ export function MetricChart({
 			<CardHeader className="pb-2">
 				<CardTitle>{title}</CardTitle>
 				<CardDescription>{description}</CardDescription>
-				{legend && (
-					<div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-xs text-muted-foreground">
-						{series.map((s) => (
-							<span key={s.key} className="flex items-center gap-1.5">
-								<span
-									aria-hidden
-									className="size-2 shrink-0 rounded-[2px]"
-									style={{ backgroundColor: s.color }}
-								/>
-								{s.label}
-							</span>
-						))}
-					</div>
-				)}
 				{action && <CardAction>{action}</CardAction>}
 			</CardHeader>
 			<CardContent className="px-2 sm:px-6">
@@ -196,7 +201,7 @@ export function MetricChart({
 						config={config}
 						className="aspect-auto h-[220px] w-full"
 					>
-						<AreaChart
+						<ChartRoot
 							data={data}
 							margin={{ left: 0, right: 8, top: 8 }}
 							style={clickMode ? { cursor: "pointer" } : undefined}
@@ -297,31 +302,43 @@ export function MetricChart({
 									}}
 								/>
 							)}
-							{series.map((s, i) => (
-								<Area
-									key={s.key}
-									yAxisId={s.axis ?? "left"}
-									dataKey={s.key}
-									type="monotone"
-									stackId={stacked ? "stack" : undefined}
-									isAnimationActive={false}
-									fill={
-										lines
-											? "none"
-											: `url(#fill-${title.replace(/\W/g, "")}-${i})`
-									}
-									stroke={s.color}
-									strokeWidth={stacked ? 1 : 2}
-									activeDot={
-										clickMode && clicked
-											? { r: 3 }
-											: clickMode
-												? false
-												: undefined
-									}
-								/>
-							))}
-						</AreaChart>
+							{series.map((s, i) =>
+								variant === "bar" ? (
+									<Bar
+										key={s.key}
+										yAxisId={s.axis ?? "left"}
+										dataKey={s.key}
+										stackId={stacked ? "stack" : undefined}
+										isAnimationActive={false}
+										fill={s.color}
+										radius={stacked ? 0 : [3, 3, 0, 0]}
+									/>
+								) : (
+									<Area
+										key={s.key}
+										yAxisId={s.axis ?? "left"}
+										dataKey={s.key}
+										type={variant === "step" ? "stepAfter" : "monotone"}
+										stackId={stacked ? "stack" : undefined}
+										isAnimationActive={false}
+										fill={
+											lines
+												? "none"
+												: `url(#fill-${title.replace(/\W/g, "")}-${i})`
+										}
+										stroke={s.color}
+										strokeWidth={stacked ? 1 : 2}
+										activeDot={
+											clickMode && clicked
+												? { r: 3 }
+												: clickMode
+													? false
+													: undefined
+										}
+									/>
+								),
+							)}
+						</ChartRoot>
 					</ChartContainer>
 					{clickMode && clicked && clickedRow ? (
 						<div
@@ -367,6 +384,20 @@ export function MetricChart({
 						Ketuk chart untuk melihat nilai per hari.
 					</p>
 				) : null}
+				{legend && (
+					<div className="flex flex-wrap justify-center gap-x-4 gap-y-1 px-2 pt-2 text-xs text-muted-foreground">
+						{series.map((s) => (
+							<span key={s.key} className="flex items-center gap-1.5">
+								<span
+									aria-hidden
+									className="size-2 shrink-0 rounded-[2px]"
+									style={{ backgroundColor: s.color }}
+								/>
+								{s.label}
+							</span>
+						))}
+					</div>
+				)}
 			</CardContent>
 		</Card>
 	);

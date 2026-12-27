@@ -42,7 +42,9 @@ export const ValidateServer = ({ serverId }: Props) => {
 							<div className="flex flex-col gap-1">
 								<div className="flex items-center gap-2">
 									<PcCase className="size-5" />
-									<CardTitle className="text-xl">Setup Validation</CardTitle>
+									<CardTitle as="h1" className="text-xl">
+										Setup Validation
+									</CardTitle>
 								</div>
 								<CardDescription>
 									Check if your server is ready for deployment

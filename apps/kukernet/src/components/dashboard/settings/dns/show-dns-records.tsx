@@ -251,6 +251,7 @@ export const ShowDnsRecords = ({ dnsProviderId, zoneId }: Props) => {
 								<Tooltip>
 									<TooltipTrigger asChild>
 										<Button
+											aria-label="Edit record"
 											variant="ghost"
 											size="icon-sm"
 											className="text-muted-foreground"
@@ -273,6 +274,7 @@ export const ShowDnsRecords = ({ dnsProviderId, zoneId }: Props) => {
 									>
 										<TooltipTrigger asChild>
 											<Button
+												aria-label="Delete record"
 												variant="ghost"
 												size="icon-sm"
 												className="text-muted-foreground hover:bg-red-500/10 hover:text-red-500"
@@ -324,7 +326,12 @@ export const ShowDnsRecords = ({ dnsProviderId, zoneId }: Props) => {
 				<div className="rounded-xl bg-background shadow-md">
 					<div className="flex flex-wrap items-center justify-between gap-4 p-4 sm:p-6">
 						<div className="flex flex-1 flex-row items-center gap-3">
-							<Button variant="ghost" size="icon" asChild>
+							<Button
+								aria-label="Back to domains"
+								variant="ghost"
+								size="icon"
+								asChild
+							>
 								<Link
 									to="/dashboard/settings/dns/$dnsProviderId"
 									params={{ dnsProviderId }}
@@ -334,7 +341,7 @@ export const ShowDnsRecords = ({ dnsProviderId, zoneId }: Props) => {
 								</Link>
 							</Button>
 							<CardHeader className="flex-1 p-0">
-								<CardTitle className="text-xl">
+								<CardTitle as="h1" className="text-xl">
 									{zoneName || "DNS records"}
 								</CardTitle>
 								<CardDescription>

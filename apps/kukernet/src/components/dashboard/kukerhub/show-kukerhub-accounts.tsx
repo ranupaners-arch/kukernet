@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { toast } from "sonner";
 import {
 	KukerEmpty,
@@ -12,6 +12,14 @@ import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { Switch } from "~/components/ui/switch";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "~/components/ui/table";
 import { fmtDate } from "~/lib/kuker-format";
 import { api } from "~/utils/api";
 import type { AskConfirm } from "./kukerhub-shared";
@@ -231,7 +239,7 @@ export function ShowKukerHubAccounts({
 							label={row.label}
 							hint={
 								row.key === "google_login" && !data.google_configured
-									? "Menunggu OAuth client Google"
+									? "Belum tersambung: OAuth client Google belum diisi di server, tombol Google tidak tampil ke pelanggan"
 									: row.hint
 							}
 							checked={data.policy[row.key]}
@@ -278,313 +286,367 @@ export function ShowKukerHubAccounts({
 							}
 						/>
 					) : (
-						accountPage.rows.map((a) => (
-							<div key={a.id} className="border-b py-3 last:border-0">
-								<div className="flex flex-wrap items-center justify-between gap-2">
-									<div className="min-w-0">
-										<p className="truncate text-sm font-medium">
-											{a.name || a.email}
-											{a.disabled ? (
-												<Badge variant="destructive" className="ml-2">
-													Nonaktif
-												</Badge>
-											) : null}
-										</p>
-										<p className="truncate text-xs text-muted-foreground">
-											{a.email} · {a.services} layanan · {a.sessions_active}{" "}
-											sesi aktif
-											{a.last_event
-												? ` · ${EVENT_LABEL[a.last_event.action] ?? a.last_event.action} ${fmtDateTime(a.last_event.created_at)}`
-												: ""}
-										</p>
-									</div>
-									<Button
-										size="sm"
-										variant="outline"
-										onClick={() => setOpenId(openId === a.id ? null : a.id)}
-									>
-										{openId === a.id ? "Tutup" : "Detail"}
-									</Button>
-								</div>
-								<div className="mt-2 flex flex-wrap gap-1.5">
-									<MethodBadge on={a.has_password} label="Password" />
-									<MethodBadge on={a.google_linked} label="Google" />
-									<MethodBadge
-										on={a.passkeys.length > 0}
-										label={`Passkey ${a.passkeys.length}`}
-									/>
-									<MethodBadge on={a.mfa_enabled} label="MFA" />
-									<MethodBadge
-										on={a.notifications.low_balance_alert}
-										label="Notifikasi saldo"
-									/>
-								</div>
-
-								{openId === a.id ? (
-									detail.isLoading || !detail.data ? (
-										<div className="mt-3">
-											<KukerCardSkeleton label="detail akun" />
-										</div>
-									) : (
-										<div className="mt-3 flex flex-col gap-4 rounded-md border p-3">
-											<div>
-												<p className="text-xs uppercase tracking-wider text-muted-foreground">
-													Kebijakan akun ini
-												</p>
-												{POLICY_ROWS.filter(
-													(r) => r.key !== "registration",
-												).map((row) => {
-													const override = a.policy_overrides[row.key];
-													return (
-														<div
-															key={row.key}
-															className="flex items-center justify-between gap-3"
-														>
-															<div className="min-w-0 flex-1">
-																<ToggleRow
-																	label={row.label}
-																	hint={
-																		override === undefined
-																			? "Ikut global"
-																			: "Diatur khusus akun ini"
-																	}
-																	checked={a.policy[row.key]}
-																	disabled={busy}
-																	onChange={(v) =>
-																		askConfirm({
-																			title: `${v ? "Aktifkan" : "Matikan"} ${row.label} untuk ${a.email}?`,
-																			description:
-																				"Kebijakan khusus akun ini, mengalahkan pengaturan global.",
-																			actionLabel: v ? "Aktifkan" : "Matikan",
-																			destructive: !v,
-																			onConfirm: () =>
-																				accountPolicy.mutateAsync({
-																					id: a.id,
-																					overrides: { [row.key]: v },
-																				}),
-																		})
-																	}
-																/>
+						<Table>
+							<TableHeader>
+								<TableRow>
+									<TableHead>Pelanggan</TableHead>
+									<TableHead className="hidden lg:table-cell">
+										Metode login
+									</TableHead>
+									<TableHead className="hidden text-right sm:table-cell">
+										Layanan
+									</TableHead>
+									<TableHead className="hidden text-right sm:table-cell">
+										Sesi aktif
+									</TableHead>
+									<TableHead>Aksi</TableHead>
+								</TableRow>
+							</TableHeader>
+							<TableBody>
+								{accountPage.rows.map((a) => (
+									<Fragment key={a.id}>
+										<TableRow>
+											<TableCell className="max-w-64 whitespace-normal">
+												<span className="block truncate font-medium">
+													{a.name || a.email}
+													{a.disabled ? (
+														<Badge variant="destructive" className="ml-2">
+															Nonaktif
+														</Badge>
+													) : null}
+												</span>
+												<span
+													className="block truncate text-xs text-muted-foreground"
+													title={a.email}
+												>
+													{a.email}
+												</span>
+												{a.last_event ? (
+													<span className="block truncate text-xs text-muted-foreground">
+														{EVENT_LABEL[a.last_event.action] ??
+															a.last_event.action}{" "}
+														{fmtDateTime(a.last_event.created_at)}
+													</span>
+												) : null}
+											</TableCell>
+											<TableCell className="hidden whitespace-normal lg:table-cell">
+												<div className="flex flex-wrap gap-1.5">
+													<MethodBadge on={a.has_password} label="Password" />
+													<MethodBadge on={a.google_linked} label="Google" />
+													<MethodBadge
+														on={a.passkeys.length > 0}
+														label={`Passkey ${a.passkeys.length}`}
+													/>
+													<MethodBadge on={a.mfa_enabled} label="MFA" />
+													<MethodBadge
+														on={a.notifications.low_balance_alert}
+														label="Notifikasi saldo"
+													/>
+												</div>
+											</TableCell>
+											<TableCell className="hidden text-right tabular-nums sm:table-cell">
+												{a.services}
+											</TableCell>
+											<TableCell className="hidden text-right tabular-nums sm:table-cell">
+												{a.sessions_active}
+											</TableCell>
+											<TableCell>
+												<Button
+													size="sm"
+													variant="outline"
+													aria-expanded={openId === a.id}
+													onClick={() =>
+														setOpenId(openId === a.id ? null : a.id)
+													}
+												>
+													{openId === a.id ? "Tutup" : "Detail"}
+												</Button>
+											</TableCell>
+										</TableRow>
+										{openId === a.id ? (
+											<TableRow>
+												<TableCell
+													colSpan={5}
+													className="whitespace-normal bg-muted/30"
+												>
+													{detail.isLoading || !detail.data ? (
+														<div className="mt-3">
+															<KukerCardSkeleton label="detail akun" />
+														</div>
+													) : (
+														<div className="mt-3 flex flex-col gap-4 rounded-md border p-3">
+															<div>
+																<p className="text-xs uppercase tracking-wider text-muted-foreground">
+																	Kebijakan akun ini
+																</p>
+																{POLICY_ROWS.filter(
+																	(r) => r.key !== "registration",
+																).map((row) => {
+																	const override = a.policy_overrides[row.key];
+																	return (
+																		<div
+																			key={row.key}
+																			className="flex items-center justify-between gap-3"
+																		>
+																			<div className="min-w-0 flex-1">
+																				<ToggleRow
+																					label={row.label}
+																					hint={
+																						override === undefined
+																							? "Ikut global"
+																							: "Diatur khusus akun ini"
+																					}
+																					checked={a.policy[row.key]}
+																					disabled={busy}
+																					onChange={(v) =>
+																						askConfirm({
+																							title: `${v ? "Aktifkan" : "Matikan"} ${row.label} untuk ${a.email}?`,
+																							description:
+																								"Kebijakan khusus akun ini, mengalahkan pengaturan global.",
+																							actionLabel: v
+																								? "Aktifkan"
+																								: "Matikan",
+																							destructive: !v,
+																							onConfirm: () =>
+																								accountPolicy.mutateAsync({
+																									id: a.id,
+																									overrides: { [row.key]: v },
+																								}),
+																						})
+																					}
+																				/>
+																			</div>
+																			{override !== undefined ? (
+																				<Button
+																					size="sm"
+																					variant="ghost"
+																					onClick={() =>
+																						askConfirm({
+																							title: `Kembalikan ${row.label} ${a.email} ke pengaturan global?`,
+																							description:
+																								"Pengaturan khusus akun ini dihapus.",
+																							actionLabel: "Ikut global",
+																							onConfirm: () =>
+																								accountPolicy.mutateAsync({
+																									id: a.id,
+																									overrides: {
+																										[row.key]: null,
+																									},
+																								}),
+																						})
+																					}
+																				>
+																					Ikut global
+																				</Button>
+																			) : null}
+																		</div>
+																	);
+																})}
 															</div>
-															{override !== undefined ? (
+
+															<div>
+																<p className="text-xs uppercase tracking-wider text-muted-foreground">
+																	Passkey terdaftar
+																</p>
+																{a.passkeys.length === 0 ? (
+																	<p className="py-1 text-sm text-muted-foreground">
+																		Belum ada passkey.
+																	</p>
+																) : (
+																	a.passkeys.map((p) => (
+																		<div
+																			key={p.id}
+																			className="flex flex-wrap items-center justify-between gap-2 py-1.5 text-sm"
+																		>
+																			<span className="min-w-0 truncate">
+																				{p.name}
+																				<span className="text-muted-foreground">
+																					{" "}
+																					· daftar {fmtDateTime(p.created_at)}
+																					{p.last_used_at
+																						? ` · terakhir ${fmtDateTime(p.last_used_at)}`
+																						: ""}
+																					{p.backed_up ? " · tersinkron" : ""}
+																				</span>
+																			</span>
+																			<Button
+																				size="sm"
+																				variant="outline"
+																				disabled={passkeyRemove.isPending}
+																				onClick={() =>
+																					askConfirm({
+																						title: `Hapus passkey ${p.name} milik ${a.email}?`,
+																						description:
+																							"Passkey ini tidak bisa dipakai masuk lagi. Pelanggan bisa mendaftarkan passkey baru.",
+																						actionLabel: "Hapus passkey",
+																						destructive: true,
+																						onConfirm: () =>
+																							passkeyRemove.mutateAsync({
+																								id: a.id,
+																								passkeyId: p.id,
+																							}),
+																					})
+																				}
+																			>
+																				Hapus
+																			</Button>
+																		</div>
+																	))
+																)}
+															</div>
+
+															<div>
+																<div className="flex items-center justify-between gap-2">
+																	<p className="text-xs uppercase tracking-wider text-muted-foreground">
+																		Sesi aktif ({detail.data.sessions.length})
+																	</p>
+																	{detail.data.sessions.length > 0 ? (
+																		<Button
+																			size="sm"
+																			variant="outline"
+																			disabled={sessionsRevokeAll.isPending}
+																			onClick={() =>
+																				askConfirm({
+																					title: `Cabut semua sesi ${a.email}?`,
+																					description:
+																						"Pelanggan keluar dari semua perangkat dan harus masuk lagi.",
+																					actionLabel: "Cabut semua sesi",
+																					destructive: true,
+																					onConfirm: () =>
+																						sessionsRevokeAll.mutateAsync({
+																							id: a.id,
+																						}),
+																				})
+																			}
+																		>
+																			Cabut semua
+																		</Button>
+																	) : null}
+																</div>
+																{detail.data.sessions.map((s) => (
+																	<div
+																		key={s.id}
+																		className="flex flex-wrap items-center justify-between gap-2 py-1.5 text-sm"
+																	>
+																		<span>
+																			Masuk {fmtDateTime(s.created_at)}
+																			<span className="text-muted-foreground">
+																				{" "}
+																				· berakhir {fmtDateTime(s.expires_at)}
+																			</span>
+																		</span>
+																		<Button
+																			size="sm"
+																			variant="outline"
+																			disabled={sessionRevoke.isPending}
+																			onClick={() =>
+																				askConfirm({
+																					title: `Cabut sesi ${a.email}?`,
+																					description:
+																						"Perangkat itu keluar dan harus masuk lagi.",
+																					actionLabel: "Cabut sesi",
+																					destructive: true,
+																					onConfirm: () =>
+																						sessionRevoke.mutateAsync({
+																							id: a.id,
+																							sessionId: s.id,
+																						}),
+																				})
+																			}
+																		>
+																			Cabut
+																		</Button>
+																	</div>
+																))}
+															</div>
+
+															<div className="flex flex-wrap gap-2">
+																{a.mfa_enabled ? (
+																	<Button
+																		size="sm"
+																		variant="outline"
+																		disabled={mfaReset.isPending}
+																		onClick={() =>
+																			askConfirm({
+																				title: `Reset MFA ${a.email}?`,
+																				description:
+																					"Authenticator pelanggan dimatikan. Pelanggan masuk lagi tanpa MFA dan bisa mengaktifkannya ulang.",
+																				actionLabel: "Reset MFA",
+																				destructive: true,
+																				onConfirm: () =>
+																					mfaReset.mutateAsync({ id: a.id }),
+																			})
+																		}
+																	>
+																		Reset MFA
+																	</Button>
+																) : null}
 																<Button
 																	size="sm"
-																	variant="ghost"
+																	variant={
+																		a.disabled ? "outline" : "destructive"
+																	}
+																	disabled={accountStatus.isPending}
 																	onClick={() =>
 																		askConfirm({
-																			title: `Kembalikan ${row.label} ${a.email} ke pengaturan global?`,
-																			description:
-																				"Pengaturan khusus akun ini dihapus.",
-																			actionLabel: "Ikut global",
+																			title: a.disabled
+																				? `Aktifkan akun ${a.email}?`
+																				: `Nonaktifkan akun ${a.email}?`,
+																			description: a.disabled
+																				? "Pelanggan bisa masuk lagi."
+																				: "Pelanggan tidak bisa masuk dan sesi aktif dicabut. Layanan dan tagihan tetap tercatat.",
+																			actionLabel: a.disabled
+																				? "Aktifkan akun"
+																				: "Nonaktifkan akun",
+																			destructive: !a.disabled,
 																			onConfirm: () =>
-																				accountPolicy.mutateAsync({
+																				accountStatus.mutateAsync({
 																					id: a.id,
-																					overrides: { [row.key]: null },
+																					disabled: !a.disabled,
 																				}),
 																		})
 																	}
 																>
-																	Ikut global
+																	{a.disabled
+																		? "Aktifkan akun"
+																		: "Nonaktifkan akun"}
 																</Button>
-															) : null}
+															</div>
+
+															<div>
+																<p className="text-xs uppercase tracking-wider text-muted-foreground">
+																	Riwayat pengaturan
+																</p>
+																{detail.data.events.length === 0 ? (
+																	<p className="py-1 text-sm text-muted-foreground">
+																		Belum ada perubahan tercatat.
+																	</p>
+																) : (
+																	detail.data.events.slice(0, 20).map((e) => (
+																		<p
+																			key={e.id}
+																			className="py-1 text-sm text-muted-foreground"
+																		>
+																			<span className="text-foreground">
+																				{EVENT_LABEL[e.action] ?? e.action}
+																			</span>{" "}
+																			· {fmtDateTime(e.created_at)}
+																			{e.actor !== "customer"
+																				? ` · oleh ${e.actor}`
+																				: ""}
+																		</p>
+																	))
+																)}
+															</div>
 														</div>
-													);
-												})}
-											</div>
-
-											<div>
-												<p className="text-xs uppercase tracking-wider text-muted-foreground">
-													Passkey terdaftar
-												</p>
-												{a.passkeys.length === 0 ? (
-													<p className="py-1 text-sm text-muted-foreground">
-														Belum ada passkey.
-													</p>
-												) : (
-													a.passkeys.map((p) => (
-														<div
-															key={p.id}
-															className="flex flex-wrap items-center justify-between gap-2 py-1.5 text-sm"
-														>
-															<span className="min-w-0 truncate">
-																{p.name}
-																<span className="text-muted-foreground">
-																	{" "}
-																	· daftar {fmtDateTime(p.created_at)}
-																	{p.last_used_at
-																		? ` · terakhir ${fmtDateTime(p.last_used_at)}`
-																		: ""}
-																	{p.backed_up ? " · tersinkron" : ""}
-																</span>
-															</span>
-															<Button
-																size="sm"
-																variant="outline"
-																disabled={passkeyRemove.isPending}
-																onClick={() =>
-																	askConfirm({
-																		title: `Hapus passkey ${p.name} milik ${a.email}?`,
-																		description:
-																			"Passkey ini tidak bisa dipakai masuk lagi. Pelanggan bisa mendaftarkan passkey baru.",
-																		actionLabel: "Hapus passkey",
-																		destructive: true,
-																		onConfirm: () =>
-																			passkeyRemove.mutateAsync({
-																				id: a.id,
-																				passkeyId: p.id,
-																			}),
-																	})
-																}
-															>
-																Hapus
-															</Button>
-														</div>
-													))
-												)}
-											</div>
-
-											<div>
-												<div className="flex items-center justify-between gap-2">
-													<p className="text-xs uppercase tracking-wider text-muted-foreground">
-														Sesi aktif ({detail.data.sessions.length})
-													</p>
-													{detail.data.sessions.length > 0 ? (
-														<Button
-															size="sm"
-															variant="outline"
-															disabled={sessionsRevokeAll.isPending}
-															onClick={() =>
-																askConfirm({
-																	title: `Cabut semua sesi ${a.email}?`,
-																	description:
-																		"Pelanggan keluar dari semua perangkat dan harus masuk lagi.",
-																	actionLabel: "Cabut semua sesi",
-																	destructive: true,
-																	onConfirm: () =>
-																		sessionsRevokeAll.mutateAsync({ id: a.id }),
-																})
-															}
-														>
-															Cabut semua
-														</Button>
-													) : null}
-												</div>
-												{detail.data.sessions.map((s) => (
-													<div
-														key={s.id}
-														className="flex flex-wrap items-center justify-between gap-2 py-1.5 text-sm"
-													>
-														<span>
-															Masuk {fmtDateTime(s.created_at)}
-															<span className="text-muted-foreground">
-																{" "}
-																· berakhir {fmtDateTime(s.expires_at)}
-															</span>
-														</span>
-														<Button
-															size="sm"
-															variant="outline"
-															disabled={sessionRevoke.isPending}
-															onClick={() =>
-																askConfirm({
-																	title: `Cabut sesi ${a.email}?`,
-																	description:
-																		"Perangkat itu keluar dan harus masuk lagi.",
-																	actionLabel: "Cabut sesi",
-																	destructive: true,
-																	onConfirm: () =>
-																		sessionRevoke.mutateAsync({
-																			id: a.id,
-																			sessionId: s.id,
-																		}),
-																})
-															}
-														>
-															Cabut
-														</Button>
-													</div>
-												))}
-											</div>
-
-											<div className="flex flex-wrap gap-2">
-												{a.mfa_enabled ? (
-													<Button
-														size="sm"
-														variant="outline"
-														disabled={mfaReset.isPending}
-														onClick={() =>
-															askConfirm({
-																title: `Reset MFA ${a.email}?`,
-																description:
-																	"Authenticator pelanggan dimatikan. Pelanggan masuk lagi tanpa MFA dan bisa mengaktifkannya ulang.",
-																actionLabel: "Reset MFA",
-																destructive: true,
-																onConfirm: () =>
-																	mfaReset.mutateAsync({ id: a.id }),
-															})
-														}
-													>
-														Reset MFA
-													</Button>
-												) : null}
-												<Button
-													size="sm"
-													variant={a.disabled ? "outline" : "destructive"}
-													disabled={accountStatus.isPending}
-													onClick={() =>
-														askConfirm({
-															title: a.disabled
-																? `Aktifkan akun ${a.email}?`
-																: `Nonaktifkan akun ${a.email}?`,
-															description: a.disabled
-																? "Pelanggan bisa masuk lagi."
-																: "Pelanggan tidak bisa masuk dan sesi aktif dicabut. Layanan dan tagihan tetap tercatat.",
-															actionLabel: a.disabled
-																? "Aktifkan akun"
-																: "Nonaktifkan akun",
-															destructive: !a.disabled,
-															onConfirm: () =>
-																accountStatus.mutateAsync({
-																	id: a.id,
-																	disabled: !a.disabled,
-																}),
-														})
-													}
-												>
-													{a.disabled ? "Aktifkan akun" : "Nonaktifkan akun"}
-												</Button>
-											</div>
-
-											<div>
-												<p className="text-xs uppercase tracking-wider text-muted-foreground">
-													Riwayat pengaturan
-												</p>
-												{detail.data.events.length === 0 ? (
-													<p className="py-1 text-sm text-muted-foreground">
-														Belum ada perubahan tercatat.
-													</p>
-												) : (
-													detail.data.events.slice(0, 20).map((e) => (
-														<p
-															key={e.id}
-															className="py-1 text-sm text-muted-foreground"
-														>
-															<span className="text-foreground">
-																{EVENT_LABEL[e.action] ?? e.action}
-															</span>{" "}
-															· {fmtDateTime(e.created_at)}
-															{e.actor !== "customer"
-																? ` · oleh ${e.actor}`
-																: ""}
-														</p>
-													))
-												)}
-											</div>
-										</div>
-									)
-								) : null}
-							</div>
-						))
+													)}
+												</TableCell>
+											</TableRow>
+										) : null}
+									</Fragment>
+								))}
+							</TableBody>
+						</Table>
 					)}
 					<KukerPagination
 						page={accountPage.page}

@@ -151,7 +151,7 @@ export const EditGiteaProvider = ({ giteaId }: Props) => {
 
 	if (isLoading) {
 		return (
-			<Button variant="ghost" size="icon" disabled>
+			<Button aria-label="Pen Box" variant="ghost" size="icon" disabled>
 				<PenBoxIcon className="h-4 w-4 text-muted-foreground" />
 			</Button>
 		);
@@ -166,6 +166,7 @@ export const EditGiteaProvider = ({ giteaId }: Props) => {
 		<Dialog open={open} onOpenChange={handleOpenChange}>
 			<DialogTrigger asChild>
 				<Button
+					aria-label="Pen Box"
 					variant="ghost"
 					size="icon"
 					className="group hover:bg-blue-500/10"

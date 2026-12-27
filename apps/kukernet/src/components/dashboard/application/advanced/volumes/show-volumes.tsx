@@ -52,7 +52,9 @@ export const ShowVolumes = ({ id, type }: Props) => {
 		<Card className="bg-background">
 			<CardHeader className="flex flex-row justify-between flex-wrap gap-4">
 				<div>
-					<CardTitle className="text-xl">Volumes</CardTitle>
+					<CardTitle as="h1" className="text-xl">
+						Volumes
+					</CardTitle>
 					<CardDescription>
 						If you want to persist data in this service use the following config
 						to setup the volumes
@@ -168,6 +170,7 @@ export const ShowVolumes = ({ id, type }: Props) => {
 													}}
 												>
 													<Button
+														aria-label="Hapus"
 														variant="ghost"
 														size="icon"
 														className="group hover:bg-red-500/10"

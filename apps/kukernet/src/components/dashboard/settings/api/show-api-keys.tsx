@@ -26,7 +26,7 @@ export const ShowApiKeys = () => {
 				<div className="rounded-xl bg-background shadow-md">
 					<CardHeader className="flex flex-row gap-2 flex-wrap justify-between items-center">
 						<div>
-							<CardTitle className="text-xl flex items-center gap-2">
+							<CardTitle as="h1" className="text-xl flex items-center gap-2">
 								<KeyIcon className="size-5" />
 								API/CLI Keys
 							</CardTitle>
@@ -110,6 +110,7 @@ export const ShowApiKeys = () => {
 												}}
 											>
 												<Button
+													aria-label="Hapus"
 													variant="ghost"
 													size="icon"
 													isLoading={isLoadingDelete}

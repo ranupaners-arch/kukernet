@@ -50,7 +50,7 @@ export const ShowServers = () => {
 			<Card className="h-full  p-1.5 sm:p-2.5 rounded-xl  max-w-5xl mx-auto">
 				<div className="rounded-xl bg-background shadow-md ">
 					<CardHeader className="">
-						<CardTitle className="text-xl flex flex-row gap-2">
+						<CardTitle as="h1" className="text-xl flex flex-row gap-2">
 							<ServerIcon className="size-6 text-muted-foreground self-center" />
 							Servers
 						</CardTitle>
@@ -197,6 +197,7 @@ export const ShowServers = () => {
 																				>
 																					<TooltipTrigger asChild>
 																						<Button
+																							aria-label="Terminal"
 																							variant="outline"
 																							size="icon"
 																							className="h-9 w-9"
@@ -219,6 +220,7 @@ export const ShowServers = () => {
 																				>
 																					<TooltipTrigger asChild>
 																						<Button
+																							aria-label="Keamanan"
 																							variant="outline"
 																							size="icon"
 																							className="h-9 w-9"
@@ -237,6 +239,7 @@ export const ShowServers = () => {
 																		<HandleServers serverId={server.serverId}>
 																			<TooltipTrigger asChild>
 																				<Button
+																					aria-label="Ubah"
 																					variant="outline"
 																					size="icon"
 																					className="h-9 w-9"
@@ -257,6 +260,7 @@ export const ShowServers = () => {
 																			>
 																				<TooltipTrigger asChild>
 																					<Button
+																						aria-label="Aktivitas"
 																						variant="outline"
 																						size="icon"
 																						className="h-9 w-9"
@@ -281,6 +285,7 @@ export const ShowServers = () => {
 																			>
 																				<TooltipTrigger asChild>
 																					<Button
+																						aria-label="Hapus"
 																						variant="ghost"
 																						size="icon"
 																						className="h-9 w-9 text-destructive hover:text-destructive hover:bg-destructive/10"

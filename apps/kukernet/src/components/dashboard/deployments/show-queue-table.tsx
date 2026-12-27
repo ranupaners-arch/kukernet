@@ -42,7 +42,7 @@ const stateVariants: Record<
 function formatTs(ts?: number): string {
 	if (ts == null) return "—";
 	const d = new Date(ts);
-	return d.toLocaleString();
+	return d.toLocaleString("id-ID", { timeZone: "Asia/Jakarta" });
 }
 
 function getJobLabel(row: QueueRow): string {

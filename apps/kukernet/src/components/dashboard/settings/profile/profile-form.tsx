@@ -164,7 +164,7 @@ export const ProfileForm = () => {
 				<div className="rounded-xl bg-background shadow-md ">
 					<CardHeader className="flex flex-row gap-2 flex-wrap justify-between items-center">
 						<div>
-							<CardTitle className="text-xl flex flex-row gap-2">
+							<CardTitle as="h1" className="text-xl flex flex-row gap-2">
 								<User className="size-6 text-muted-foreground self-center" />
 								Account
 							</CardTitle>

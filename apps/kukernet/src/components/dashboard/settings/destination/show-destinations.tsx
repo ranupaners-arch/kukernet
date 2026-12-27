@@ -23,7 +23,7 @@ export const ShowDestinations = () => {
 			<Card className="h-full bg-sidebar  p-1.5 sm:p-2.5 rounded-xl  max-w-5xl mx-auto">
 				<div className="rounded-xl bg-background shadow-md ">
 					<CardHeader className="">
-						<CardTitle className="text-xl flex flex-row gap-2">
+						<CardTitle as="h1" className="text-xl flex flex-row gap-2">
 							<Database className="size-6 text-muted-foreground self-center" />
 							S3 Destinations
 						</CardTitle>
@@ -75,7 +75,9 @@ export const ShowDestinations = () => {
 																Created at:{" "}
 																{new Date(
 																	destination.createdAt,
-																).toLocaleDateString()}
+																).toLocaleDateString("id-ID", {
+																	timeZone: "Asia/Jakarta",
+																})}
 															</span>
 														</div>
 														<div className="flex flex-row gap-1">
@@ -109,6 +111,7 @@ export const ShowDestinations = () => {
 																	}}
 																>
 																	<Button
+																		aria-label="Hapus"
 																		variant="ghost"
 																		size="icon"
 																		className="group hover:bg-red-500/10 "

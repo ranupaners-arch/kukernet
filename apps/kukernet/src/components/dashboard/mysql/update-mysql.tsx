@@ -92,6 +92,7 @@ export const UpdateMysql = ({ mysqlId }: Props) => {
 		<Dialog open={isOpen} onOpenChange={setIsOpen}>
 			<DialogTrigger asChild>
 				<Button
+					aria-label="Pen Box"
 					variant="ghost"
 					size="icon"
 					className="group hover:bg-blue-500/10 "
@@ -121,7 +122,7 @@ export const UpdateMysql = ({ mysqlId }: Props) => {
 										<FormItem>
 											<FormLabel>Name</FormLabel>
 											<FormControl>
-												<Input placeholder="Vandelay Industries" {...field} />
+												<Input placeholder="Nama layanan" {...field} />
 											</FormControl>
 
 											<FormMessage />

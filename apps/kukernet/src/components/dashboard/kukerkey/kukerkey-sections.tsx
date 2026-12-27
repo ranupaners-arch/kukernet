@@ -415,69 +415,67 @@ export function UserSection({ data }: { data: Dashboard }) {
 					</div>
 				</CardHeader>
 				<CardContent className="p-0 sm:p-0">
-					<div className="overflow-x-auto">
-						<Table>
-							<TableHeader>
-								<TableRow>
-									<TableHead>Nama</TableHead>
-									<TableHead className="hidden md:table-cell">Email</TableHead>
-									<TableHead className="text-right">Saldo</TableHead>
-									<TableHead className="hidden sm:table-cell">Daftar</TableHead>
-									<TableHead className="text-right">Request</TableHead>
-									<TableHead className="hidden text-right lg:table-cell">
-										Token
-									</TableHead>
-									<TableHead>Status</TableHead>
-									{isAdapter(data) && <TableHead>Aksi</TableHead>}
-								</TableRow>
-							</TableHeader>
-							<TableBody>
-								{userPage.rows.map((user) => (
-									<TableRow key={user.id}>
-										<TableCell
-											className="max-w-40 truncate font-medium"
-											title={user.email}
-										>
-											{user.name || "-"}
-											<span className="block truncate text-xs font-normal text-muted-foreground md:hidden">
-												{user.email}
-											</span>
-										</TableCell>
-										<TableCell
-											className="hidden max-w-56 truncate md:table-cell"
-											title={user.email}
-										>
+					<Table>
+						<TableHeader>
+							<TableRow>
+								<TableHead>Nama</TableHead>
+								<TableHead className="hidden md:table-cell">Email</TableHead>
+								<TableHead className="text-right">Saldo</TableHead>
+								<TableHead className="hidden sm:table-cell">Daftar</TableHead>
+								<TableHead className="text-right">Request</TableHead>
+								<TableHead className="hidden text-right lg:table-cell">
+									Token
+								</TableHead>
+								<TableHead>Status</TableHead>
+								{isAdapter(data) && <TableHead>Aksi</TableHead>}
+							</TableRow>
+						</TableHeader>
+						<TableBody>
+							{userPage.rows.map((user) => (
+								<TableRow key={user.id}>
+									<TableCell
+										className="max-w-40 truncate font-medium"
+										title={user.email}
+									>
+										{user.name || "-"}
+										<span className="block truncate text-xs font-normal text-muted-foreground md:hidden">
 											{user.email}
-										</TableCell>
-										<TableCell className="text-right">
-											{fmtIdrPrecise(user.balanceIdr)}
-										</TableCell>
-										<TableCell className="hidden whitespace-nowrap sm:table-cell">
-											{fmtDateOnly(user.createdAt)}
-										</TableCell>
-										<TableCell className="text-right">
-											{fmtNum(usage.get(user.id)?.requests ?? 0)}
-										</TableCell>
-										<TableCell className="hidden text-right lg:table-cell">
-											{fmtNum(usage.get(user.id)?.tokens ?? 0)}
-										</TableCell>
+										</span>
+									</TableCell>
+									<TableCell
+										className="hidden max-w-56 truncate md:table-cell"
+										title={user.email}
+									>
+										{user.email}
+									</TableCell>
+									<TableCell className="text-right">
+										{fmtIdrPrecise(user.balanceIdr)}
+									</TableCell>
+									<TableCell className="hidden whitespace-nowrap sm:table-cell">
+										{fmtDateOnly(user.createdAt)}
+									</TableCell>
+									<TableCell className="text-right">
+										{fmtNum(usage.get(user.id)?.requests ?? 0)}
+									</TableCell>
+									<TableCell className="hidden text-right lg:table-cell">
+										{fmtNum(usage.get(user.id)?.tokens ?? 0)}
+									</TableCell>
+									<TableCell>
+										<Badge
+											variant={user.disabled ? "destructive" : "secondary"}
+										>
+											{user.disabled ? "Nonaktif" : "Aktif"}
+										</Badge>
+									</TableCell>
+									{isAdapter(data) && (
 										<TableCell>
-											<Badge
-												variant={user.disabled ? "destructive" : "secondary"}
-											>
-												{user.disabled ? "Nonaktif" : "Aktif"}
-											</Badge>
+											<UserActions user={user} enabled={isAdapter(data)} />
 										</TableCell>
-										{isAdapter(data) && (
-											<TableCell>
-												<UserActions user={user} enabled={isAdapter(data)} />
-											</TableCell>
-										)}
-									</TableRow>
-								))}
-							</TableBody>
-						</Table>
-					</div>
+									)}
+								</TableRow>
+							))}
+						</TableBody>
+					</Table>
 				</CardContent>
 			</Card>
 		</div>
@@ -575,107 +573,103 @@ export function ModelHargaSection({ data }: { data: Dashboard }) {
 					<ModelToolbar models={allModels} enabled={adapter} />
 				</CardHeader>
 				<CardContent className="p-0">
-					<div className="overflow-x-auto">
-						<Table className="table-fixed sm:table-auto">
-							<TableHeader>
-								<TableRow>
-									<TableHead className="w-[22%] px-1.5 sm:w-auto sm:p-4">
-										Model
-									</TableHead>
-									<TableHead className="w-[18%] whitespace-nowrap px-1.5 text-right text-xs sm:w-auto sm:p-4 sm:text-sm">
-										Modal/1M
-									</TableHead>
-									<TableHead className="w-[18%] whitespace-nowrap px-1.5 text-right text-xs sm:w-auto sm:p-4 sm:text-sm">
-										Jual/1M
-									</TableHead>
-									<TableHead className="w-[13%] px-1.5 text-right text-xs sm:w-auto sm:p-4 sm:text-sm">
-										Margin
-									</TableHead>
-									<TableHead className="w-[15%] px-1.5 text-xs sm:w-auto sm:p-4 sm:text-sm">
-										Aktif
-									</TableHead>
-									{adapter && (
-										<TableHead
-											aria-label="Edit"
-											className="w-[14%] px-1 sm:w-auto sm:p-4"
-										/>
-									)}
-								</TableRow>
-							</TableHeader>
-							<TableBody>
-								{modelPage.rows.map((model) => {
-									const margin =
-										model.costInputIdr != null && model.costInputIdr > 0
-											? Math.round(
-													(model.inputPriceIdr / model.costInputIdr - 1) * 100,
-												)
-											: null;
-									return (
-										<TableRow key={model.slug}>
-											<TableCell className="max-w-[84px] whitespace-normal px-1.5 py-3 align-top sm:max-w-56 sm:p-4">
-												<span
-													className="block break-all font-medium"
-													title={model.slug}
-												>
-													{model.slug}
-												</span>
-												<span className="mt-0.5 block break-words text-xs text-muted-foreground">
-													{model.providers.join(", ") ||
-														"Provider tidak tercatat"}
-												</span>
-												<span className="mt-1 flex flex-wrap gap-1">
-													{model.isFree && (
-														<Badge variant="secondary">Gratis</Badge>
-													)}
-													{model.uncensored && (
-														<Badge variant="secondary">Uncensored</Badge>
-													)}
-													{model.zdr && <Badge variant="outline">ZDR</Badge>}
-													{!model.active && (
-														<Badge variant="outline">Nonaktif</Badge>
-													)}
-													{model.active && !model.servable && !model.isFree && (
-														<Badge variant="outline">
-															Modal belum diketahui
-														</Badge>
-													)}
-												</span>
+					<Table className="table-fixed sm:table-auto">
+						<TableHeader>
+							<TableRow>
+								<TableHead className="w-[22%] px-1.5 sm:w-auto sm:p-4">
+									Model
+								</TableHead>
+								<TableHead className="w-[18%] whitespace-nowrap px-1.5 text-right text-xs sm:w-auto sm:p-4 sm:text-sm">
+									Modal/1M
+								</TableHead>
+								<TableHead className="w-[18%] whitespace-nowrap px-1.5 text-right text-xs sm:w-auto sm:p-4 sm:text-sm">
+									Jual/1M
+								</TableHead>
+								<TableHead className="w-[13%] px-1.5 text-right text-xs sm:w-auto sm:p-4 sm:text-sm">
+									Margin
+								</TableHead>
+								<TableHead className="w-[15%] px-1.5 text-xs sm:w-auto sm:p-4 sm:text-sm">
+									Aktif
+								</TableHead>
+								{adapter && (
+									<TableHead
+										aria-label="Edit"
+										className="w-[14%] px-1 sm:w-auto sm:p-4"
+									/>
+								)}
+							</TableRow>
+						</TableHeader>
+						<TableBody>
+							{modelPage.rows.map((model) => {
+								const margin =
+									model.costInputIdr != null && model.costInputIdr > 0
+										? Math.round(
+												(model.inputPriceIdr / model.costInputIdr - 1) * 100,
+											)
+										: null;
+								return (
+									<TableRow key={model.slug}>
+										<TableCell className="max-w-[84px] whitespace-normal px-1.5 py-3 align-top sm:max-w-56 sm:p-4">
+											<span
+												className="block break-all font-medium"
+												title={model.slug}
+											>
+												{model.slug}
+											</span>
+											<span className="mt-0.5 block break-words text-xs text-muted-foreground">
+												{model.providers.join(", ") ||
+													"Provider tidak tercatat"}
+											</span>
+											<span className="mt-1 flex flex-wrap gap-1">
+												{model.isFree && (
+													<Badge variant="secondary">Gratis</Badge>
+												)}
+												{model.uncensored && (
+													<Badge variant="secondary">Uncensored</Badge>
+												)}
+												{model.zdr && <Badge variant="outline">ZDR</Badge>}
+												{!model.active && (
+													<Badge variant="outline">Nonaktif</Badge>
+												)}
+												{model.active && !model.servable && !model.isFree && (
+													<Badge variant="outline">Modal belum diketahui</Badge>
+												)}
+											</span>
+										</TableCell>
+										<TableCell className="px-1.5 py-3 align-top text-right tabular-nums sm:p-4">
+											<PriceLines
+												input={model.costInputIdr}
+												output={model.costOutputIdr}
+												cache={model.costCacheIdr}
+											/>
+										</TableCell>
+										<TableCell className="px-1.5 py-3 align-top text-right tabular-nums sm:p-4">
+											<PriceLines
+												input={model.inputPriceIdr}
+												output={model.outputPriceIdr}
+												cache={model.sellCacheIdr}
+											/>
+										</TableCell>
+										<TableCell className="whitespace-nowrap px-1.5 py-3 align-top text-right tabular-nums sm:p-4">
+											{model.isFree
+												? "Gratis"
+												: margin == null
+													? "-"
+													: `${margin > 0 ? "+" : ""}${margin}%`}
+										</TableCell>
+										<TableCell className="px-1.5 py-3 align-top sm:p-4">
+											<ModelActiveSwitch model={model} enabled={adapter} />
+										</TableCell>
+										{adapter && (
+											<TableCell className="px-1 py-3 align-top sm:p-4">
+												<ModelEditButton model={model} enabled={adapter} />
 											</TableCell>
-											<TableCell className="px-1.5 py-3 align-top text-right tabular-nums sm:p-4">
-												<PriceLines
-													input={model.costInputIdr}
-													output={model.costOutputIdr}
-													cache={model.costCacheIdr}
-												/>
-											</TableCell>
-											<TableCell className="px-1.5 py-3 align-top text-right tabular-nums sm:p-4">
-												<PriceLines
-													input={model.inputPriceIdr}
-													output={model.outputPriceIdr}
-													cache={model.sellCacheIdr}
-												/>
-											</TableCell>
-											<TableCell className="whitespace-nowrap px-1.5 py-3 align-top text-right tabular-nums sm:p-4">
-												{model.isFree
-													? "Gratis"
-													: margin == null
-														? "-"
-														: `${margin > 0 ? "+" : ""}${margin}%`}
-											</TableCell>
-											<TableCell className="px-1.5 py-3 align-top sm:p-4">
-												<ModelActiveSwitch model={model} enabled={adapter} />
-											</TableCell>
-											{adapter && (
-												<TableCell className="px-1 py-3 align-top sm:p-4">
-													<ModelEditButton model={model} enabled={adapter} />
-												</TableCell>
-											)}
-										</TableRow>
-									);
-								})}
-							</TableBody>
-						</Table>
-					</div>
+										)}
+									</TableRow>
+								);
+							})}
+						</TableBody>
+					</Table>
 					{models.length === 0 ? (
 						<KukerEmpty text="Tidak ada model cocok dengan pencarian/filter." />
 					) : null}
@@ -744,59 +738,55 @@ export function PembayaranSection({ data }: { data: Dashboard }) {
 					</div>
 				</CardHeader>
 				<CardContent className="p-0">
-					<div className="overflow-x-auto">
-						<Table>
-							<TableHeader>
-								<TableRow>
-									<TableHead>Pelanggan</TableHead>
-									<TableHead className="hidden sm:table-cell">
-										Tanggal
-									</TableHead>
-									<TableHead className="hidden md:table-cell">Metode</TableHead>
-									<TableHead className="text-right">Jumlah</TableHead>
-									<TableHead>Status</TableHead>
-									{isAdapter(data) && <TableHead>Aksi</TableHead>}
-								</TableRow>
-							</TableHeader>
-							<TableBody>
-								{paymentPage.rows.map((payment) => (
-									<TableRow key={payment.orderId || payment.createdAt}>
-										<TableCell
-											className="max-w-44 truncate font-medium"
-											title={payment.email || payment.name}
-										>
-											{payment.name || payment.email || "-"}
-											{payment.packageName && (
-												<span className="block truncate text-xs font-normal text-muted-foreground">
-													{payment.packageName}
-												</span>
-											)}
-										</TableCell>
-										<TableCell className="hidden whitespace-nowrap sm:table-cell">
-											{fmtDate(payment.paidAt || payment.createdAt)}
-										</TableCell>
-										<TableCell className="hidden md:table-cell">
-											{payment.method || "-"}
-										</TableCell>
-										<TableCell className="whitespace-nowrap text-right font-medium">
-											{fmtIdr(payment.amountIdr)}
-										</TableCell>
-										<TableCell>
-											<Badge variant="secondary">{payment.status}</Badge>
-										</TableCell>
-										{isAdapter(data) && (
-											<TableCell>
-												<PaymentActions
-													payment={payment}
-													enabled={isAdapter(data)}
-												/>
-											</TableCell>
+					<Table>
+						<TableHeader>
+							<TableRow>
+								<TableHead>Pelanggan</TableHead>
+								<TableHead className="hidden sm:table-cell">Tanggal</TableHead>
+								<TableHead className="hidden md:table-cell">Metode</TableHead>
+								<TableHead className="text-right">Jumlah</TableHead>
+								<TableHead>Status</TableHead>
+								{isAdapter(data) && <TableHead>Aksi</TableHead>}
+							</TableRow>
+						</TableHeader>
+						<TableBody>
+							{paymentPage.rows.map((payment) => (
+								<TableRow key={payment.orderId || payment.createdAt}>
+									<TableCell
+										className="max-w-44 truncate font-medium"
+										title={payment.email || payment.name}
+									>
+										{payment.name || payment.email || "-"}
+										{payment.packageName && (
+											<span className="block truncate text-xs font-normal text-muted-foreground">
+												{payment.packageName}
+											</span>
 										)}
-									</TableRow>
-								))}
-							</TableBody>
-						</Table>
-					</div>
+									</TableCell>
+									<TableCell className="hidden whitespace-nowrap sm:table-cell">
+										{fmtDate(payment.paidAt || payment.createdAt)}
+									</TableCell>
+									<TableCell className="hidden md:table-cell">
+										{payment.method || "-"}
+									</TableCell>
+									<TableCell className="whitespace-nowrap text-right font-medium">
+										{fmtIdr(payment.amountIdr)}
+									</TableCell>
+									<TableCell>
+										<Badge variant="secondary">{payment.status}</Badge>
+									</TableCell>
+									{isAdapter(data) && (
+										<TableCell>
+											<PaymentActions
+												payment={payment}
+												enabled={isAdapter(data)}
+											/>
+										</TableCell>
+									)}
+								</TableRow>
+							))}
+						</TableBody>
+					</Table>
 					{filteredPayments.length === 0 ? (
 						<KukerEmpty
 							text={

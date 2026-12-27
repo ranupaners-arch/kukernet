@@ -200,7 +200,7 @@ export const ShowProjects = () => {
 					<div className="rounded-xl bg-background shadow-md ">
 						<div className="flex justify-between gap-4 w-full items-center flex-wrap p-4 sm:p-6">
 							<CardHeader className="flex-1 p-0">
-								<CardTitle className="text-xl flex flex-row gap-2">
+								<CardTitle as="h1" className="text-xl flex flex-row gap-2">
 									<FolderInput className="size-6 text-muted-foreground self-center" />
 									Projects
 								</CardTitle>
@@ -377,6 +377,7 @@ export const ShowProjects = () => {
 																		<DropdownMenu>
 																			<DropdownMenuTrigger asChild>
 																				<Button
+																					aria-label="Menu lainnya"
 																					variant="ghost"
 																					size="icon"
 																					className="px-2"

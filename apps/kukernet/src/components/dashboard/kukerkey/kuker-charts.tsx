@@ -221,6 +221,8 @@ export function KukerHubActivityChart({
 			]}
 			format={(v) => fmtNum(v)}
 			legend
+			stacked
+			variant="bar"
 			allowDecimals={false}
 			tooltipTrigger="click"
 			compactAxis

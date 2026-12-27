@@ -259,7 +259,7 @@ export const ShowSwarmContainers = ({ serverId }: Props) => {
 		<div className="flex flex-col gap-4">
 			<header className="flex items-center flex-wrap gap-4 justify-between">
 				<div className="space-y-1">
-					<CardTitle className="text-xl flex flex-row gap-2">
+					<CardTitle as="h1" className="text-xl flex flex-row gap-2">
 						<Container className="size-6 text-muted-foreground self-center" />
 						Container Breakdown by Node
 					</CardTitle>

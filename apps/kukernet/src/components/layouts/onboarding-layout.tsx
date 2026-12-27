@@ -17,7 +17,7 @@ export const OnboardingLayout = ({ children, leftPanel }: Props) => {
 	const appName = whitelabeling?.appName || APP_NAME;
 	const appDescription =
 		whitelabeling?.appDescription ||
-		"\u201CThe Open Source alternative to Netlify, Vercel, Heroku.\u201D";
+		"Deploy dan kelola aplikasi, database, KukerKey, dan KukerHub di server sendiri.";
 	const logoUrl =
 		whitelabeling?.loginLogoUrl || whitelabeling?.logoUrl || undefined;
 	const logoLightUrl =
@@ -53,13 +53,23 @@ export const OnboardingLayout = ({ children, leftPanel }: Props) => {
 					{children}
 				</div>
 				<div className="mx-auto flex w-full max-w-lg items-center justify-center gap-1 pb-6 text-muted-foreground sm:justify-end">
-					<Button variant="ghost" size="icon">
-						<a href={REPO_URL}>
+					<Button
+						variant="ghost"
+						size="icon"
+						asChild
+						aria-label="Repositori KukerNet di GitHub"
+					>
+						<a href={REPO_URL} aria-label="Repositori KukerNet di GitHub">
 							<GithubIcon />
 						</a>
 					</Button>
-					<Button variant="ghost" size="icon">
-						<a href={SUPPORT_URL}>
+					<Button
+						variant="ghost"
+						size="icon"
+						asChild
+						aria-label="Bantuan KukerNet"
+					>
+						<a href={SUPPORT_URL} aria-label="Bantuan KukerNet">
 							<svg
 								stroke="currentColor"
 								fill="currentColor"

@@ -214,6 +214,7 @@ export function AddOrganization({
 			<DialogTrigger asChild>
 				{organizationId ? (
 					<Button
+						aria-label="Edit organization"
 						type="button"
 						variant="ghost"
 						size="icon"

@@ -112,7 +112,7 @@ export const IsolatedDeploymentTab = ({ composeId }: Props) => {
 	return (
 		<Card className="bg-background">
 			<CardHeader>
-				<CardTitle className="text-xl flex items-center gap-2">
+				<CardTitle as="h1" className="text-xl flex items-center gap-2">
 					Enable Isolated Deployment
 					<Badge variant="yellow">Deprecated</Badge>
 				</CardTitle>

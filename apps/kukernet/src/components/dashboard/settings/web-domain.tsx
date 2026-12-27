@@ -131,7 +131,7 @@ export const WebDomain = () => {
 				<div className="rounded-xl bg-background shadow-md ">
 					<CardHeader className="flex flex-row gap-2 flex-wrap justify-between items-center">
 						<div className="flex flex-col gap-1">
-							<CardTitle className="text-xl flex flex-row gap-2">
+							<CardTitle as="h1" className="text-xl flex flex-row gap-2">
 								<GlobeIcon className="size-6 text-muted-foreground self-center" />
 								Server Domain
 							</CardTitle>

@@ -44,19 +44,29 @@ export function TimeBadge() {
 			.padStart(2, "0")}`;
 	};
 
-	const formattedTime = new Intl.DateTimeFormat("en-US", {
+	const formattedTime = new Intl.DateTimeFormat("id-ID", {
 		timeZone: serverTime.timezone,
 		timeStyle: "medium",
+		hour12: false,
+	}).format(time);
+	const shortTime = new Intl.DateTimeFormat("id-ID", {
+		timeZone: serverTime.timezone,
+		hour: "2-digit",
+		minute: "2-digit",
 		hour12: false,
 	}).format(time);
 
 	return (
 		<div className="inline-flex items-center rounded-full border p-1 text-xs whitespace-nowrap max-w-full overflow-hidden gap-1">
 			<div className="inline-flex items-center px-1 gap-1">
-				<span className="hidden sm:inline">Server Time:</span>
-				<span className="font-medium tabular-nums">{formattedTime}</span>
+				<span className="sm:hidden">Server</span>
+				<span className="hidden sm:inline">Jam server:</span>
+				<span className="font-medium tabular-nums sm:hidden">{shortTime}</span>
+				<span className="hidden font-medium tabular-nums sm:inline">
+					{formattedTime}
+				</span>
 			</div>
-			<span className="hidden sm:inline text-primary/70 border rounded-full bg-foreground/5 px-1.5 py-0.5">
+			<span className="hidden min-[480px]:inline text-primary/70 border rounded-full bg-foreground/5 px-1.5 py-0.5">
 				{serverTime.timezone} | {getUtcOffset(serverTime.timezone)}
 			</span>
 		</div>

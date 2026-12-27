@@ -46,10 +46,9 @@ function OriginsDialog({
 	onOpenChange: (open: boolean) => void;
 }) {
 	const utils = api.useUtils();
-	const { data: origins = [] } = api.sso.getTrustedOrigins.useQuery(
-		undefined,
-		{ enabled: open },
-	);
+	const { data: origins = [] } = api.sso.getTrustedOrigins.useQuery(undefined, {
+		enabled: open,
+	});
 	const add = api.sso.addTrustedOrigin.useMutation();
 	const remove = api.sso.removeTrustedOrigin.useMutation();
 	const rename = api.sso.updateTrustedOrigin.useMutation();
@@ -273,7 +272,7 @@ export const SSOSettings = () => {
 		<>
 			<CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
 				<div>
-					<CardTitle className="flex items-center gap-2 text-xl">
+					<CardTitle as="h1" className="flex items-center gap-2 text-xl">
 						<KeyRound className="size-5 text-muted-foreground" />
 						Single Sign-On
 					</CardTitle>

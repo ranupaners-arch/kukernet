@@ -127,6 +127,7 @@ export const HandleAiProviders = () => {
 									)}
 								/>
 								<Button
+									aria-label="Hapus"
 									type="button"
 									variant="ghost"
 									size="icon"

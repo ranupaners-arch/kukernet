@@ -270,6 +270,7 @@ export const HandleVolumeBackups = ({
 			<DialogTrigger asChild>
 				{volumeBackupId ? (
 					<Button
+						aria-label="Pen Box"
 						variant="ghost"
 						size="icon"
 						className="group hover:bg-blue-500/10"

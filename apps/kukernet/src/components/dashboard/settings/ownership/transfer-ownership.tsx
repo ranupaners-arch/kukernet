@@ -134,7 +134,7 @@ export const TransferOwnership = () => {
 			<Card className="h-full bg-sidebar p-2.5 rounded-xl max-w-5xl mx-auto">
 				<div className="rounded-xl bg-background shadow-md">
 					<CardHeader>
-						<CardTitle className="text-xl flex flex-row gap-2">
+						<CardTitle as="h1" className="text-xl flex flex-row gap-2">
 							<Crown className="size-6 text-muted-foreground self-center" />
 							Instance Ownership
 						</CardTitle>
@@ -169,7 +169,10 @@ export const TransferOwnership = () => {
 										{pending.toUser.email}
 									</strong>{" "}
 									to accept. The invitation expires on{" "}
-									{new Date(pending.expiresAt).toLocaleString()}.
+									{new Date(pending.expiresAt).toLocaleString("id-ID", {
+										timeZone: "Asia/Jakarta",
+									})}
+									.
 								</AlertBlock>
 								<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
 									<Button
@@ -368,7 +371,6 @@ export const TransferOwnership = () => {
 								id="transfer-ownership-password"
 								type="password"
 								autoComplete="current-password"
-								autoFocus
 								value={password}
 								onChange={(event) => setPassword(event.target.value)}
 								aria-invalid={!!confirmError}

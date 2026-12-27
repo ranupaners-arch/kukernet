@@ -43,6 +43,7 @@ export const CreateFileDialog = ({
 		<Dialog>
 			<DialogTrigger asChild>
 				<Button
+					aria-label="Create file"
 					variant="ghost"
 					size="icon"
 					type="button"

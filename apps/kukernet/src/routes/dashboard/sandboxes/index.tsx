@@ -38,7 +38,10 @@ function SandboxesPage() {
 						<div className="rounded-xl bg-background shadow-md">
 							<CardHeader className="flex flex-row flex-wrap justify-between items-center gap-4">
 								<div className="flex flex-col gap-1">
-									<CardTitle className="text-xl flex items-center gap-2">
+									<CardTitle
+										as="h1"
+										className="text-xl flex items-center gap-2"
+									>
 										<Box className="size-6 text-muted-foreground" />
 										Sandboxes
 									</CardTitle>

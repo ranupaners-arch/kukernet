@@ -88,7 +88,9 @@ export function GPUSupport({ serverId }: GPUSupportProps) {
 							<div className="flex flex-col gap-1">
 								<div className="flex items-center gap-2">
 									<Cpu className="size-5" />
-									<CardTitle className="text-xl">GPU Configuration</CardTitle>
+									<CardTitle as="h1" className="text-xl">
+										GPU Configuration
+									</CardTitle>
 								</div>
 								<CardDescription>
 									Configure and monitor GPU support
@@ -112,6 +114,7 @@ export function GPUSupport({ serverId }: GPUSupportProps) {
 									</Button>
 								</DialogAction>
 								<Button
+									aria-label="Muat ulang"
 									size="icon"
 									onClick={handleRefresh}
 									disabled={isChecking || isRefreshing}

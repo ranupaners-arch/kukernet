@@ -98,7 +98,9 @@ export const ShowBackups = ({
 		<Card className="bg-background">
 			<CardHeader className="flex flex-row items-center flex-wrap gap-4 justify-between">
 				<div className="flex flex-col gap-1">
-					<CardTitle className="text-xl">Backups</CardTitle>
+					<CardTitle as="h1" className="text-xl">
+						Backups
+					</CardTitle>
 					<CardDescription>
 						Add backups to your database to save the data to a different
 						provider.
@@ -291,6 +293,7 @@ export const ShowBackups = ({
 															serverId={serverId || undefined}
 														>
 															<Button
+																aria-label="Clipboard List"
 																variant="ghost"
 																size="icon"
 																className="size-8"
@@ -302,6 +305,7 @@ export const ShowBackups = ({
 															<Tooltip>
 																<TooltipTrigger asChild>
 																	<Button
+																		aria-label="Jalankan"
 																		type="button"
 																		variant="ghost"
 																		size="icon"
@@ -364,6 +368,7 @@ export const ShowBackups = ({
 															}}
 														>
 															<Button
+																aria-label="Hapus"
 																variant="ghost"
 																size="icon"
 																className="group hover:bg-red-500/10 size-8"

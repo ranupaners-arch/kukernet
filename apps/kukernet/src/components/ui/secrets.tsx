@@ -36,7 +36,9 @@ export const Secrets = (props: Props) => {
 		<>
 			<CardHeader className="flex flex-row w-full items-center justify-between px-0">
 				<div>
-					<CardTitle className="text-xl">{props.title}</CardTitle>
+					<CardTitle as="h1" className="text-xl">
+						{props.title}
+					</CardTitle>
 					<CardDescription>{props.description}</CardDescription>
 				</div>
 

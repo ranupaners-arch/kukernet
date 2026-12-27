@@ -345,6 +345,7 @@ export const ShowServerMonitoring = ({ serverId }: Props) => {
 						/>
 						<MetricChart
 							title="Docker CPU Usage"
+							legend
 							description="CPU utilization of containers"
 							data={data.docker.cpu}
 							domain={domain}
@@ -355,6 +356,7 @@ export const ShowServerMonitoring = ({ serverId }: Props) => {
 						/>
 						<MetricChart
 							title="Memory Usage"
+							legend
 							description="Used and available memory"
 							data={points}
 							domain={domain}
@@ -368,6 +370,7 @@ export const ShowServerMonitoring = ({ serverId }: Props) => {
 						/>
 						<MetricChart
 							title="Docker Memory Usage"
+							legend
 							description="Memory usage of containers"
 							data={data.docker.memory}
 							domain={domain}
@@ -389,6 +392,7 @@ export const ShowServerMonitoring = ({ serverId }: Props) => {
 						/>
 						<MetricChart
 							title="Disk I/O"
+							legend
 							description="Read and write throughput"
 							data={points}
 							domain={domain}
@@ -400,6 +404,7 @@ export const ShowServerMonitoring = ({ serverId }: Props) => {
 						/>
 						<MetricChart
 							title="Bandwidth"
+							legend
 							description="Network traffic of physical interfaces"
 							data={points}
 							domain={domain}
@@ -411,6 +416,7 @@ export const ShowServerMonitoring = ({ serverId }: Props) => {
 						/>
 						<MetricChart
 							title="Docker Network I/O"
+							legend
 							description="Network traffic of containers"
 							data={data.docker.network}
 							domain={domain}
@@ -421,6 +427,7 @@ export const ShowServerMonitoring = ({ serverId }: Props) => {
 						/>
 						<MetricChart
 							title="Load Average"
+							legend
 							description="System load averages over time"
 							data={points}
 							domain={domain}

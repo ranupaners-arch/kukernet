@@ -30,7 +30,9 @@ export const ShowTraefikConfig = ({ applicationId }: Props) => {
 		<Card className="bg-background">
 			<CardHeader className="flex flex-row justify-between">
 				<div>
-					<CardTitle className="text-xl">Traefik</CardTitle>
+					<CardTitle as="h1" className="text-xl">
+						Traefik
+					</CardTitle>
 					<CardDescription>
 						Modify the traefik config, in rare cases you may need to add
 						specific config, be careful because modifying incorrectly can break

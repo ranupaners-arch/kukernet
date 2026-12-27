@@ -15,9 +15,11 @@ interface SignInWithSSOProps {
 	enforce?: boolean;
 }
 
-const emailSchema = z.string().trim().min(1, "Enter your work email").email(
-	"Enter a valid email address",
-);
+const emailSchema = z
+	.string()
+	.trim()
+	.min(1, "Enter your work email")
+	.email("Enter a valid email address");
 
 export function SignInWithSSO({
 	children,

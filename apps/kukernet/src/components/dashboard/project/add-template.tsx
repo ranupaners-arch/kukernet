@@ -298,6 +298,7 @@ export const AddTemplate = ({ environmentId, baseUrl }: Props) => {
 									</PopoverContent>
 								</Popover>
 								<Button
+									aria-label="Bookmark"
 									variant={showBookmarksOnly ? "default" : "outline"}
 									size="icon"
 									onClick={() => setShowBookmarksOnly(!showBookmarksOnly)}
@@ -312,6 +313,7 @@ export const AddTemplate = ({ environmentId, baseUrl }: Props) => {
 									/>
 								</Button>
 								<Button
+									aria-label="Layout Grid"
 									size="icon"
 									onClick={() =>
 										setViewMode(viewMode === "detailed" ? "icon" : "detailed")
@@ -407,6 +409,7 @@ export const AddTemplate = ({ environmentId, baseUrl }: Props) => {
 									>
 										<div className="absolute top-2 left-2 z-10">
 											<Button
+												aria-label="Bookmark"
 												variant="ghost"
 												size="icon"
 												className="h-8 w-8 bg-background/80 backdrop-blur-xs hover:bg-background"

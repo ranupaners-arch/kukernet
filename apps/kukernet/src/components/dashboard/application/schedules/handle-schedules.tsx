@@ -323,6 +323,7 @@ export const HandleSchedules = ({ id, scheduleId, scheduleType }: Props) => {
 			<DialogTrigger asChild>
 				{scheduleId ? (
 					<Button
+						aria-label="Pen Box"
 						variant="ghost"
 						size="icon"
 						className="group hover:bg-blue-500/10"

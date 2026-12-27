@@ -96,7 +96,7 @@ export const ShowRequests = () => {
 				<Card className="h-full bg-sidebar  p-1.5 sm:p-2.5 rounded-xl  max-w-8xl mx-auto">
 					<div className="rounded-xl bg-background shadow-md ">
 						<CardHeader className="">
-							<CardTitle className="text-xl flex flex-row gap-2">
+							<CardTitle as="h1" className="text-xl flex flex-row gap-2">
 								<ArrowDownUp className="size-6 text-muted-foreground self-center" />
 								Requests
 							</CardTitle>
@@ -226,7 +226,6 @@ export const ShowRequests = () => {
 											</PopoverTrigger>
 											<PopoverContent className="w-auto p-0" align="end">
 												<Calendar
-													autoFocus
 													mode="range"
 													defaultMonth={dateRange.from}
 													selected={{

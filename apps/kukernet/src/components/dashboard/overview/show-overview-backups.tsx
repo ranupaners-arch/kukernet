@@ -219,7 +219,9 @@ export const ShowOverviewBackups = () => {
 								return (
 									<TableRow key={row.deploymentId}>
 										<TableCell className="whitespace-nowrap text-sm">
-											{new Date(row.createdAt).toLocaleString()}
+											{new Date(row.createdAt).toLocaleString("id-ID", {
+												timeZone: "Asia/Jakarta",
+											})}
 										</TableCell>
 										<TableCell>
 											<div className="flex items-center gap-2">

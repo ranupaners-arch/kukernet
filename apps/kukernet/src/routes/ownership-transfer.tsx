@@ -100,7 +100,11 @@ function OwnershipTransfer() {
 							/>
 						</CardDescription>
 						<CardDescription>
-							Expires on {new Date(transfer.expiresAt).toLocaleString()}.
+							Expires on{" "}
+							{new Date(transfer.expiresAt).toLocaleString("id-ID", {
+								timeZone: "Asia/Jakarta",
+							})}
+							.
 						</CardDescription>
 
 						<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

@@ -188,6 +188,7 @@ export const HandleForwardAuth = ({ domainId, applicationId }: Props) => {
 		<Dialog open={isOpen} onOpenChange={setIsOpen}>
 			<DialogTrigger asChild>
 				<Button
+					aria-label="SSO authentication"
 					variant="ghost"
 					size="icon"
 					className="group hover:bg-emerald-500/10"

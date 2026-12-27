@@ -41,7 +41,11 @@ function CopyField({ label, value }: { label: string; value: string }) {
 			<Label>{label}</Label>
 			<div className="flex gap-2">
 				{/* ph-no-capture keeps secrets out of session replay */}
-				<Input readOnly value={value} className="ph-no-capture font-mono text-xs" />
+				<Input
+					readOnly
+					value={value}
+					className="ph-no-capture font-mono text-xs"
+				/>
 				<Button
 					type="button"
 					variant="outline"
@@ -126,7 +130,10 @@ export const ScimDialog = ({ children }: Props) => {
 
 					{issued && (
 						<div className="grid gap-1 rounded-md border border-amber-500/40 p-3">
-							<CopyField label={`Bearer token (${issued.id})`} value={issued.token} />
+							<CopyField
+								label={`Bearer token (${issued.id})`}
+								value={issued.token}
+							/>
 							<p className="text-xs text-muted-foreground">
 								Copy it now. It will not be shown again.
 							</p>

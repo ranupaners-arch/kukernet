@@ -141,7 +141,9 @@ export const ShowCustomCommand = ({ id, type }: Props) => {
 			<div className="flex w-full flex-col gap-5 ">
 				<Card className="bg-background">
 					<CardHeader>
-						<CardTitle className="text-xl">Advanced Settings</CardTitle>
+						<CardTitle as="h1" className="text-xl">
+							Advanced Settings
+						</CardTitle>
 					</CardHeader>
 					<CardContent className="flex flex-col gap-4">
 						<Form {...form}>
@@ -238,6 +240,7 @@ export const ShowCustomCommand = ({ id, type }: Props) => {
 															/>
 														</FormControl>
 														<Button
+															aria-label="Hapus"
 															type="button"
 															variant="destructive"
 															size="icon"

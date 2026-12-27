@@ -95,7 +95,9 @@ export const AddCommand = ({ applicationId }: Props) => {
 		<Card className="bg-background">
 			<CardHeader className="flex flex-row justify-between">
 				<div>
-					<CardTitle className="text-xl">Run Command</CardTitle>
+					<CardTitle as="h1" className="text-xl">
+						Run Command
+					</CardTitle>
 					<CardDescription>
 						Run a custom command in the container after the application
 						initialized
@@ -161,6 +163,7 @@ export const AddCommand = ({ applicationId }: Props) => {
 														/>
 													</FormControl>
 													<Button
+														aria-label="Hapus"
 														type="button"
 														variant="destructive"
 														size="icon"

@@ -454,7 +454,7 @@ function RoleList() {
 export const ManageCustomRoles = () => (
 	<Card className="mx-auto h-full w-full max-w-5xl">
 		<CardHeader>
-			<CardTitle className="flex items-center gap-2 text-xl">
+			<CardTitle as="h1" className="flex items-center gap-2 text-xl">
 				<ShieldCheck className="size-6 text-muted-foreground" />
 				Custom Roles
 			</CardTitle>

@@ -318,6 +318,7 @@ export const StepTwo = ({ templateInfo, setTemplateInfo }: StepProps) => {
 																/>
 															</div>
 															<Button
+																aria-label="Hapus"
 																type="button"
 																variant="ghost"
 																size="icon"
@@ -389,6 +390,7 @@ export const StepTwo = ({ templateInfo, setTemplateInfo }: StepProps) => {
 																className="flex-1"
 															/>
 															<Button
+																aria-label="Hapus"
 																type="button"
 																variant="ghost"
 																size="icon"

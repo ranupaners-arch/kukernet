@@ -13,7 +13,11 @@ export function getRouter() {
 	const queryClient = new QueryClient({
 		defaultOptions: {
 			// Without it, what a loader just fetched is refetched as soon as the component mounts.
-			queries: { staleTime: 30_000, gcTime: 5 * 60_000, refetchOnWindowFocus: true },
+			queries: {
+				staleTime: 30_000,
+				gcTime: 5 * 60_000,
+				refetchOnWindowFocus: true,
+			},
 		},
 	});
 	const ssrApi = import.meta.env.SSR
@@ -48,7 +52,10 @@ export function getRouter() {
 					<div className="h-9 w-64 max-w-full animate-pulse rounded-md bg-muted" />
 					<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
 						{[0, 1, 2, 3].map((item) => (
-							<div key={item} className="h-28 animate-pulse rounded-xl bg-muted" />
+							<div
+								key={item}
+								className="h-28 animate-pulse rounded-xl bg-muted"
+							/>
 						))}
 					</div>
 					<div className="h-64 animate-pulse rounded-xl bg-muted" />

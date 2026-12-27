@@ -114,6 +114,7 @@ import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { AddOrganization } from "../dashboard/organization/handle-organization";
 import { DialogAction } from "../shared/dialog-action";
+import { HeaderActions } from "../shared/header-actions";
 import { Logo } from "../shared/logo";
 import { Button } from "../ui/button";
 import { TimeBadge } from "../ui/time-badge";
@@ -268,7 +269,7 @@ const MENU: Menu = {
 		},
 		{
 			isSingle: true,
-			title: "Projects",
+			title: "Proyek",
 			url: "/dashboard/projects",
 			icon: Folder,
 		},
@@ -305,19 +306,19 @@ const MENU: Menu = {
 					isEnabled: ({ permissions }) => !!permissions?.docker.read,
 				},
 				{
-					title: "Request",
+					title: "Permintaan",
 					url: "/dashboard/requests",
 					icon: Forward,
 					isEnabled: ({ permissions }) => !!permissions?.docker.read,
 				},
 				{
-					title: "Traefik File System",
+					title: "Sistem Berkas Traefik",
 					url: "/dashboard/traefik",
 					icon: GalleryVerticalEnd,
 					isEnabled: ({ permissions }) => !!permissions?.traefikFiles.read,
 				},
 				{
-					title: "Sandbox",
+					title: "Kotak Pasir",
 					url: "/dashboard/sandboxes",
 					icon: Box,
 					isEnabled: ({ permissions }) => !!permissions?.sandbox.read,
@@ -337,7 +338,7 @@ const MENU: Menu = {
 	settings: [
 		{
 			isSingle: false,
-			title: "Profil",
+			title: "Akun",
 			icon: User,
 			items: [
 				{
@@ -365,7 +366,7 @@ const MENU: Menu = {
 			icon: Server,
 			items: [
 				{
-					title: "Web Server",
+					title: "Server Web",
 					url: "/dashboard/settings/server",
 					icon: Activity,
 					isEnabled: ({ permissions }) => !!permissions?.organization.update,
@@ -377,13 +378,13 @@ const MENU: Menu = {
 					isEnabled: ({ permissions }) => !!permissions?.server.read,
 				},
 				{
-					title: "Deployment",
+					title: "Penyebaran",
 					url: "/dashboard/settings/deployments",
 					icon: Boxes,
 					isEnabled: ({ permissions }) => !!permissions?.server.read,
 				},
 				{
-					title: "SSH Keys",
+					title: "Kunci SSH",
 					icon: KeyRound,
 					url: "/dashboard/settings/ssh-keys",
 					isEnabled: ({ permissions }) => !!permissions?.sshKeys.read,
@@ -414,7 +415,7 @@ const MENU: Menu = {
 					isEnabled: ({ permissions }) => !!permissions?.gitProviders.read,
 				},
 				{
-					title: "Registry",
+					title: "Registri",
 					url: "/dashboard/settings/registry",
 					icon: Package,
 					isEnabled: ({ permissions }) => !!permissions?.registry.read,
@@ -463,7 +464,7 @@ const MENU: Menu = {
 			icon: Ellipsis,
 			items: [
 				{
-					title: "Tags",
+					title: "Label",
 					url: "/dashboard/settings/tags",
 					icon: Tags,
 					isEnabled: ({ permissions }) => !!permissions?.tag.read,
@@ -799,6 +800,7 @@ function SidebarLogo() {
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>
 				<Button
+					aria-label="Notifikasi"
 					variant="ghost"
 					size="icon"
 					className={cn("relative", buttonClassName)}
@@ -826,7 +828,10 @@ function SidebarLogo() {
 								</div>
 								<div className="text-xs text-muted-foreground">
 									Expires:{" "}
-									{new Date(ownershipTransfer.expiresAt).toLocaleString()}
+									{new Date(ownershipTransfer.expiresAt).toLocaleString(
+										"id-ID",
+										{ timeZone: "Asia/Jakarta" },
+									)}
 								</div>
 							</Link>
 						</DropdownMenuItem>
@@ -842,7 +847,10 @@ function SidebarLogo() {
 										{invitation?.organization?.name}
 									</div>
 									<div className="text-xs text-muted-foreground">
-										Expires: {new Date(invitation.expiresAt).toLocaleString()}
+										Expires:{" "}
+										{new Date(invitation.expiresAt).toLocaleString("id-ID", {
+											timeZone: "Asia/Jakarta",
+										})}
 									</div>
 									<div className="text-xs text-muted-foreground">
 										Role: {invitation.role}
@@ -981,6 +989,7 @@ function SidebarLogo() {
 																onKeyDown={(e) => e.stopPropagation()}
 															>
 																<Button
+																	aria-label="Bintang"
 																	variant="ghost"
 																	size="icon"
 																	className={cn(
@@ -1056,6 +1065,7 @@ function SidebarLogo() {
 																			}}
 																		>
 																			<Button
+																				aria-label="Hapus"
 																				variant="ghost"
 																				size="icon"
 																				className="group hover:bg-red-500/10"
@@ -1328,7 +1338,10 @@ export default function Page({ children }: Props) {
 									</BreadcrumbList>
 								</Breadcrumb>
 							</div>
-							<TimeBadge />
+							<div className="flex items-center gap-2">
+								<HeaderActions />
+								<TimeBadge />
+							</div>
 						</div>
 					</header>
 				)}

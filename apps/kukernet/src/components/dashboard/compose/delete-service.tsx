@@ -138,6 +138,7 @@ export const DeleteService = ({ id, type }: Props) => {
 		<Dialog open={isOpen} onOpenChange={setIsOpen}>
 			<DialogTrigger asChild>
 				<Button
+					aria-label="Hapus"
 					variant="ghost"
 					size="icon"
 					className="group hover:bg-red-500/10 "

@@ -44,8 +44,13 @@ const LazySearchCommand = () => {
 				setRequested(true);
 			}
 		};
+		const openSearch = () => setRequested(true);
 		document.addEventListener("keydown", down);
-		return () => document.removeEventListener("keydown", down);
+		window.addEventListener("kukernet:open-search", openSearch);
+		return () => {
+			document.removeEventListener("keydown", down);
+			window.removeEventListener("kukernet:open-search", openSearch);
+		};
 	}, []);
 	if (!requested) return null;
 	return (

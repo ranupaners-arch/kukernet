@@ -349,6 +349,7 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 			<DialogTrigger className="" asChild>
 				{destinationId ? (
 					<Button
+						aria-label="Pen Box"
 						variant="ghost"
 						size="icon"
 						className="group hover:bg-blue-500/10 "
@@ -562,6 +563,7 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 													/>
 												</FormControl>
 												<Button
+													aria-label="Hapus"
 													type="button"
 													variant="ghost"
 													size="icon"

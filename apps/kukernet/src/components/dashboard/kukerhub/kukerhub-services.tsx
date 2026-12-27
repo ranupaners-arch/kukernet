@@ -15,6 +15,14 @@ import {
 } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
 import { Progress } from "~/components/ui/progress";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "~/components/ui/table";
 import { fmtDateOnly, fmtGb, fmtNum, fmtPeriod } from "~/lib/kuker-format";
 import { api } from "~/utils/api";
 import {
@@ -116,154 +124,184 @@ export function LayananSection({
 						}
 					/>
 				) : (
-					servicePage.rows.map((x) => (
-						<div key={x.id} className="border-b py-3 last:border-0">
-							<div className="flex flex-wrap items-center justify-between gap-2">
-								<div className="min-w-0">
-									<p className="truncate text-sm font-medium" title={x.label}>
-										{x.label}
-									</p>
-									<p className="truncate text-xs text-muted-foreground">
-										{customerNameOf(d, x.customerId)} ·{" "}
-										{planNameOf(d, x.planId)} · {fmtDateOnly(x.startDate)}{" "}
-										sampai {fmtDateOnly(x.dueDate)}
-									</p>
-								</div>
-								<div className="flex flex-wrap items-center gap-2">
-									<StatusBadge status={x.status} />
-									<StatusBadge status={x.provisionStatus} />
-								</div>
-							</div>
-							{provisionMsg[x.id] || x.provisionNote ? (
-								<p className="mt-1 text-xs text-muted-foreground">
-									{provisionMsg[x.id] ?? x.provisionNote}
-								</p>
-							) : null}
-							<div className="mt-2 flex flex-wrap gap-2">
-								{!x.provisionRef || x.provisionStatus === "terminated" ? (
-									<Button
-										size="sm"
-										disabled={serviceProvision.isPending}
-										onClick={() =>
-											askConfirm({
-												title: `Buat container untuk ${x.label}?`,
-												description:
-													"Container layanan dibuat di server KukerNet.",
-												actionLabel: "Buat container",
-												onConfirm: () =>
-													serviceProvision.mutateAsync({
-														id: x.id,
-														action: "create",
-													}),
-											})
-										}
-									>
-										Buat container
-									</Button>
-								) : (
-									<>
-										{x.provisionStatus === "suspended" ? (
-											<Button
-												size="sm"
-												disabled={serviceProvision.isPending}
-												onClick={() =>
-													askConfirm({
-														title: `Jalankan lagi container ${x.label}?`,
-														description:
-															"Container yang ditangguhkan dijalankan lagi.",
-														actionLabel: "Jalankan lagi",
-														onConfirm: () =>
-															serviceProvision.mutateAsync({
-																id: x.id,
-																action: "unsuspend",
-															}),
-													})
-												}
-											>
-												Jalankan lagi
-											</Button>
-										) : (
-											<Button
-												size="sm"
-												variant="outline"
-												disabled={serviceProvision.isPending}
-												onClick={() =>
-													askConfirm({
-														title: `Tangguhkan container ${x.label}?`,
-														description:
-															"Container berhenti berjalan sampai dijalankan lagi. Data tetap.",
-														actionLabel: "Tangguhkan container",
-														destructive: true,
-														onConfirm: () =>
-															serviceProvision.mutateAsync({
-																id: x.id,
-																action: "suspend",
-															}),
-													})
-												}
-											>
-												Tangguhkan container
-											</Button>
-										)}
-										<Button
-											size="sm"
-											variant="outline"
-											disabled={serviceProvision.isPending}
-											onClick={() =>
-												askConfirm({
-													title: `Hapus container ${x.label}?`,
-													description:
-														"Container dihapus. Catatan layanan, tagihan, dan pemakaian tetap.",
-													actionLabel: "Hapus container",
-													destructive: true,
-													onConfirm: () =>
-														serviceProvision.mutateAsync({
-															id: x.id,
-															action: "terminate",
-														}),
-												})
-											}
+					<Table>
+						<TableHeader>
+							<TableRow>
+								<TableHead>Layanan</TableHead>
+								<TableHead className="hidden md:table-cell">
+									Pelanggan
+								</TableHead>
+								<TableHead>Status</TableHead>
+								<TableHead>Container</TableHead>
+								<TableHead>Aksi</TableHead>
+							</TableRow>
+						</TableHeader>
+						<TableBody>
+							{servicePage.rows.map((x) => (
+								<TableRow key={x.id}>
+									<TableCell className="max-w-56 whitespace-normal">
+										<span
+											className="block truncate font-medium"
+											title={x.label}
 										>
-											Hapus container
-										</Button>
-									</>
-								)}
-								{(["active", "suspended", "stopped"] as const).map((st) => (
-									<Button
-										key={st}
-										size="sm"
-										variant={x.status === st ? "secondary" : "outline"}
-										aria-pressed={x.status === st}
-										disabled={serviceStatus.isPending}
-										onClick={() => {
-											if (x.status === st) return;
-											const label =
-												st === "active"
-													? "Aktif"
-													: st === "suspended"
-														? "Ditangguhkan"
-														: "Berhenti";
-											askConfirm({
-												title: `Ubah status layanan ${x.label} menjadi ${label}?`,
-												description:
-													"Ini mengubah catatan langganan, bukan container. Container diatur lewat tombol container.",
-												actionLabel: `Jadikan ${label}`,
-												destructive: st !== "active",
-												onConfirm: () =>
-													serviceStatus.mutateAsync({ id: x.id, status: st }),
-											});
-										}}
-									>
-										{st === "active"
-											? "Aktif"
-											: st === "suspended"
-												? "Ditangguhkan"
-												: "Berhenti"}
-									</Button>
-								))}
-							</div>
-						</div>
-					))
+											{x.label}
+										</span>
+										<span className="block truncate text-xs text-muted-foreground">
+											{planNameOf(d, x.planId)} · {fmtDateOnly(x.startDate)}{" "}
+											sampai {fmtDateOnly(x.dueDate)}
+										</span>
+										<span className="block truncate text-xs text-muted-foreground md:hidden">
+											{customerNameOf(d, x.customerId)}
+										</span>
+									</TableCell>
+									<TableCell className="hidden max-w-44 truncate md:table-cell">
+										{customerNameOf(d, x.customerId)}
+									</TableCell>
+									<TableCell>
+										<StatusBadge status={x.status} />
+									</TableCell>
+									<TableCell>
+										<StatusBadge status={x.provisionStatus} />
+									</TableCell>
+									<TableCell className="min-w-64 whitespace-normal">
+										{provisionMsg[x.id] || x.provisionNote ? (
+											<p className="mt-1 text-xs text-muted-foreground">
+												{provisionMsg[x.id] ?? x.provisionNote}
+											</p>
+										) : null}
+										<div className="mt-2 flex flex-wrap gap-2">
+											{!x.provisionRef || x.provisionStatus === "terminated" ? (
+												<Button
+													size="sm"
+													disabled={serviceProvision.isPending}
+													onClick={() =>
+														askConfirm({
+															title: `Buat container untuk ${x.label}?`,
+															description:
+																"Container layanan dibuat di server KukerNet.",
+															actionLabel: "Buat container",
+															onConfirm: () =>
+																serviceProvision.mutateAsync({
+																	id: x.id,
+																	action: "create",
+																}),
+														})
+													}
+												>
+													Buat container
+												</Button>
+											) : (
+												<>
+													{x.provisionStatus === "suspended" ? (
+														<Button
+															size="sm"
+															disabled={serviceProvision.isPending}
+															onClick={() =>
+																askConfirm({
+																	title: `Jalankan lagi container ${x.label}?`,
+																	description:
+																		"Container yang ditangguhkan dijalankan lagi.",
+																	actionLabel: "Jalankan lagi",
+																	onConfirm: () =>
+																		serviceProvision.mutateAsync({
+																			id: x.id,
+																			action: "unsuspend",
+																		}),
+																})
+															}
+														>
+															Jalankan lagi
+														</Button>
+													) : (
+														<Button
+															size="sm"
+															variant="outline"
+															disabled={serviceProvision.isPending}
+															onClick={() =>
+																askConfirm({
+																	title: `Tangguhkan container ${x.label}?`,
+																	description:
+																		"Container berhenti berjalan sampai dijalankan lagi. Data tetap.",
+																	actionLabel: "Tangguhkan container",
+																	destructive: true,
+																	onConfirm: () =>
+																		serviceProvision.mutateAsync({
+																			id: x.id,
+																			action: "suspend",
+																		}),
+																})
+															}
+														>
+															Tangguhkan container
+														</Button>
+													)}
+													<Button
+														size="sm"
+														variant="outline"
+														disabled={serviceProvision.isPending}
+														onClick={() =>
+															askConfirm({
+																title: `Hapus container ${x.label}?`,
+																description:
+																	"Container dihapus. Catatan layanan, tagihan, dan pemakaian tetap.",
+																actionLabel: "Hapus container",
+																destructive: true,
+																onConfirm: () =>
+																	serviceProvision.mutateAsync({
+																		id: x.id,
+																		action: "terminate",
+																	}),
+															})
+														}
+													>
+														Hapus container
+													</Button>
+												</>
+											)}
+											{(["active", "suspended", "stopped"] as const).map(
+												(st) => (
+													<Button
+														key={st}
+														size="sm"
+														variant={x.status === st ? "secondary" : "outline"}
+														aria-pressed={x.status === st}
+														disabled={serviceStatus.isPending}
+														onClick={() => {
+															if (x.status === st) return;
+															const label =
+																st === "active"
+																	? "Aktif"
+																	: st === "suspended"
+																		? "Ditangguhkan"
+																		: "Berhenti";
+															askConfirm({
+																title: `Ubah status layanan ${x.label} menjadi ${label}?`,
+																description:
+																	"Ini mengubah catatan langganan, bukan container. Container diatur lewat tombol container.",
+																actionLabel: `Jadikan ${label}`,
+																destructive: st !== "active",
+																onConfirm: () =>
+																	serviceStatus.mutateAsync({
+																		id: x.id,
+																		status: st,
+																	}),
+															});
+														}}
+													>
+														{st === "active"
+															? "Aktif"
+															: st === "suspended"
+																? "Ditangguhkan"
+																: "Berhenti"}
+													</Button>
+												),
+											)}
+										</div>
+									</TableCell>
+								</TableRow>
+							))}
+						</TableBody>
+					</Table>
 				)}
 				<KukerPagination
 					page={servicePage.page}
@@ -404,36 +442,58 @@ export function DomainSection({ d }: { d: KukerHubDash }) {
 							}
 						/>
 					) : (
-						domainPage.rows.map((x) => (
-							<div key={x.id} className="border-b py-3 last:border-0">
-								<div className="flex flex-wrap items-center justify-between gap-2">
-									<div className="min-w-0">
-										<p
-											className="truncate text-sm font-medium"
-											title={x.domain}
-										>
-											{x.domain}
-										</p>
-										<p className="truncate text-xs text-muted-foreground">
-											{serviceLabelOf(d, x.serviceId)} · kedaluwarsa{" "}
+						<Table>
+							<TableHeader>
+								<TableRow>
+									<TableHead>Domain</TableHead>
+									<TableHead className="hidden md:table-cell">
+										Layanan
+									</TableHead>
+									<TableHead className="hidden sm:table-cell">
+										Kedaluwarsa
+									</TableHead>
+									<TableHead>Status</TableHead>
+									<TableHead>Aksi</TableHead>
+								</TableRow>
+							</TableHeader>
+							<TableBody>
+								{domainPage.rows.map((x) => (
+									<TableRow key={x.id}>
+										<TableCell className="max-w-52 whitespace-normal">
+											<span
+												className="block truncate font-medium"
+												title={x.domain}
+											>
+												{x.domain}
+											</span>
+											<span className="block truncate text-xs text-muted-foreground">
+												{serviceLabelOf(d, x.serviceId)}
+												{x.registrar ? ` · registrar ${x.registrar}` : ""}
+											</span>
+										</TableCell>
+										<TableCell className="hidden max-w-44 truncate md:table-cell">
+											{serviceLabelOf(d, x.serviceId)}
+										</TableCell>
+										<TableCell className="hidden whitespace-nowrap sm:table-cell">
 											{fmtDateOnly(x.expiresAt)}
-											{x.registrar ? ` · registrar ${x.registrar}` : ""}
-										</p>
-									</div>
-									<StatusBadge status={x.status} />
-								</div>
-								<div className="mt-2 flex flex-wrap gap-2">
-									<Button
-										size="sm"
-										variant="outline"
-										disabled={domainCheckSaved.isPending}
-										onClick={() => domainCheckSaved.mutate({ id: x.id })}
-									>
-										Cek RDAP
-									</Button>
-								</div>
-							</div>
-						))
+										</TableCell>
+										<TableCell>
+											<StatusBadge status={x.status} />
+										</TableCell>
+										<TableCell>
+											<Button
+												size="sm"
+												variant="outline"
+												disabled={domainCheckSaved.isPending}
+												onClick={() => domainCheckSaved.mutate({ id: x.id })}
+											>
+												Cek RDAP
+											</Button>
+										</TableCell>
+									</TableRow>
+								))}
+							</TableBody>
+						</Table>
 					)}
 					<KukerPagination
 						page={domainPage.page}
@@ -556,25 +616,38 @@ export function MeteringSection({ d }: { d: KukerHubDash }) {
 						</CardTitle>
 					</CardHeader>
 					<CardContent>
-						{d.metering.length === 0 ? (
-							<Empty text="Belum ada catatan pemakaian." />
-						) : (
-							d.metering.map((m) => (
-								<div
-									key={m.id}
-									className="flex flex-wrap items-center justify-between gap-2 border-b py-2.5 last:border-0"
-								>
-									<p className="min-w-0 truncate text-sm font-medium">
-										{serviceLabelOf(d, m.serviceId)}
-									</p>
-									<p className="text-xs text-muted-foreground">
-										{fmtPeriod(m.period)} · bandwidth {fmtGb(m.bandwidthGb)} GB
-										· penyimpanan {fmtGb(m.storageGb)} GB · CPU{" "}
-										{fmtGb(m.cpuPercent)}%
-									</p>
-								</div>
-							))
-						)}
+						<Table>
+							<TableHeader>
+								<TableRow>
+									<TableHead>Layanan</TableHead>
+									<TableHead>Periode</TableHead>
+									<TableHead className="text-right">Bandwidth</TableHead>
+									<TableHead className="text-right">Penyimpanan</TableHead>
+									<TableHead className="text-right">CPU</TableHead>
+								</TableRow>
+							</TableHeader>
+							<TableBody>
+								{d.metering.map((m) => (
+									<TableRow key={m.id}>
+										<TableCell className="max-w-48 truncate font-medium">
+											{serviceLabelOf(d, m.serviceId)}
+										</TableCell>
+										<TableCell className="whitespace-nowrap">
+											{fmtPeriod(m.period)}
+										</TableCell>
+										<TableCell className="whitespace-nowrap text-right tabular-nums">
+											{fmtGb(m.bandwidthGb)} GB
+										</TableCell>
+										<TableCell className="whitespace-nowrap text-right tabular-nums">
+											{fmtGb(m.storageGb)} GB
+										</TableCell>
+										<TableCell className="whitespace-nowrap text-right tabular-nums">
+											{fmtGb(m.cpuPercent)}%
+										</TableCell>
+									</TableRow>
+								))}
+							</TableBody>
+						</Table>
 					</CardContent>
 				</Card>
 			) : null}

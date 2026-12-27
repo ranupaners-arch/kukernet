@@ -834,6 +834,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 			<DialogTrigger className="" asChild>
 				{notificationId ? (
 					<Button
+						aria-label="Pen Box"
 						variant="ghost"
 						size="icon"
 						className="group hover:bg-blue-500/10 "

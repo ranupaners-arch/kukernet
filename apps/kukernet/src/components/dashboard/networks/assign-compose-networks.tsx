@@ -139,7 +139,9 @@ export const AssignComposeNetworks = ({ composeId }: Props) => {
 		<Card className="bg-background">
 			<CardHeader className="flex flex-row items-start justify-between flex-wrap gap-2">
 				<div className="flex flex-col gap-1">
-					<CardTitle className="text-xl">Networks</CardTitle>
+					<CardTitle as="h1" className="text-xl">
+						Networks
+					</CardTitle>
 					<CardDescription>
 						Attach Docker networks per service and detach it from
 						kukernet-network. Takes effect on the next deploy.

@@ -257,7 +257,9 @@ export const createColumns = ({
 			const createdAt = row.getValue("createdAt") as string;
 			return (
 				<div className="text-sm text-muted-foreground">
-					{new Date(createdAt).toLocaleDateString()}
+					{new Date(createdAt).toLocaleDateString("id-ID", {
+						timeZone: "Asia/Jakarta",
+					})}
 				</div>
 			);
 		},
@@ -320,6 +322,7 @@ export const createColumns = ({
 					{canCreateDomain && (
 						<AddDomain id={id} type={type} domainId={domain.domainId}>
 							<Button
+								aria-label="Pen Box"
 								variant="ghost"
 								size="icon"
 								className="group hover:bg-blue-500/10 h-8 w-8"
@@ -338,6 +341,7 @@ export const createColumns = ({
 							}}
 						>
 							<Button
+								aria-label="Hapus"
 								variant="ghost"
 								size="icon"
 								className="group hover:bg-red-500/10 h-8 w-8"

@@ -223,7 +223,7 @@ export const ActivityTab = ({ serverId, canEdit }: Props) => {
 												{source.ip}
 											</TableCell>
 											<TableCell className="text-right">
-												{source.attempts.toLocaleString()}
+												{source.attempts.toLocaleString("id-ID")}
 											</TableCell>
 										</TableRow>
 									))
@@ -234,11 +234,12 @@ export const ActivityTab = ({ serverId, canEdit }: Props) => {
 					{filteredFailedLogins.length > FAILED_LOGINS_PAGE_SIZE && (
 						<div className="flex items-center justify-between text-xs text-muted-foreground">
 							<span>
-								{filteredFailedLogins.length.toLocaleString()} IPs · Page{" "}
+								{filteredFailedLogins.length.toLocaleString("id-ID")} IPs · Page{" "}
 								{currentFailedPage + 1} of {failedPageCount}
 							</span>
 							<div className="flex gap-1">
 								<Button
+									aria-label="Kembali"
 									variant="outline"
 									size="icon"
 									className="size-7"
@@ -248,6 +249,7 @@ export const ActivityTab = ({ serverId, canEdit }: Props) => {
 									<ChevronLeft className="size-4" />
 								</Button>
 								<Button
+									aria-label="Buka"
 									variant="outline"
 									size="icon"
 									className="size-7"

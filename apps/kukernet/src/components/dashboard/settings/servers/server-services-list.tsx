@@ -107,7 +107,12 @@ export const ServerServicesList = ({
 				</div>
 				<div className="flex shrink-0 items-center gap-1">
 					<a href={service.url} target="_blank" rel="noopener">
-						<Button variant="ghost" size="icon" className="h-8 w-8">
+						<Button
+							aria-label="Buka tautan"
+							variant="ghost"
+							size="icon"
+							className="h-8 w-8"
+						>
 							<ExternalLink className="h-4 w-4" />
 						</Button>
 					</a>
@@ -117,6 +122,7 @@ export const ServerServicesList = ({
 						onClick={() => onDelete(service)}
 					>
 						<Button
+							aria-label="Memuat"
 							variant="ghost"
 							size="icon"
 							disabled={deletingId === service.id}

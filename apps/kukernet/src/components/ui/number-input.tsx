@@ -49,6 +49,7 @@ export const NumberInputWithSteps = ({
 		<div className="flex flex-col gap-2">
 			<div className="flex items-center gap-2">
 				<Button
+					aria-label="Kurangi"
 					type="button"
 					variant="outline"
 					size="icon"
@@ -65,6 +66,7 @@ export const NumberInputWithSteps = ({
 					className="text-center"
 				/>
 				<Button
+					aria-label="Tambah"
 					type="button"
 					variant="outline"
 					size="icon"

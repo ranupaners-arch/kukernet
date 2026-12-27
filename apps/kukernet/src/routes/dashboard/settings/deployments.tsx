@@ -34,7 +34,9 @@ function Page() {
 				<Card className="h-full bg-sidebar p-1.5 sm:p-2.5 rounded-xl mx-auto w-full">
 					<div className="rounded-xl bg-background shadow-md">
 						<CardHeader>
-							<CardTitle className="text-xl">Concurrent Builds</CardTitle>
+							<CardTitle as="h1" className="text-xl">
+								Concurrent Builds
+							</CardTitle>
 							<CardDescription>
 								Configure how many deployments can build at the same time on
 								each server. Builds of the same service are always serialized.

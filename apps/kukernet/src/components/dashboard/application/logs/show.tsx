@@ -90,7 +90,9 @@ export const ShowDockerLogs = ({ appName, serverId, serviceId }: Props) => {
 	return (
 		<Card className="bg-background">
 			<CardHeader>
-				<CardTitle className="text-xl">Logs</CardTitle>
+				<CardTitle as="h1" className="text-xl">
+					Logs
+				</CardTitle>
 				<CardDescription>
 					Watch the logs of the application in real time
 				</CardDescription>

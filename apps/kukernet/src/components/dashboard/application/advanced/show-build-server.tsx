@@ -120,7 +120,9 @@ export const ShowBuildServer = ({ applicationId }: Props) => {
 				<div className="flex flex-row items-center gap-2">
 					<Server className="size-6 text-muted-foreground" />
 					<div>
-						<CardTitle className="text-xl">Build Server</CardTitle>
+						<CardTitle as="h1" className="text-xl">
+							Build Server
+						</CardTitle>
 						<CardDescription>
 							Configure a dedicated server for building your application.
 						</CardDescription>

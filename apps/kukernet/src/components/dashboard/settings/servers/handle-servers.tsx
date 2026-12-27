@@ -426,10 +426,7 @@ export const HandleServers = ({ serverId, children }: Props) => {
 								</a>
 							</li>
 							<li>
-								<a
-									href="https://www.vultr.com"
-									className="text-link underline"
-								>
+								<a href="https://www.vultr.com" className="text-link underline">
 									Vultr
 								</a>
 							</li>

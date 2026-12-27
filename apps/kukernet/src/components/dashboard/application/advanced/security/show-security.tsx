@@ -35,7 +35,9 @@ export const ShowSecurity = ({ applicationId }: Props) => {
 		<Card className="bg-background">
 			<CardHeader className="flex flex-row justify-between flex-wrap gap-4">
 				<div>
-					<CardTitle className="text-xl">Security</CardTitle>
+					<CardTitle as="h1" className="text-xl">
+						Security
+					</CardTitle>
 					<CardDescription>Add basic auth to your application</CardDescription>
 				</div>
 
@@ -101,6 +103,7 @@ export const ShowSecurity = ({ applicationId }: Props) => {
 												}}
 											>
 												<Button
+													aria-label="Hapus"
 													variant="ghost"
 													size="icon"
 													className="group hover:bg-red-500/10"

@@ -148,7 +148,9 @@ export const ShowServerContainers = ({
 										</TableCell>
 										<TableCell className="whitespace-nowrap text-muted-foreground">
 											{timestamp
-												? new Date(timestamp).toLocaleTimeString()
+												? new Date(timestamp).toLocaleTimeString("id-ID", {
+														timeZone: "Asia/Jakarta",
+													})
 												: "-"}
 										</TableCell>
 									</TableRow>

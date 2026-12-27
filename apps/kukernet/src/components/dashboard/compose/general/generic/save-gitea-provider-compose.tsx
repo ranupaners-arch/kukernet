@@ -473,6 +473,7 @@ export const SaveGiteaProviderCompose = ({ composeId }: Props) => {
 												}}
 											/>
 											<Button
+												aria-label="Tambah"
 												type="button"
 												variant="outline"
 												size="icon"

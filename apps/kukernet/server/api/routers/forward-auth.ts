@@ -89,7 +89,10 @@ export const forwardAuthRouter = createTRPCRouter({
 	getAuthDomain: adminProcedure
 		.input(apiForwardAuthServerTarget)
 		.query(async ({ ctx, input }) => {
-			await assertServerInOrg(input.serverId, ctx.session?.activeOrganizationId);
+			await assertServerInOrg(
+				input.serverId,
+				ctx.session?.activeOrganizationId,
+			);
 			const settings = await getForwardAuthSettings(input.serverId);
 			if (!settings) return null;
 			return {
@@ -97,7 +100,10 @@ export const forwardAuthRouter = createTRPCRouter({
 				https: settings.https,
 				certificateType: settings.certificateType,
 				customCertResolver: settings.customCertResolver,
-				callbackUrl: forwardAuthCallbackUrl(settings.authDomain, settings.https),
+				callbackUrl: forwardAuthCallbackUrl(
+					settings.authDomain,
+					settings.https,
+				),
 			};
 		}),
 
@@ -127,7 +133,10 @@ export const forwardAuthRouter = createTRPCRouter({
 		.use(requireSensitiveVerification)
 		.input(apiForwardAuthServerTarget)
 		.mutation(async ({ ctx, input }) => {
-			await assertServerInOrg(input.serverId, ctx.session?.activeOrganizationId);
+			await assertServerInOrg(
+				input.serverId,
+				ctx.session?.activeOrganizationId,
+			);
 			const result = await removeForwardAuthSettings(input.serverId);
 			await serverAudit(ctx, "delete", input.serverId, "forward-auth-domain");
 			return result;
@@ -146,7 +155,10 @@ export const forwardAuthRouter = createTRPCRouter({
 		.input(apiDeployForwardAuthOnServer)
 		.mutation(async ({ ctx, input }) => {
 			const organizationId = ctx.session.activeOrganizationId;
-			await assertServerInOrg(input.serverId, ctx.session?.activeOrganizationId);
+			await assertServerInOrg(
+				input.serverId,
+				ctx.session?.activeOrganizationId,
+			);
 			const result = await deployForwardAuthOnServer({
 				serverId: input.serverId ?? undefined,
 				providerId: input.providerId,
@@ -160,7 +172,10 @@ export const forwardAuthRouter = createTRPCRouter({
 		.use(requireSensitiveVerification)
 		.input(apiForwardAuthServerTarget)
 		.mutation(async ({ ctx, input }) => {
-			await assertServerInOrg(input.serverId, ctx.session?.activeOrganizationId);
+			await assertServerInOrg(
+				input.serverId,
+				ctx.session?.activeOrganizationId,
+			);
 			const result = await removeForwardAuthProxy(input.serverId);
 			await serverAudit(ctx, "delete", input.serverId, "forward-auth");
 			return result;

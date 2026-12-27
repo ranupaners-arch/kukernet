@@ -435,7 +435,9 @@ export function ShowDeploymentsTable({
 				cell: ({ row }: { row: { original: DeploymentRow } }) => (
 					<span className="text-muted-foreground text-sm whitespace-nowrap">
 						{row.original.createdAt
-							? new Date(row.original.createdAt).toLocaleString()
+							? new Date(row.original.createdAt).toLocaleString("id-ID", {
+									timeZone: "Asia/Jakarta",
+								})
 							: "—"}
 					</span>
 				),
@@ -576,24 +578,26 @@ export function ShowDeploymentsTable({
 							</span>
 						</div>
 						<div className="flex items-center gap-2">
+							<span className="text-sm text-muted-foreground tabular-nums">
+								Halaman {table.getState().pagination.pageIndex + 1} dari{" "}
+								{Math.max(1, table.getPageCount())}
+							</span>
 							<Button
 								variant="outline"
 								size="sm"
-								className="h-8"
 								onClick={() => table.previousPage()}
 								disabled={!table.getCanPreviousPage()}
 							>
 								<ChevronLeft className="size-4" />
-								Previous
+								Sebelumnya
 							</Button>
 							<Button
 								variant="outline"
 								size="sm"
-								className="h-8"
 								onClick={() => table.nextPage()}
 								disabled={!table.getCanNextPage()}
 							>
-								Next
+								Berikutnya
 								<ChevronRight className="size-4" />
 							</Button>
 						</div>

@@ -1,8 +1,10 @@
-import { lazy, Suspense, type ComponentProps } from "react";
+import { type ComponentProps, lazy, Suspense } from "react";
 import type { CodeEditor as CodeEditorInner } from "./code-editor-inner";
 
 const LazyCodeEditor = lazy(() =>
-	import("./code-editor-inner").then((module) => ({ default: module.CodeEditor })),
+	import("./code-editor-inner").then((module) => ({
+		default: module.CodeEditor,
+	})),
 );
 
 export const CodeEditor = (props: ComponentProps<typeof CodeEditorInner>) => (

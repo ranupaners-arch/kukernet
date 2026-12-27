@@ -80,7 +80,9 @@ export const ShowVolumeBackups = ({
 		<Card className="bg-background h-full min-h-[50vh]">
 			<CardHeader className="flex flex-row items-center flex-wrap gap-4 justify-between">
 				<div className="flex flex-col gap-1">
-					<CardTitle className="text-xl">Volume Backups</CardTitle>
+					<CardTitle as="h1" className="text-xl">
+						Volume Backups
+					</CardTitle>
 					<CardDescription>
 						Schedule volume backups to run automatically at specified intervals
 					</CardDescription>
@@ -154,7 +156,11 @@ export const ShowVolumeBackups = ({
 											type="volumeBackup"
 											serverId={serverId || undefined}
 										>
-											<Button variant="ghost" size="icon">
+											<Button
+												aria-label="Clipboard List"
+												variant="ghost"
+												size="icon"
+											>
 												<ClipboardList className="size-4 transition-colors" />
 											</Button>
 										</ShowDeploymentsModal>
@@ -162,6 +168,7 @@ export const ShowVolumeBackups = ({
 											<Tooltip>
 												<TooltipTrigger asChild>
 													<Button
+														aria-label="Memuat"
 														type="button"
 														variant="ghost"
 														size="icon"
@@ -210,6 +217,7 @@ export const ShowVolumeBackups = ({
 											}}
 										>
 											<Button
+												aria-label="Hapus"
 												variant="ghost"
 												size="icon"
 												className="group hover:bg-red-500/10"

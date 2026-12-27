@@ -216,7 +216,6 @@ export const SensitiveActionDialog = () => {
 										id="sensitive-action-password"
 										type="password"
 										autoComplete="current-password"
-										autoFocus
 										value={password}
 										onChange={(event) => setPassword(event.target.value)}
 									/>

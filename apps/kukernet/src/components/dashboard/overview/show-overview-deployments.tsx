@@ -57,7 +57,10 @@ export const ShowOverviewDeployments = () => {
 				<CardHeader>
 					<div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
 						<div>
-							<CardTitle className="text-xl font-bold flex items-center gap-2">
+							<CardTitle
+								as="h1"
+								className="text-xl font-bold flex items-center gap-2"
+							>
 								<SquareStack className="size-5" />
 								Deployments
 							</CardTitle>

@@ -145,6 +145,7 @@ export const HandleSSHKeys = ({ sshKeyId }: Props) => {
 			<DialogTrigger className="" asChild>
 				{sshKeyId ? (
 					<Button
+						aria-label="Pen Box"
 						variant="ghost"
 						size="icon"
 						className="group hover:bg-blue-500/10 "

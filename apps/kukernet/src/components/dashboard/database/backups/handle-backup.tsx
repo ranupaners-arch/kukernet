@@ -355,6 +355,7 @@ export const HandleBackup = ({
 			<DialogTrigger asChild>
 				{backupId ? (
 					<Button
+						aria-label="Pen Box"
 						variant="ghost"
 						size="icon"
 						className="group hover:bg-blue-500/10 size-8"

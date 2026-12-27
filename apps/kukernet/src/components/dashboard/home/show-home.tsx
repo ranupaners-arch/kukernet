@@ -69,7 +69,7 @@ function StatCard({
 }) {
 	const content = (
 		<div
-			className={`rounded-xl border bg-background p-5 min-h-[140px] flex flex-col justify-between h-full ${
+			className={`rounded-xl border bg-background p-4 sm:p-5 min-h-[104px] sm:min-h-[140px] flex flex-col justify-between h-full ${
 				to ? "transition-colors hover:bg-muted/40 cursor-pointer" : ""
 			}`}
 		>
@@ -77,7 +77,9 @@ function StatCard({
 				{label}
 			</span>
 			<div className="flex flex-col gap-1">
-				<span className="text-3xl font-semibold tracking-tight">{value}</span>
+				<span className="text-2xl sm:text-3xl font-semibold tracking-tight tabular-nums">
+					{value}
+				</span>
 				{delta && (
 					<span className="text-xs text-muted-foreground">{delta}</span>
 				)}
@@ -104,7 +106,7 @@ function StatusListCard({
 	items: { dotClass: string; label: string; count: number }[];
 }) {
 	return (
-		<div className="rounded-xl border bg-background p-5 min-h-[140px] flex flex-col gap-3">
+		<div className="rounded-xl border bg-background p-4 sm:p-5 min-h-[104px] sm:min-h-[140px] flex flex-col gap-3">
 			<span className="text-xs uppercase tracking-wider text-muted-foreground">
 				{label}
 			</span>
@@ -181,7 +183,7 @@ export const ShowHome = () => {
 			<Card className="h-full bg-sidebar p-2.5 rounded-xl min-h-[85vh]">
 				<div className="rounded-xl bg-background shadow-md p-6 flex flex-col gap-6 h-full">
 					<div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-						<h1 className="text-3xl font-semibold tracking-tight">
+						<h1 className="text-2xl sm:text-3xl font-semibold tracking-tight tabular-nums">
 							{firstName ? `Welcome back, ${firstName}` : "Welcome back"}
 						</h1>
 						<Button asChild variant="secondary" className="w-fit">
@@ -192,7 +194,7 @@ export const ShowHome = () => {
 						</Button>
 					</div>
 
-					<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+					<div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
 						<StatCard
 							label="Projects"
 							value={String(totals.projects)}

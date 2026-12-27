@@ -64,10 +64,7 @@ export const mobilePushRouter = createTRPCRouter({
 			.from(mobilePushTokens)
 			.where(
 				and(
-					eq(
-						mobilePushTokens.organizationId,
-						ctx.session.activeOrganizationId,
-					),
+					eq(mobilePushTokens.organizationId, ctx.session.activeOrganizationId),
 					eq(mobilePushTokens.userId, ctx.user.id),
 				),
 			);

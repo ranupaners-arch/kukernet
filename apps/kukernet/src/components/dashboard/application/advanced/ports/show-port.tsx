@@ -32,7 +32,9 @@ export const ShowPorts = ({ applicationId }: Props) => {
 		<Card className="bg-background">
 			<CardHeader className="flex flex-row justify-between flex-wrap gap-4">
 				<div>
-					<CardTitle className="text-xl">Ports</CardTitle>
+					<CardTitle as="h1" className="text-xl">
+						Ports
+					</CardTitle>
 					<CardDescription>
 						the ports allows you to expose your application to the internet
 					</CardDescription>
@@ -110,6 +112,7 @@ export const ShowPorts = ({ applicationId }: Props) => {
 												}}
 											>
 												<Button
+													aria-label="Hapus"
 													variant="ghost"
 													size="icon"
 													className="group hover:bg-red-500/10 "

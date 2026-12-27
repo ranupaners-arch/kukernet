@@ -258,7 +258,9 @@ export const ShowDomains = ({ id, type }: Props) => {
 			<Card className="bg-background">
 				<CardHeader className="flex flex-row items-center flex-wrap gap-4 justify-between">
 					<div className="flex flex-col gap-1">
-						<CardTitle className="text-xl">Domains</CardTitle>
+						<CardTitle as="h1" className="text-xl">
+							Domains
+						</CardTitle>
 						<CardDescription>
 							Domains are used to access to the application
 						</CardDescription>
@@ -268,6 +270,7 @@ export const ShowDomains = ({ id, type }: Props) => {
 						{data && data?.length > 0 && (
 							<>
 								<Button
+									aria-label="Layout List"
 									variant="outline"
 									size="icon"
 									onClick={() => {
@@ -334,14 +337,12 @@ export const ShowDomains = ({ id, type }: Props) => {
 									onChange={(event) =>
 										table.getColumn("host")?.setFilterValue(event.target.value)
 									}
-									className="md:max-w-sm"
+									className="min-w-0 flex-1 md:max-w-sm"
+									aria-label="Filter tabel"
 								/>
 								<DropdownMenu>
 									<DropdownMenuTrigger asChild>
-										<Button
-											variant="outline"
-											className="sm:ml-auto max-sm:w-full"
-										>
+										<Button variant="outline" className="shrink-0 sm:ml-auto">
 											Columns <ChevronDown className="ml-2 h-4 w-4" />
 										</Button>
 									</DropdownMenuTrigger>
@@ -487,6 +488,7 @@ export const ShowDomains = ({ id, type }: Props) => {
 																domainId={item.domainId}
 															>
 																<Button
+																	aria-label="Pen Box"
 																	variant="ghost"
 																	size="icon"
 																	className="group hover:bg-blue-500/10"
@@ -511,6 +513,7 @@ export const ShowDomains = ({ id, type }: Props) => {
 																}}
 															>
 																<Button
+																	aria-label="Hapus"
 																	variant="ghost"
 																	size="icon"
 																	className="group hover:bg-red-500/10"

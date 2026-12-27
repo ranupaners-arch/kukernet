@@ -163,7 +163,9 @@ export const ShowEnvironment = ({ id, type }: Props) => {
 			<Card className="bg-background">
 				<CardHeader className="flex flex-row w-full items-center justify-between">
 					<div>
-						<CardTitle className="text-xl">Environment Settings</CardTitle>
+						<CardTitle as="h1" className="text-xl">
+							Environment Settings
+						</CardTitle>
 						<CardDescription>
 							You can add environment variables to your resource.
 							{hasChanges && (

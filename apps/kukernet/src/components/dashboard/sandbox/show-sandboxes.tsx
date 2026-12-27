@@ -113,7 +113,7 @@ export const ShowSandboxes = ({ serverId }: Props) => {
 													);
 											}}
 										>
-											<Button variant="ghost" size="icon">
+											<Button aria-label="Hapus" variant="ghost" size="icon">
 												<Trash2 className="size-4 text-destructive" />
 											</Button>
 										</DialogAction>

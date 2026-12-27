@@ -1268,6 +1268,23 @@ export const kukerkeyRouter = createTRPCRouter({
 			),
 		),
 
+	virtualKeyRevoke: ownerProcedure
+		.input(z.object({ id: z.string().min(1) }))
+		.mutation(async ({ input, ctx }) =>
+			adapterMutation(
+				ctx,
+				"POST",
+				`/api/admin/virtual-keys/${encodeURIComponent(input.id)}/revoke`,
+				{},
+				{
+					action: "delete",
+					resourceType: "ai",
+					resourceId: input.id,
+					resourceName: "kukerkey-virtual-key",
+				},
+			),
+		),
+
 	playgroundChat: ownerProcedure
 		.input(
 			z.object({

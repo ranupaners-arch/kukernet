@@ -104,7 +104,7 @@ export const ShowContainers = ({ serverId }: Props) => {
 			<Card className="h-full bg-sidebar p-1.5 sm:p-2.5 rounded-xl">
 				<div className="rounded-xl bg-background shadow-md ">
 					<CardHeader className="">
-						<CardTitle className="text-xl flex flex-row gap-2">
+						<CardTitle as="h1" className="text-xl flex flex-row gap-2">
 							<Container className="size-6 text-muted-foreground self-center" />
 							Docker Containers
 						</CardTitle>
@@ -113,7 +113,7 @@ export const ShowContainers = ({ serverId }: Props) => {
 						</CardDescription>
 					</CardHeader>
 					<CardContent className="space-y-2 py-8 border-t px-3 sm:px-6">
-						<div className="gap-4 pb-20 w-full">
+						<div className="gap-4 pb-6 w-full">
 							<div className="flex flex-col gap-4  w-full overflow-auto">
 								<div className="flex items-center gap-2 max-sm:flex-wrap">
 									<Input
@@ -127,7 +127,8 @@ export const ShowContainers = ({ serverId }: Props) => {
 												.getColumn("name")
 												?.setFilterValue(event.target.value)
 										}
-										className="md:max-w-sm"
+										className="min-w-0 flex-1 md:max-w-sm"
+										aria-label="Filter tabel"
 									/>
 									<Select
 										value={
@@ -140,7 +141,7 @@ export const ShowContainers = ({ serverId }: Props) => {
 												?.setFilterValue(value === "all" ? undefined : value)
 										}
 									>
-										<SelectTrigger className="w-40 max-sm:w-full capitalize">
+										<SelectTrigger className="w-36 shrink-0 capitalize max-sm:w-32">
 											<SelectValue placeholder="Filter by state" />
 										</SelectTrigger>
 										<SelectContent>
@@ -157,6 +158,7 @@ export const ShowContainers = ({ serverId }: Props) => {
 										</SelectContent>
 									</Select>
 									<Button
+										aria-label="Refresh"
 										variant="outline"
 										size="icon"
 										className="shrink-0 sm:ml-auto"
@@ -170,7 +172,7 @@ export const ShowContainers = ({ serverId }: Props) => {
 									</Button>
 									<DropdownMenu>
 										<DropdownMenuTrigger asChild>
-											<Button variant="outline" className="max-sm:w-full">
+											<Button variant="outline" className="shrink-0">
 												Columns <ChevronDown className="ml-2 h-4 w-4" />
 											</Button>
 										</DropdownMenuTrigger>

@@ -7,7 +7,7 @@ import {
 	Server,
 	TriangleAlert,
 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import type { AppRouter } from "@/server/api/root";
 import {
@@ -496,10 +496,10 @@ export function ModelToolbar({
 							</p>
 							{confirmMarkup ? (
 								<p className="rounded-lg bg-muted p-3 text-sm">
-									Markup {percentValue}% akan diterapkan ke{" "}
-									{fmtNum(eligible)} model aktif berbayar
-									{onlyUnpriced ? " yang belum ada harganya" : ""}. Harga
-									jual model tersebut berubah. Lanjutkan?
+									Markup {percentValue}% akan diterapkan ke {fmtNum(eligible)}{" "}
+									model aktif berbayar
+									{onlyUnpriced ? " yang belum ada harganya" : ""}. Harga jual
+									model tersebut berubah. Lanjutkan?
 								</p>
 							) : null}
 							{err ? <p className="text-sm text-destructive">{err}</p> : null}
@@ -1622,16 +1622,113 @@ export function PlaygroundSection({ data }: { data: Dashboard }) {
 	} | null>(null);
 	const [msg, setMsg] = useState("");
 	const [modelQuery, setModelQuery] = useState("");
+	const [selectedModel, setSelectedModel] = useState(defaultModel);
 	const [copied, setCopied] = useState(false);
+	const [streaming, setStreaming] = useState(false);
+	const abortRef = useRef<AbortController | null>(null);
 	const invalidate = useKukerKeyInvalidate();
-	const chat = api.kukerkey.playgroundChat.useMutation({
-		onSuccess: (value) => {
-			setResult(value);
-			setMsg("");
+	const visibleModels = models.filter((item) =>
+		item.slug.toLowerCase().includes(modelQuery.trim().toLowerCase()),
+	);
+	const runStream = async (payload: {
+		model: string;
+		messages: Array<{ role: "system" | "user"; content: string }>;
+		temperature: number;
+		maxTokens: number;
+	}) => {
+		setMsg("");
+		setResult(null);
+		setStreaming(true);
+		const controller = new AbortController();
+		abortRef.current = controller;
+		let content = "";
+		try {
+			const response = await fetch("/api/kukerkey/playground/stream", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({
+					model: payload.model,
+					messages: payload.messages,
+					temperature: payload.temperature,
+					max_tokens: payload.maxTokens,
+				}),
+				signal: controller.signal,
+			});
+			if (!response.ok || !response.body) {
+				const data = (await response.json().catch(() => ({}))) as {
+					error?: { message?: string };
+				};
+				throw new Error(
+					data.error?.message || `Playground menjawab HTTP ${response.status}`,
+				);
+			}
+			const reader = response.body.getReader();
+			const decoder = new TextDecoder();
+			let buffer = "";
+			for (;;) {
+				const { done, value } = await reader.read();
+				if (done) break;
+				buffer += decoder.decode(value, { stream: true });
+				const lines = buffer.split("\n");
+				buffer = lines.pop() ?? "";
+				for (const line of lines) {
+					const trimmed = line.trim();
+					if (!trimmed.startsWith("data:")) continue;
+					const raw = trimmed.slice(5).trim();
+					if (!raw || raw === "[DONE]") continue;
+					let event: {
+						type?: string;
+						content?: string;
+						message?: string;
+						usage?: {
+							prompt_tokens?: number;
+							completion_tokens?: number;
+						};
+						cost_idr?: number;
+						sell_idr?: number;
+						latency_ms?: number;
+					};
+					try {
+						event = JSON.parse(raw);
+					} catch {
+						continue;
+					}
+					if (event.type === "delta" && event.content) {
+						content += event.content;
+						setResult({
+							content,
+							promptTokens: 0,
+							completionTokens: 0,
+							costIdr: 0,
+							sellIdr: 0,
+							latencyMs: 0,
+						});
+					} else if (event.type === "done") {
+						setResult({
+							content: event.content ?? content,
+							promptTokens: event.usage?.prompt_tokens ?? 0,
+							completionTokens: event.usage?.completion_tokens ?? 0,
+							costIdr: event.cost_idr ?? 0,
+							sellIdr: event.sell_idr ?? 0,
+							latencyMs: event.latency_ms ?? 0,
+						});
+					} else if (event.type === "error") {
+						setMsg(event.message ?? "Streaming terputus");
+					}
+				}
+			}
 			invalidate();
-		},
-		onError: (e) => setMsg(e.message),
-	});
+		} catch (error) {
+			if ((error as Error)?.name === "AbortError") {
+				setMsg("Pengiriman dibatalkan.");
+			} else {
+				setMsg(error instanceof Error ? error.message : "Playground gagal");
+			}
+		} finally {
+			setStreaming(false);
+			abortRef.current = null;
+		}
+	};
 	if (!isAdapter(data)) {
 		return (
 			<Card>
@@ -1663,8 +1760,8 @@ export function PlaygroundSection({ data }: { data: Dashboard }) {
 							e.preventDefault();
 							const form = new FormData(e.currentTarget);
 							const system = String(form.get("system") ?? "");
-							chat.mutate({
-								model: String(form.get("model") ?? ""),
+							void runStream({
+								model: selectedModel,
 								messages: [
 									...(system.trim()
 										? [{ role: "system" as const, content: system }]
@@ -1733,11 +1830,30 @@ export function PlaygroundSection({ data }: { data: Dashboard }) {
 								placeholder="Tulis pesan uji"
 							/>
 						</Field>
-						<div>
-							<Button type="submit" disabled={chat.isPending || !defaultModel}>
-								{chat.isPending ? "Mengirim..." : "Kirim"}
+						<div className="flex flex-wrap gap-2">
+							<Button
+								type="submit"
+								disabled={
+									streaming || !selectedModel || visibleModels.length === 0
+								}
+							>
+								{streaming ? "Mengirim..." : "Kirim"}
 							</Button>
+							{streaming ? (
+								<Button
+									type="button"
+									variant="outline"
+									onClick={() => abortRef.current?.abort()}
+								>
+									Batalkan
+								</Button>
+							) : null}
 						</div>
+						{streaming ? (
+							<p className="text-xs text-muted-foreground" role="status">
+								Jawaban tampil bertahap (streaming)...
+							</p>
+						) : null}
 						{msg ? <p className="text-sm text-destructive">{msg}</p> : null}
 						{result ? (
 							<div className="flex flex-col gap-2">
@@ -1934,58 +2050,56 @@ export function FreeQuotaSection({ data }: { data: Dashboard }) {
 					</div>
 				</CardHeader>
 				<CardContent className="p-0">
-					<div className="overflow-x-auto">
-						<Table>
-							<TableHeader>
-								<TableRow>
-									<TableHead>Pengguna</TableHead>
-									<TableHead>Status</TableHead>
-									<TableHead className="text-right">Terpakai</TableHead>
-									<TableHead className="text-right">Sisa</TableHead>
-								</TableRow>
-							</TableHeader>
-							<TableBody>
-								{userPage.rows.map((user) => (
-									<TableRow key={user.id}>
-										<TableCell
-											className="max-w-52 truncate font-medium"
-											title={user.email}
+					<Table>
+						<TableHeader>
+							<TableRow>
+								<TableHead>Pengguna</TableHead>
+								<TableHead>Status</TableHead>
+								<TableHead className="text-right">Terpakai</TableHead>
+								<TableHead className="text-right">Sisa</TableHead>
+							</TableRow>
+						</TableHeader>
+						<TableBody>
+							{userPage.rows.map((user) => (
+								<TableRow key={user.id}>
+									<TableCell
+										className="max-w-52 truncate font-medium"
+										title={user.email}
+									>
+										{user.name || user.email}
+										<span className="block truncate text-xs font-normal text-muted-foreground">
+											{user.email} · daftar {fmtDateOnly(user.createdAt)}
+										</span>
+									</TableCell>
+									<TableCell>
+										<Badge
+											variant={user.eligible ? "green" : "blank"}
+											className="h-auto min-h-5 px-2 py-0.5"
 										>
-											{user.name || user.email}
-											<span className="block truncate text-xs font-normal text-muted-foreground">
-												{user.email} · daftar {fmtDateOnly(user.createdAt)}
-											</span>
-										</TableCell>
-										<TableCell>
-											<Badge
-												variant={user.eligible ? "green" : "blank"}
-												className="h-auto min-h-5 px-2 py-0.5"
-											>
-												{user.eligible
-													? `Trial, sisa ${user.daysLeft} hari`
-													: "Di luar trial"}
-											</Badge>
-										</TableCell>
-										<TableCell className="text-right">
-											{fmtNum(user.usedToday)}
-										</TableCell>
-										<TableCell className="min-w-28 text-right">
-											{fmtNum(user.remainingToday)}
-											<span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-muted">
-												<span
-													className="block h-full rounded-full"
-													style={{
-														width: `${freeQuota.config.dailyTokens > 0 ? Math.min(100, (user.remainingToday / freeQuota.config.dailyTokens) * 100) : 0}%`,
-														backgroundColor: "hsl(var(--chart-1))",
-													}}
-												/>
-											</span>
-										</TableCell>
-									</TableRow>
-								))}
-							</TableBody>
-						</Table>
-					</div>
+											{user.eligible
+												? `Trial, sisa ${user.daysLeft} hari`
+												: "Di luar trial"}
+										</Badge>
+									</TableCell>
+									<TableCell className="text-right">
+										{fmtNum(user.usedToday)}
+									</TableCell>
+									<TableCell className="min-w-28 text-right">
+										{fmtNum(user.remainingToday)}
+										<span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-muted">
+											<span
+												className="block h-full rounded-full"
+												style={{
+													width: `${freeQuota.config.dailyTokens > 0 ? Math.min(100, (user.remainingToday / freeQuota.config.dailyTokens) * 100) : 0}%`,
+													backgroundColor: "hsl(var(--chart-1))",
+												}}
+											/>
+										</span>
+									</TableCell>
+								</TableRow>
+							))}
+						</TableBody>
+					</Table>
 				</CardContent>
 			</Card>
 		</div>

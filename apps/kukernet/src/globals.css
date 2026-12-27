@@ -203,8 +203,8 @@ body[data-scroll-locked] [data-slot="sidebar-inset"] {
 		--chart-1: 173 58% 39%;
 		--chart-2: 12 76% 61%;
 		--chart-3: 197 37% 24%;
-		--chart-4: 43 74% 66%;
-		--chart-5: 27 87% 67%;
+		--chart-4: 43 72% 42%;
+		--chart-5: 27 82% 48%;
 		--sidebar-background: 0 0% 98%;
 		--sidebar-foreground: 240 5.3% 26.1%;
 		--sidebar-primary: 240 5.9% 10%;
@@ -335,7 +335,6 @@ body[data-scroll-locked] [data-slot="sidebar-inset"] {
 	.compose-file-editor .cm-editor {
 		@apply min-h-100;
 	}
-
 
 	@media (prefers-color-scheme: dark) {
 		.swagger-ui {

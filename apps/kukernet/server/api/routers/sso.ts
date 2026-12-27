@@ -40,7 +40,8 @@ const inOrg = (providerId: string, organizationId: string) =>
 		eq(ssoProvider.organizationId, organizationId),
 	);
 
-const sameOrigin = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+const sameOrigin = (a: string, b: string) =>
+	a.toLowerCase() === b.toLowerCase();
 
 /** The `domain` column stores a comma separated list. */
 const splitDomains = (stored: string) =>
@@ -260,7 +261,9 @@ export const ssoRouter = createTRPCRouter({
 
 	updateTrustedOrigin: adminProcedure
 		.use(requireSensitiveVerification)
-		.input(z.object({ oldOrigin: z.string().min(1), newOrigin: z.string().min(1) }))
+		.input(
+			z.object({ oldOrigin: z.string().min(1), newOrigin: z.string().min(1) }),
+		)
 		.mutation(({ ctx, input }) => {
 			const from = normalizeTrustedOrigin(input.oldOrigin);
 			const to = normalizeTrustedOrigin(input.newOrigin);

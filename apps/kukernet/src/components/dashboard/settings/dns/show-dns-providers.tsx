@@ -40,7 +40,7 @@ export const ShowDnsProviders = () => {
 				<div className="rounded-xl bg-background shadow-md">
 					<div className="flex flex-wrap items-center justify-between gap-4 p-4 sm:p-6">
 						<CardHeader className="flex-1 p-0">
-							<CardTitle className="text-xl flex flex-row gap-2">
+							<CardTitle as="h1" className="text-xl flex flex-row gap-2">
 								<Globe className="size-6 text-muted-foreground self-center" />
 								DNS Providers
 							</CardTitle>
@@ -99,6 +99,7 @@ export const ShowDnsProviders = () => {
 												<Tooltip>
 													<TooltipTrigger asChild>
 														<Button
+															aria-label="View domains"
 															variant="ghost"
 															size="icon"
 															className="text-muted-foreground"
@@ -148,6 +149,7 @@ export const ShowDnsProviders = () => {
 														>
 															<TooltipTrigger asChild>
 																<Button
+																	aria-label="Delete provider"
 																	variant="ghost"
 																	size="icon"
 																	className="text-muted-foreground hover:bg-red-500/10 hover:text-red-500"

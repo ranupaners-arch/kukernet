@@ -72,7 +72,7 @@ export function DataTable<TData, TValue>({
 	});
 
 	return (
-		<div className="mt-6 grid gap-4 pb-20 w-full">
+		<div className="mt-6 grid gap-4 pb-6 w-full">
 			<div className="flex flex-col gap-4  </div>w-full overflow-auto">
 				<div className="flex items-center gap-2 max-sm:flex-wrap">
 					<Input
@@ -81,11 +81,12 @@ export function DataTable<TData, TValue>({
 						onChange={(event) =>
 							table.getColumn("Name")?.setFilterValue(event.target.value)
 						}
-						className="md:max-w-sm"
+						className="min-w-0 flex-1 md:max-w-sm"
+						aria-label="Filter tabel"
 					/>
 					<DropdownMenu>
 						<DropdownMenuTrigger asChild>
-							<Button variant="outline" className="sm:ml-auto max-sm:w-full">
+							<Button variant="outline" className="shrink-0 sm:ml-auto">
 								Columns <ChevronDown className="ml-2 h-4 w-4" />
 							</Button>
 						</DropdownMenuTrigger>

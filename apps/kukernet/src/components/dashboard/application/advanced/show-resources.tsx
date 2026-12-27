@@ -205,7 +205,9 @@ export const ShowResources = ({ id, type }: Props) => {
 	return (
 		<Card className="bg-background">
 			<CardHeader>
-				<CardTitle className="text-xl">Resources</CardTitle>
+				<CardTitle as="h1" className="text-xl">
+					Resources
+				</CardTitle>
 				<CardDescription>
 					If you want to decrease or increase the resources to a specific.
 					application or database
@@ -554,6 +556,7 @@ export const ShowResources = ({ id, type }: Props) => {
 												)}
 											/>
 											<Button
+												aria-label="Hapus"
 												type="button"
 												variant="ghost"
 												size="icon"

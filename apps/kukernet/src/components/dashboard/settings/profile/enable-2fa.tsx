@@ -229,7 +229,10 @@ export const Enable2FA = ({ onEnabled }: { onEnabled?: () => void } = {}) => {
 
 		const backupCodesText = backupCodeTemplate
 			.replace(USERNAME_PLACEHOLDER, currentUser?.user?.email || "unknown")
-			.replace(DATE_PLACEHOLDER, date.toLocaleString())
+			.replace(
+				DATE_PLACEHOLDER,
+				date.toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }),
+			)
 			.replace(BACKUP_CODES_PLACEHOLDER, backupCodesFormatted);
 
 		const blob = new Blob([backupCodesText], { type: "text/plain" });
@@ -252,7 +255,10 @@ export const Enable2FA = ({ onEnabled }: { onEnabled?: () => void } = {}) => {
 
 		const backupCodesText = backupCodeTemplate
 			.replace(USERNAME_PLACEHOLDER, currentUser?.user?.email || "unknown")
-			.replace(DATE_PLACEHOLDER, date.toLocaleString())
+			.replace(
+				DATE_PLACEHOLDER,
+				date.toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }),
+			)
 			.replace(BACKUP_CODES_PLACEHOLDER, backupCodesFormatted);
 
 		copy(backupCodesText);
@@ -371,6 +377,7 @@ export const Enable2FA = ({ onEnabled }: { onEnabled?: () => void } = {}) => {
 															<Tooltip delayDuration={0}>
 																<TooltipTrigger asChild>
 																	<Button
+																		aria-label="Salin"
 																		type="button"
 																		variant="outline"
 																		size="icon"
@@ -389,6 +396,7 @@ export const Enable2FA = ({ onEnabled }: { onEnabled?: () => void } = {}) => {
 															<Tooltip delayDuration={0}>
 																<TooltipTrigger asChild>
 																	<Button
+																		aria-label="Unduh"
 																		type="button"
 																		variant="outline"
 																		size="icon"
@@ -431,12 +439,7 @@ export const Enable2FA = ({ onEnabled }: { onEnabled?: () => void } = {}) => {
 
 							<div className="flex flex-col gap-2">
 								<FormLabel>Verification Code</FormLabel>
-								<InputOTP
-									maxLength={6}
-									value={otpValue}
-									onChange={setOtpValue}
-									autoFocus
-								>
+								<InputOTP maxLength={6} value={otpValue} onChange={setOtpValue}>
 									<InputOTPGroup>
 										<InputOTPSlot index={0} />
 										<InputOTPSlot index={1} />

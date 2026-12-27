@@ -7,6 +7,7 @@ import {
 	Users,
 } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 import type { AppRouter } from "@/server/api/root";
 import {
 	KukerEmpty,
@@ -35,8 +36,10 @@ import {
 	TableRow,
 } from "~/components/ui/table";
 import type { KukerKeyMarketingTab } from "~/lib/kuker-sections";
+import { api } from "~/utils/api";
 import {
 	AnnouncementToggle,
+	ConfirmButton,
 	CouponToggle,
 	isAdapter,
 	MarketingActions,
@@ -187,6 +190,14 @@ export function PaketSection({ data }: { data: Dashboard }) {
 }
 
 export function VirtualKeysSection({ data }: { data: Dashboard }) {
+	const utils = api.useUtils();
+	const revoke = api.kukerkey.virtualKeyRevoke.useMutation({
+		onSuccess: () => {
+			utils.kukerkey.dashboard.invalidate();
+			toast.success("Kunci virtual dicabut.");
+		},
+		onError: (e) => toast.error(e.message),
+	});
 	const [query, setQuery] = useState("");
 	const [page, setPage] = useState(1);
 	const keys = (data.virtualKeys ?? []).filter((key) => {
@@ -202,7 +213,7 @@ export function VirtualKeysSection({ data }: { data: Dashboard }) {
 			<PartError message={data.errors.virtualKeys} />
 			<SectionCard
 				title="Kunci Virtual"
-				description="Hanya untuk dilihat di sini. Pelanggan membuat dan mencabut kuncinya sendiri di dashboard KukerKey."
+				description="Kunci API pelanggan. Cabut dari sini bila bocor/disalahgunakan; pelanggan membuat kunci baru di dashboard KukerKey."
 				search={
 					<KukerSearch
 						className="mt-2"
@@ -216,56 +227,54 @@ export function VirtualKeysSection({ data }: { data: Dashboard }) {
 					/>
 				}
 			>
-				<div className="overflow-x-auto">
-					<Table>
-						<TableHeader>
-							<TableRow>
-								<TableHead>Key</TableHead>
-								<TableHead className="hidden md:table-cell">Pemilik</TableHead>
-								<TableHead>Status</TableHead>
-								<TableHead className="text-right">Terpakai</TableHead>
-								<TableHead className="hidden text-right sm:table-cell">
-									Limit
-								</TableHead>
-								<TableHead className="hidden lg:table-cell">
-									Terakhir dipakai
-								</TableHead>
+				<Table>
+					<TableHeader>
+						<TableRow>
+							<TableHead>Kunci</TableHead>
+							<TableHead className="hidden md:table-cell">Pemilik</TableHead>
+							<TableHead>Status</TableHead>
+							<TableHead className="text-right">Terpakai</TableHead>
+							<TableHead className="hidden text-right sm:table-cell">
+								Limit
+							</TableHead>
+							<TableHead className="hidden lg:table-cell">
+								Terakhir dipakai
+							</TableHead>
+						</TableRow>
+					</TableHeader>
+					<TableBody>
+						{keyPage.rows.map((key) => (
+							<TableRow key={key.id}>
+								<TableCell className="max-w-44 font-medium">
+									<span className="block truncate">{key.name || "-"}</span>
+									<span className="block truncate text-xs font-normal text-muted-foreground">
+										{key.keyPrefix}
+									</span>
+									<span className="block truncate text-xs font-normal text-muted-foreground md:hidden">
+										{key.ownerEmail}
+									</span>
+								</TableCell>
+								<TableCell className="hidden max-w-52 truncate md:table-cell">
+									{key.ownerName || key.ownerEmail || "-"}
+								</TableCell>
+								<TableCell>
+									<KukerStatusBadge status={key.status || "-"} />
+								</TableCell>
+								<TableCell className="whitespace-nowrap text-right">
+									{fmtIdrPrecise(key.usageIdr)}
+								</TableCell>
+								<TableCell className="hidden whitespace-nowrap text-right sm:table-cell">
+									{key.creditLimitIdr != null && key.creditLimitIdr > 0
+										? fmtIdr(key.creditLimitIdr)
+										: "Tanpa limit tercatat"}
+								</TableCell>
+								<TableCell className="hidden whitespace-nowrap lg:table-cell">
+									{fmtDate(key.lastUsedAt)}
+								</TableCell>
 							</TableRow>
-						</TableHeader>
-						<TableBody>
-							{keyPage.rows.map((key) => (
-								<TableRow key={key.id}>
-									<TableCell className="max-w-44 font-medium">
-										<span className="block truncate">{key.name || "-"}</span>
-										<span className="block truncate text-xs font-normal text-muted-foreground">
-											{key.keyPrefix}
-										</span>
-										<span className="block truncate text-xs font-normal text-muted-foreground md:hidden">
-											{key.ownerEmail}
-										</span>
-									</TableCell>
-									<TableCell className="hidden max-w-52 truncate md:table-cell">
-										{key.ownerName || key.ownerEmail || "-"}
-									</TableCell>
-									<TableCell>
-										<KukerStatusBadge status={key.status || "-"} />
-									</TableCell>
-									<TableCell className="whitespace-nowrap text-right">
-										{fmtIdrPrecise(key.usageIdr)}
-									</TableCell>
-									<TableCell className="hidden whitespace-nowrap text-right sm:table-cell">
-										{key.creditLimitIdr != null && key.creditLimitIdr > 0
-											? fmtIdr(key.creditLimitIdr)
-											: "Tanpa limit tercatat"}
-									</TableCell>
-									<TableCell className="hidden whitespace-nowrap lg:table-cell">
-										{fmtDate(key.lastUsedAt)}
-									</TableCell>
-								</TableRow>
-							))}
-						</TableBody>
-					</Table>
-				</div>
+						))}
+					</TableBody>
+				</Table>
 				{keys.length === 0 ? (
 					<KukerEmpty
 						text={
@@ -447,81 +456,79 @@ export function RequestLogsSection({ data }: { data: Dashboard }) {
 				title="Log Request"
 				description={`Menampilkan ${fmtNum(logs.length)} dari ${fmtNum(all.length)} log terakhir yang diambil.`}
 			>
-				<div className="overflow-x-auto">
-					<Table>
-						<TableHeader>
-							<TableRow>
-								<TableHead>Waktu</TableHead>
-								<TableHead>Model</TableHead>
-								<TableHead className="hidden md:table-cell">User</TableHead>
-								<TableHead className="text-right">Latensi</TableHead>
-								<TableHead className="text-right">Pendapatan</TableHead>
-								<TableHead className="text-right">Margin</TableHead>
-								<TableHead>Status</TableHead>
-							</TableRow>
-						</TableHeader>
-						<TableBody>
-							{logPage.rows.map((log) => {
-								const profit = log.revenueIdr - log.costIdr;
-								const ok = log.statusCode >= 200 && log.statusCode < 300;
-								return (
-									<TableRow key={log.id}>
-										<TableCell className="whitespace-nowrap text-xs">
-											{fmtDate(log.createdAt)}
-										</TableCell>
-										<TableCell className="max-w-40 whitespace-normal font-medium">
-											<span className="block break-all" title={log.model}>
-												{log.model}
+				<Table>
+					<TableHeader>
+						<TableRow>
+							<TableHead>Waktu</TableHead>
+							<TableHead>Model</TableHead>
+							<TableHead className="hidden md:table-cell">User</TableHead>
+							<TableHead className="text-right">Latensi</TableHead>
+							<TableHead className="text-right">Pendapatan</TableHead>
+							<TableHead className="text-right">Margin</TableHead>
+							<TableHead>Status</TableHead>
+						</TableRow>
+					</TableHeader>
+					<TableBody>
+						{logPage.rows.map((log) => {
+							const profit = log.revenueIdr - log.costIdr;
+							const ok = log.statusCode >= 200 && log.statusCode < 300;
+							return (
+								<TableRow key={log.id}>
+									<TableCell className="whitespace-nowrap text-xs">
+										{fmtDate(log.createdAt)}
+									</TableCell>
+									<TableCell className="max-w-40 whitespace-normal font-medium">
+										<span className="block break-all" title={log.model}>
+											{log.model}
+										</span>
+										<span className="block truncate text-xs font-normal text-muted-foreground">
+											{sourceLabel(log.provider)}
+											{log.keyName ? ` · kunci ${log.keyName}` : ""}
+											{log.errorType ? ` · ${log.errorType}` : ""}
+											<span className="block truncate md:hidden">
+												{log.userEmail}
 											</span>
-											<span className="block truncate text-xs font-normal text-muted-foreground">
-												{sourceLabel(log.provider)}
-												{log.keyName ? ` · kunci ${log.keyName}` : ""}
-												{log.errorType ? ` · ${log.errorType}` : ""}
-												<span className="block truncate md:hidden">
-													{log.userEmail}
-												</span>
-											</span>
-										</TableCell>
-										<TableCell className="hidden max-w-48 truncate md:table-cell">
-											{log.userEmail}
-										</TableCell>
-										<TableCell className="whitespace-nowrap text-right">
-											{fmtLatency(log.latencyMs)}
-											{log.ttftMs != null && (
-												<span className="block text-xs text-muted-foreground">
-													TTFT {fmtLatency(log.ttftMs)}
-												</span>
-											)}
-										</TableCell>
-										<TableCell className="whitespace-nowrap text-right">
-											{fmtIdrPrecise(log.revenueIdr)}
+										</span>
+									</TableCell>
+									<TableCell className="hidden max-w-48 truncate md:table-cell">
+										{log.userEmail}
+									</TableCell>
+									<TableCell className="whitespace-nowrap text-right">
+										{fmtLatency(log.latencyMs)}
+										{log.ttftMs != null && (
 											<span className="block text-xs text-muted-foreground">
-												{log.revenueIdr === 0 && log.costIdr === 0
-													? "Model gratis"
-													: "Bayar per pemakaian"}
+												TTFT {fmtLatency(log.ttftMs)}
 											</span>
-										</TableCell>
-										<TableCell
-											className={`whitespace-nowrap text-right font-medium ${profit < 0 ? "text-destructive" : ""}`}
-										>
-											{profit < 0 ? "-" : ""}
-											{fmtIdrPrecise(Math.abs(profit))}
-											<span className="block text-xs font-normal text-muted-foreground">
-												-{fmtIdrPrecise(log.costIdr)}
-											</span>
-										</TableCell>
-										<TableCell>
-											<span className="flex items-center gap-1.5">
-												<StatusDot tone={ok ? "green" : "red"} />
-												{log.statusCode || "-"}
-											</span>
-										</TableCell>
-									</TableRow>
-								);
-							})}
-						</TableBody>
-					</Table>
-				</div>
+										)}
+									</TableCell>
+									<TableCell className="whitespace-nowrap text-right">
+										{fmtIdrPrecise(log.revenueIdr)}
+										<span className="block text-xs text-muted-foreground">
+											{log.revenueIdr === 0 && log.costIdr === 0
+												? "Model gratis"
+												: "Bayar per pemakaian"}
+										</span>
+									</TableCell>
+									<TableCell
+										className={`whitespace-nowrap text-right font-medium ${profit < 0 ? "text-destructive" : ""}`}
+									>
+										{profit < 0 ? "-" : ""}
+										{fmtIdrPrecise(Math.abs(profit))}
+										<span className="block text-xs font-normal text-muted-foreground">
+											-{fmtIdrPrecise(log.costIdr)}
+										</span>
+									</TableCell>
+									<TableCell>
+										<span className="flex items-center gap-1.5">
+											<StatusDot tone={ok ? "green" : "red"} />
+											{log.statusCode || "-"}
+										</span>
+									</TableCell>
+								</TableRow>
+							);
+						})}
+					</TableBody>
+				</Table>
 				{logs.length === 0 ? (
 					<KukerEmpty text="Tidak ada request cocok." />
 				) : null}
@@ -541,58 +548,51 @@ export function TiketSection({ data }: { data: Dashboard }) {
 		<div className="flex flex-col gap-4">
 			<PartError message={data.errors.tickets} />
 			<SectionCard title="Tiket Bantuan">
-				<div className="overflow-x-auto">
-					<Table>
-						<TableHeader>
-							<TableRow>
-								<TableHead>Subjek</TableHead>
-								<TableHead className="hidden md:table-cell">Dari</TableHead>
-								<TableHead>Status</TableHead>
-								<TableHead className="hidden sm:table-cell">
-									Prioritas
-								</TableHead>
-								<TableHead className="hidden lg:table-cell">Dibuat</TableHead>
-								{isAdapter(data) && <TableHead>Aksi</TableHead>}
-							</TableRow>
-						</TableHeader>
-						<TableBody>
-							{(data.tickets?.items ?? []).map((ticket) => (
-								<TableRow key={ticket.id}>
-									<TableCell className="max-w-56 truncate font-medium">
-										{ticket.subject || "-"}
-									</TableCell>
-									<TableCell className="hidden max-w-48 truncate md:table-cell">
-										{ticket.email || "-"}
-									</TableCell>
+				<Table>
+					<TableHeader>
+						<TableRow>
+							<TableHead>Subjek</TableHead>
+							<TableHead className="hidden md:table-cell">Dari</TableHead>
+							<TableHead>Status</TableHead>
+							<TableHead className="hidden sm:table-cell">Prioritas</TableHead>
+							<TableHead className="hidden lg:table-cell">Dibuat</TableHead>
+							{isAdapter(data) && <TableHead>Aksi</TableHead>}
+						</TableRow>
+					</TableHeader>
+					<TableBody>
+						{(data.tickets?.items ?? []).map((ticket) => (
+							<TableRow key={ticket.id}>
+								<TableCell className="max-w-56 truncate font-medium">
+									{ticket.subject || "-"}
+								</TableCell>
+								<TableCell className="hidden max-w-48 truncate md:table-cell">
+									{ticket.email || "-"}
+								</TableCell>
+								<TableCell>
+									<KukerStatusBadge status={ticket.status || "-"} />
+								</TableCell>
+								<TableCell className="hidden sm:table-cell">
+									{ticket.priority === "high"
+										? "Tinggi"
+										: ticket.priority === "low"
+											? "Rendah"
+											: ticket.priority === "normal" ||
+													ticket.priority === "medium"
+												? "Sedang"
+												: ticket.priority || "-"}
+								</TableCell>
+								<TableCell className="hidden whitespace-nowrap lg:table-cell">
+									{fmtDate(ticket.createdAt)}
+								</TableCell>
+								{isAdapter(data) && (
 									<TableCell>
-										<KukerStatusBadge status={ticket.status || "-"} />
+										<TicketActions ticket={ticket} enabled={isAdapter(data)} />
 									</TableCell>
-									<TableCell className="hidden sm:table-cell">
-										{ticket.priority === "high"
-											? "Tinggi"
-											: ticket.priority === "low"
-												? "Rendah"
-												: ticket.priority === "normal" ||
-														ticket.priority === "medium"
-													? "Sedang"
-													: ticket.priority || "-"}
-									</TableCell>
-									<TableCell className="hidden whitespace-nowrap lg:table-cell">
-										{fmtDate(ticket.createdAt)}
-									</TableCell>
-									{isAdapter(data) && (
-										<TableCell>
-											<TicketActions
-												ticket={ticket}
-												enabled={isAdapter(data)}
-											/>
-										</TableCell>
-									)}
-								</TableRow>
-							))}
-						</TableBody>
-					</Table>
-				</div>
+								)}
+							</TableRow>
+						))}
+					</TableBody>
+				</Table>
 				{(data.tickets?.items.length ?? 0) === 0 ? (
 					<KukerEmpty text="Belum ada tiket bantuan." />
 				) : null}
@@ -694,59 +694,57 @@ export function MarketingSection({
 			)}
 			{show("kupon") && (
 				<SectionCard title="Kupon">
-					<div className="overflow-x-auto">
-						<Table>
-							<TableHeader>
-								<TableRow>
-									<TableHead>Kode</TableHead>
-									<TableHead>Status</TableHead>
-									<TableHead className="text-right">Terpakai</TableHead>
-									<TableHead className="hidden sm:table-cell">
-										Kedaluwarsa
-									</TableHead>
-									{isAdapter(data) && <TableHead>Aksi</TableHead>}
-								</TableRow>
-							</TableHeader>
-							<TableBody>
-								{(marketing?.coupons ?? []).map((coupon) => (
-									<TableRow key={coupon.code}>
-										<TableCell className="font-medium">
-											{coupon.code}
-											<span className="block text-xs font-normal text-muted-foreground">
-												saldo {fmtIdr(coupon.value)}
-												{coupon.maxRedemptions
-													? ` · maks ${fmtNum(coupon.maxRedemptions)}`
-													: ""}
-											</span>
-										</TableCell>
+					<Table>
+						<TableHeader>
+							<TableRow>
+								<TableHead>Kode</TableHead>
+								<TableHead>Status</TableHead>
+								<TableHead className="text-right">Terpakai</TableHead>
+								<TableHead className="hidden sm:table-cell">
+									Kedaluwarsa
+								</TableHead>
+								{isAdapter(data) && <TableHead>Aksi</TableHead>}
+							</TableRow>
+						</TableHeader>
+						<TableBody>
+							{(marketing?.coupons ?? []).map((coupon) => (
+								<TableRow key={coupon.code}>
+									<TableCell className="font-medium">
+										{coupon.code}
+										<span className="block text-xs font-normal text-muted-foreground">
+											saldo {fmtIdr(coupon.value)}
+											{coupon.maxRedemptions
+												? ` · maks ${fmtNum(coupon.maxRedemptions)}`
+												: ""}
+										</span>
+									</TableCell>
+									<TableCell>
+										<Badge
+											variant={coupon.active ? "green" : "blank"}
+											className="h-auto min-h-5 px-2 py-0.5"
+										>
+											{coupon.active ? "Aktif" : "Nonaktif"}
+										</Badge>
+									</TableCell>
+									<TableCell className="text-right">
+										{fmtNum(coupon.used)}
+									</TableCell>
+									<TableCell className="hidden whitespace-nowrap sm:table-cell">
+										{fmtDate(coupon.expiresAt)}
+									</TableCell>
+									{isAdapter(data) && (
 										<TableCell>
-											<Badge
-												variant={coupon.active ? "green" : "blank"}
-												className="h-auto min-h-5 px-2 py-0.5"
-											>
-												{coupon.active ? "Aktif" : "Nonaktif"}
-											</Badge>
+											<CouponToggle
+												code={coupon.code}
+												active={coupon.active}
+												enabled={isAdapter(data)}
+											/>
 										</TableCell>
-										<TableCell className="text-right">
-											{fmtNum(coupon.used)}
-										</TableCell>
-										<TableCell className="hidden whitespace-nowrap sm:table-cell">
-											{fmtDate(coupon.expiresAt)}
-										</TableCell>
-										{isAdapter(data) && (
-											<TableCell>
-												<CouponToggle
-													code={coupon.code}
-													active={coupon.active}
-													enabled={isAdapter(data)}
-												/>
-											</TableCell>
-										)}
-									</TableRow>
-								))}
-							</TableBody>
-						</Table>
-					</div>
+									)}
+								</TableRow>
+							))}
+						</TableBody>
+					</Table>
 					{(marketing?.coupons.length ?? 0) === 0 ? (
 						<KukerEmpty
 							text="Belum ada kupon."
@@ -827,36 +825,35 @@ export function SystemLogsSection({ data }: { data: Dashboard }) {
 					/>
 				}
 			>
-				<div className="overflow-x-auto">
-					<Table>
-						<TableHeader>
-							<TableRow>
-								<TableHead>Waktu</TableHead>
-								<TableHead>Aksi</TableHead>
-								<TableHead className="hidden md:table-cell">Pelaku</TableHead>
-								<TableHead className="hidden lg:table-cell">IP</TableHead>
+				<Table>
+					<TableHeader>
+						<TableRow>
+							<TableHead>Waktu</TableHead>
+							<TableHead>Aksi</TableHead>
+							<TableHead className="hidden md:table-cell">Pelaku</TableHead>
+							<TableHead className="hidden lg:table-cell">Target</TableHead>
+							<TableHead className="hidden xl:table-cell">Detail</TableHead>
+						</TableRow>
+					</TableHeader>
+					<TableBody>
+						{auditPage.rows.map((row) => (
+							<TableRow key={row.id}>
+								<TableCell className="whitespace-nowrap text-xs">
+									{fmtDate(row.createdAt)}
+								</TableCell>
+								<TableCell className="max-w-64 break-all font-medium">
+									{row.action}
+								</TableCell>
+								<TableCell className="hidden max-w-52 truncate md:table-cell">
+									{row.actorEmail}
+								</TableCell>
+								<TableCell className="hidden lg:table-cell">
+									{row.ip || "-"}
+								</TableCell>
 							</TableRow>
-						</TableHeader>
-						<TableBody>
-							{auditPage.rows.map((row) => (
-								<TableRow key={row.id}>
-									<TableCell className="whitespace-nowrap text-xs">
-										{fmtDate(row.createdAt)}
-									</TableCell>
-									<TableCell className="max-w-64 break-all font-medium">
-										{row.action}
-									</TableCell>
-									<TableCell className="hidden max-w-52 truncate md:table-cell">
-										{row.actorEmail}
-									</TableCell>
-									<TableCell className="hidden lg:table-cell">
-										{row.ip || "-"}
-									</TableCell>
-								</TableRow>
-							))}
-						</TableBody>
-					</Table>
-				</div>
+						))}
+					</TableBody>
+				</Table>
 				{audit.length === 0 ? <KukerEmpty text="Tidak ada log cocok." /> : null}
 				<KukerPagination
 					page={auditPage.page}

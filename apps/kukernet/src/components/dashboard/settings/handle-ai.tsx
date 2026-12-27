@@ -187,6 +187,7 @@ export const HandleAi = ({ aiId }: Props) => {
 			<DialogTrigger className="" asChild>
 				{aiId ? (
 					<Button
+						aria-label="Pen Box"
 						variant="ghost"
 						size="icon"
 						className="group hover:bg-blue-500/10 "

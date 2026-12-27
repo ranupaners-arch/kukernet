@@ -1,20 +1,46 @@
 "use client";
 
-import type * as React from "react";
+import * as React from "react";
 
 import { cn } from "~/lib/utils";
 
 function Table({ className, ...props }: React.ComponentProps<"table">) {
+	const ref = React.useRef<HTMLDivElement | null>(null);
+	const [scrollable, setScrollable] = React.useState(false);
+	React.useEffect(() => {
+		const el = ref.current;
+		if (!el) return;
+		const check = () => setScrollable(el.scrollWidth > el.clientWidth + 4);
+		check();
+		const observer = new ResizeObserver(check);
+		observer.observe(el);
+		if (el.firstElementChild) observer.observe(el.firstElementChild);
+		return () => observer.disconnect();
+	}, []);
 	return (
-		<div
-			data-slot="table-container"
-			className="relative w-full overflow-x-auto"
-		>
-			<table
-				data-slot="table"
-				className={cn("w-full caption-bottom text-sm", className)}
-				{...props}
-			/>
+		<div className="relative w-full min-w-0">
+			{scrollable ? (
+				<p className="pb-1 text-right text-[11px] text-muted-foreground sm:hidden">
+					Geser tabel untuk melihat kolom lain →
+				</p>
+			) : null}
+			<div
+				ref={ref}
+				data-slot="table-container"
+				className="relative w-full overflow-x-auto"
+			>
+				<table
+					data-slot="table"
+					className={cn("w-full caption-bottom text-sm", className)}
+					{...props}
+				/>
+			</div>
+			{scrollable ? (
+				<div
+					aria-hidden
+					className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-background to-transparent sm:hidden"
+				/>
+			) : null}
 		</div>
 	);
 }

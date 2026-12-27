@@ -68,6 +68,7 @@ function SheetContent({
 				{showCloseButton && (
 					<SheetPrimitive.Close data-slot="sheet-close" asChild>
 						<Button
+							aria-label="Close"
 							variant="ghost"
 							className="absolute top-3 right-3"
 							size="icon-sm"

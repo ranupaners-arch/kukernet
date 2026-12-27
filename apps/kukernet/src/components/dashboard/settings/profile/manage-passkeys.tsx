@@ -144,6 +144,7 @@ export const ManagePasskeys = () => {
 										onClick={() => handleDeletePasskey(passkey.id)}
 									>
 										<Button
+											aria-label="Hapus"
 											variant="ghost"
 											size="icon"
 											isLoading={deletingId === passkey.id}

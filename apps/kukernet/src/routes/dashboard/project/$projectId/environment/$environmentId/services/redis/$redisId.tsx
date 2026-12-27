@@ -82,7 +82,10 @@ function Redis() {
 					<div className="rounded-xl bg-background shadow-md ">
 						<CardHeader className="flex w-full min-w-0 flex-col p-4 sm:p-6 items-stretch gap-3 md:gap-1.5 md:flex-row md:justify-between md:items-center">
 							<div className="flex min-w-0 flex-1 flex-col">
-								<CardTitle className="text-xl flex min-w-0 flex-row gap-2">
+								<CardTitle
+									as="h1"
+									className="text-xl flex min-w-0 flex-row gap-2"
+								>
 									<div className="relative flex flex-row gap-4">
 										<div className="absolute -right-1  -top-2">
 											<StatusTooltip status={data?.applicationStatus} />
@@ -153,7 +156,7 @@ function Redis() {
 									navigate({ search: { tab: e } });
 								}}
 							>
-								<div className="flex flex-row items-center justify-between w-full gap-4 overflow-x-auto">
+								<div className="flex flex-row items-center justify-between w-full gap-4 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)]">
 									<TabsList
 										className={cn(
 											"md:grid md:w-fit max-md:overflow-y-scroll justify-start",

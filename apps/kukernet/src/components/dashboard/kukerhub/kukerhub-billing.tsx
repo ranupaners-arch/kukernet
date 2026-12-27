@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { toast } from "sonner";
 import {
 	KukerPagination,
@@ -16,7 +16,16 @@ import {
 } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
 import { Separator } from "~/components/ui/separator";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "~/components/ui/table";
 import { Textarea } from "~/components/ui/textarea";
+
 import { fmtDate, fmtDateOnly, fmtIdr, fmtNum } from "~/lib/kuker-format";
 import { api } from "~/utils/api";
 import {
@@ -100,55 +109,84 @@ export function TagihanSection({
 							}
 						/>
 					) : (
-						invoicePage.rows.map((x) => (
-							<div key={x.id} className="border-b py-3 last:border-0">
-								<div className="flex flex-wrap items-center justify-between gap-2">
-									<div className="min-w-0">
-										<p className="truncate text-sm font-medium">
-											{serviceLabelOf(d, x.serviceId)} ·{" "}
+						<Table>
+							<TableHeader>
+								<TableRow>
+									<TableHead>Layanan</TableHead>
+									<TableHead className="text-right">Jumlah</TableHead>
+									<TableHead className="hidden sm:table-cell">
+										Jatuh tempo
+									</TableHead>
+									<TableHead>Status</TableHead>
+									<TableHead>Aksi</TableHead>
+								</TableRow>
+							</TableHeader>
+							<TableBody>
+								{invoicePage.rows.map((x) => (
+									<TableRow key={x.id}>
+										<TableCell className="max-w-52 whitespace-normal">
+											<span className="block truncate font-medium">
+												{serviceLabelOf(d, x.serviceId)}
+											</span>
+											<span className="block truncate text-xs text-muted-foreground">
+												{x.customerEmail ?? ""}
+												{x.paymentStatus
+													? ` · QRIS ${x.paymentStatus === "pending" ? "menunggu pembayaran" : x.paymentStatus}`
+													: ""}
+											</span>
+											{x.paymentLinkUrl ? (
+												<a
+													href={x.paymentLinkUrl}
+													target="_blank"
+													rel="noreferrer"
+													className="block truncate text-xs text-primary underline"
+													title={x.paymentLinkUrl}
+												>
+													Tautan pembayaran
+												</a>
+											) : null}
+										</TableCell>
+										<TableCell className="whitespace-nowrap text-right font-medium tabular-nums">
 											{fmtIdr(x.amountRupiah)}
-										</p>
-										<p className="truncate text-xs text-muted-foreground">
-											Jatuh tempo {fmtDateOnly(x.dueDate)}
-											{x.paidAt ? ` · lunas ${fmtDateOnly(x.paidAt)}` : ""}
-											{x.notes ? ` · ${x.notes}` : ""}
-											{x.paymentStatus ? ` · QRIS ${x.paymentStatus}` : ""}
-										</p>
-										{x.paymentLinkUrl ? (
-											<a
-												href={x.paymentLinkUrl}
-												target="_blank"
-												rel="noreferrer"
-												className="block truncate text-xs text-primary underline"
-											>
-												{x.paymentLinkUrl}
-											</a>
-										) : null}
-									</div>
-									<StatusBadge status={x.status} />
-								</div>
-								{x.status !== "paid" ? (
-									<div className="mt-2 flex flex-wrap gap-2">
-										<Button
-											size="sm"
-											variant="outline"
-											disabled={invoiceStatus.isPending}
-											onClick={() =>
-												askConfirm({
-													title: "Tandai tagihan lunas?",
-													description: `${fmtIdr(x.amountRupiah)} untuk ${serviceLabelOf(d, x.serviceId)}. Layanan diperpanjang dan provisioning dijalankan.`,
-													actionLabel: "Tandai lunas",
-													onConfirm: () =>
-														invoiceStatus.mutate({ id: x.id, status: "paid" }),
-												})
-											}
-										>
-											Tandai lunas
-										</Button>
-									</div>
-								) : null}
-							</div>
-						))
+										</TableCell>
+										<TableCell className="hidden whitespace-nowrap sm:table-cell">
+											{fmtDateOnly(x.dueDate)}
+											{x.paidAt ? (
+												<span className="block text-xs text-muted-foreground">
+													lunas {fmtDateOnly(x.paidAt)}
+												</span>
+											) : null}
+										</TableCell>
+										<TableCell>
+											<StatusBadge status={x.status} />
+										</TableCell>
+										<TableCell>
+											{x.status !== "paid" ? (
+												<Button
+													size="sm"
+													variant="outline"
+													disabled={invoiceStatus.isPending}
+													onClick={() =>
+														askConfirm({
+															title: "Tandai tagihan lunas?",
+															description: `${fmtIdr(x.amountRupiah)} untuk ${serviceLabelOf(d, x.serviceId)}. Layanan diperpanjang dan provisioning dijalankan.`,
+															actionLabel: "Tandai lunas",
+															onConfirm: () =>
+																invoiceStatus.mutate({
+																	id: x.id,
+																	status: "paid",
+																}),
+														})
+													}
+												>
+													Tandai lunas
+												</Button>
+											) : null}
+										</TableCell>
+									</TableRow>
+								))}
+							</TableBody>
+						</Table>
 					)}
 					<KukerPagination
 						page={invoicePage.page}
@@ -202,9 +240,28 @@ export function TagihanSection({
 								required
 								min={1}
 								max={24}
-								defaultValue={1}
+								value={months}
+								onChange={(e) =>
+									setMonths(
+										Math.max(1, Math.min(24, Number(e.target.value) || 1)),
+									)
+								}
+								onInvalid={(e) =>
+									e.currentTarget.setCustomValidity(
+										"Isi jumlah bulan 1 sampai 24.",
+									)
+								}
+								onInput={(e) => e.currentTarget.setCustomValidity("")}
 							/>
 						</Field>
+						{selectedPlan ? (
+							<p className="text-sm text-muted-foreground">
+								Total: {fmtIdr(selectedPlan.priceRupiah)} x {months} bulan ={" "}
+								<span className="font-medium text-foreground">
+									{fmtIdr(selectedPlan.priceRupiah * months)}
+								</span>
+							</p>
+						) : null}
 						<Button
 							type="submit"
 							disabled={invoiceCreate.isPending || d.services.length === 0}
@@ -275,97 +332,172 @@ export function SupportSection({
 						}
 					/>
 				) : (
-					ticketPage.rows.map((t) => (
-						<div key={t.id} className="border-b py-3 last:border-0">
-							<div className="flex flex-wrap items-center justify-between gap-2">
-								<div className="min-w-0">
-									<p className="truncate text-sm font-medium" title={t.subject}>
-										{t.subject}
-									</p>
-									<p className="truncate text-xs text-muted-foreground">
-										{customerNameOf(d, t.customerId)} ·{" "}
-										{fmtDateOnly(t.createdAt)}
-										{t.body ? ` · ${t.body}` : ""}
-									</p>
-								</div>
-								<StatusBadge status={t.status} />
-							</div>
-							<div className="mt-2 flex flex-wrap gap-2">
-								<Button
-									size="sm"
-									variant="outline"
-									onClick={() => setReplying(replying === t.id ? null : t.id)}
-								>
-									Balas
-								</Button>
-								{(["open", "answered", "closed"] as const).map((st) => (
-									<Button
-										key={st}
-										size="sm"
-										variant={t.status === st ? "secondary" : "outline"}
-										aria-pressed={t.status === st}
-										disabled={ticketStatus.isPending}
-										onClick={() => {
-											if (t.status === st) return;
-											const label =
-												st === "open"
-													? "Terbuka"
-													: st === "answered"
-														? "Dijawab"
-														: "Selesai";
-											askConfirm({
-												title: `Ubah status tiket menjadi ${label}?`,
-												description: t.subject,
-												actionLabel: `Jadikan ${label}`,
-												destructive: st === "closed",
-												onConfirm: () =>
-													ticketStatus.mutateAsync({ id: t.id, status: st }),
-											});
-										}}
-									>
-										{st === "open"
-											? "Terbuka"
-											: st === "answered"
-												? "Dijawab"
-												: "Selesai"}
-									</Button>
-								))}
-							</div>
-							{replying === t.id ? (
-								<form
-									className="mt-3 flex flex-col gap-2"
-									onSubmit={(e) => {
-										e.preventDefault();
-										const body = String(
-											new FormData(e.currentTarget).get("body") ?? "",
-										).trim();
-										if (!body) return;
-										ticketReply.mutate(
-											{ id: t.id, body, status: "answered" },
-											{ onSuccess: () => setReplying(null) },
-										);
-									}}
-								>
-									<Textarea
-										name="body"
-										required
-										rows={3}
-										placeholder="Balasan untuk pelanggan"
-										aria-label={`Balasan tiket ${t.subject}`}
-									/>
-									<div>
-										<Button
-											type="submit"
-											size="sm"
-											disabled={ticketReply.isPending}
-										>
-											Kirim balasan
-										</Button>
-									</div>
-								</form>
-							) : null}
-						</div>
-					))
+					<Table>
+						<TableHeader>
+							<TableRow>
+								<TableHead>Subjek</TableHead>
+								<TableHead className="hidden md:table-cell">
+									Pelanggan
+								</TableHead>
+								<TableHead className="hidden sm:table-cell">Dibuat</TableHead>
+								<TableHead>Status</TableHead>
+								<TableHead>Aksi</TableHead>
+							</TableRow>
+						</TableHeader>
+						<TableBody>
+							{ticketPage.rows.map((t) => (
+								<Fragment key={t.id}>
+									<TableRow>
+										<TableCell className="max-w-64 whitespace-normal">
+											<span
+												className="block truncate font-medium"
+												title={t.subject}
+											>
+												{t.subject}
+											</span>
+											<span className="block truncate text-xs text-muted-foreground md:hidden">
+												{customerNameOf(d, t.customerId)}
+											</span>
+										</TableCell>
+										<TableCell className="hidden max-w-44 truncate md:table-cell">
+											{customerNameOf(d, t.customerId)}
+										</TableCell>
+										<TableCell className="hidden whitespace-nowrap sm:table-cell">
+											{fmtDateOnly(t.createdAt)}
+										</TableCell>
+										<TableCell>
+											<StatusBadge status={t.status} />
+										</TableCell>
+										<TableCell>
+											<Button
+												size="sm"
+												variant="outline"
+												aria-expanded={replying === t.id}
+												onClick={() =>
+													setReplying(replying === t.id ? null : t.id)
+												}
+											>
+												{replying === t.id ? "Tutup" : "Lihat & balas"}
+											</Button>
+										</TableCell>
+									</TableRow>
+									{replying === t.id ? (
+										<TableRow key={`${t.id}-detail`}>
+											<TableCell
+												colSpan={5}
+												className="whitespace-normal bg-muted/30"
+											>
+												<div className="flex flex-col gap-3 py-1">
+													<ol
+														className="flex flex-col gap-2"
+														aria-label="Riwayat percakapan tiket"
+													>
+														{(t.messages ?? []).length === 0 ? (
+															<li className="text-sm text-muted-foreground">
+																{t.body || "Belum ada pesan."}
+															</li>
+														) : (
+															t.messages.map((m) => (
+																<li
+																	key={m.id}
+																	className={`max-w-[85%] rounded-lg border p-3 text-sm ${m.author === "admin" ? "self-end bg-primary/5" : "self-start bg-background"}`}
+																>
+																	<p className="mb-1 text-xs font-medium text-muted-foreground">
+																		{m.author === "admin"
+																			? "Tim KukerHub"
+																			: customerNameOf(d, t.customerId)}{" "}
+																		· {fmtDate(m.createdAt)}
+																	</p>
+																	<p className="whitespace-pre-wrap break-words">
+																		{m.body}
+																	</p>
+																</li>
+															))
+														)}
+													</ol>
+													<div className="mt-2 flex flex-wrap gap-2">
+														{(["open", "answered", "closed"] as const).map(
+															(st) => (
+																<Button
+																	key={st}
+																	size="sm"
+																	variant={
+																		t.status === st ? "secondary" : "outline"
+																	}
+																	aria-pressed={t.status === st}
+																	disabled={ticketStatus.isPending}
+																	onClick={() => {
+																		if (t.status === st) return;
+																		const label =
+																			st === "open"
+																				? "Terbuka"
+																				: st === "answered"
+																					? "Dijawab"
+																					: "Selesai";
+																		askConfirm({
+																			title: `Ubah status tiket menjadi ${label}?`,
+																			description: t.subject,
+																			actionLabel: `Jadikan ${label}`,
+																			destructive: st === "closed",
+																			onConfirm: () =>
+																				ticketStatus.mutateAsync({
+																					id: t.id,
+																					status: st,
+																				}),
+																		});
+																	}}
+																>
+																	{st === "open"
+																		? "Terbuka"
+																		: st === "answered"
+																			? "Dijawab"
+																			: "Selesai"}
+																</Button>
+															),
+														)}
+													</div>
+													{replying === t.id ? (
+														<form
+															className="mt-3 flex flex-col gap-2"
+															onSubmit={(e) => {
+																e.preventDefault();
+																const body = String(
+																	new FormData(e.currentTarget).get("body") ??
+																		"",
+																).trim();
+																if (!body) return;
+																ticketReply.mutate(
+																	{ id: t.id, body, status: "answered" },
+																	{ onSuccess: () => setReplying(null) },
+																);
+															}}
+														>
+															<Textarea
+																name="body"
+																required
+																rows={3}
+																placeholder="Balasan untuk pelanggan"
+																aria-label={`Balasan tiket ${t.subject}`}
+															/>
+															<div>
+																<Button
+																	type="submit"
+																	size="sm"
+																	disabled={ticketReply.isPending}
+																>
+																	Kirim balasan
+																</Button>
+															</div>
+														</form>
+													) : null}
+												</div>
+											</TableCell>
+										</TableRow>
+									) : null}
+								</Fragment>
+							))}
+						</TableBody>
+					</Table>
 				)}
 				<KukerPagination
 					page={ticketPage.page}

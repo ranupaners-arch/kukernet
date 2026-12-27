@@ -150,7 +150,12 @@ export const UpdateServer = ({
 						</div>
 					)}
 					<DialogClose asChild>
-						<Button variant="ghost" size="icon-sm" className="shrink-0">
+						<Button
+							aria-label="Close"
+							variant="ghost"
+							size="icon-sm"
+							className="shrink-0"
+						>
 							<X />
 							<span className="sr-only">Close</span>
 						</Button>

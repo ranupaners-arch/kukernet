@@ -19,7 +19,9 @@ export const ShowInternalMysqlCredentials = ({ mysqlId }: Props) => {
 			<div className="flex w-full flex-col gap-5 ">
 				<Card className="bg-background">
 					<CardHeader>
-						<CardTitle className="text-xl">Internal Credentials</CardTitle>
+						<CardTitle as="h1" className="text-xl">
+							Internal Credentials
+						</CardTitle>
 					</CardHeader>
 					<CardContent className="flex w-full flex-row gap-4">
 						<div className="grid w-full md:grid-cols-2 gap-4 md:gap-8">

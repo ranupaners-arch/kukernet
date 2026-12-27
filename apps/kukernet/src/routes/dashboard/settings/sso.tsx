@@ -40,7 +40,7 @@ function Page() {
 				<Card className="h-full bg-sidebar p-1.5 sm:p-2.5 rounded-xl mx-auto w-full">
 					<div className="rounded-xl bg-background shadow-md">
 						<CardHeader>
-							<CardTitle className="text-xl">
+							<CardTitle as="h1" className="text-xl">
 								Self-hosted Restrictions
 							</CardTitle>
 							<CardDescription>

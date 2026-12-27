@@ -6,9 +6,9 @@ import {
 	findAllDeploymentsByComposeId,
 	findAllDeploymentsByServerId,
 	findAllDeploymentsCentralized,
-	findDeploymentHomeSummary,
 	findBackupById,
 	findDeploymentById,
+	findDeploymentHomeSummary,
 	findDeploymentOwnerById,
 	findPreviewDeploymentById,
 	findScheduleById,
@@ -72,7 +72,11 @@ export const deploymentRouter = createTRPCRouter({
 			return await findAllDeploymentsByServerId(input.serverId);
 		}),
 	allCentralized: withPermission("deployment", "read")
-		.input(z.object({ limit: z.number().int().min(1).max(500).optional() }).optional())
+		.input(
+			z
+				.object({ limit: z.number().int().min(1).max(500).optional() })
+				.optional(),
+		)
 		.query(async ({ ctx, input }) => {
 			const orgId = ctx.session.activeOrganizationId;
 			const accessedServices =
@@ -82,9 +86,12 @@ export const deploymentRouter = createTRPCRouter({
 			if (accessedServices !== null && accessedServices.length === 0) {
 				return [];
 			}
-			return findAllDeploymentsCentralized(orgId, accessedServices, input?.limit);
-		},
-	),
+			return findAllDeploymentsCentralized(
+				orgId,
+				accessedServices,
+				input?.limit,
+			);
+		}),
 
 	homeSummary: withPermission("deployment", "read").query(async ({ ctx }) => {
 		const orgId = ctx.session.activeOrganizationId;

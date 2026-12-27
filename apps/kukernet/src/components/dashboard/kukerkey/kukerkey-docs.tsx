@@ -107,35 +107,31 @@ export function DokumentasiSection() {
 			</DocCard>
 
 			<DocCard id="dok-endpoint" title="Endpoint">
-				<div className="min-w-0 overflow-x-auto">
-					<Table>
-						<TableHeader>
-							<TableRow>
-								<TableHead>Metode</TableHead>
-								<TableHead>Path</TableHead>
-								<TableHead>Fungsi</TableHead>
+				<Table>
+					<TableHeader>
+						<TableRow>
+							<TableHead>Metode</TableHead>
+							<TableHead>Path</TableHead>
+							<TableHead>Fungsi</TableHead>
+						</TableRow>
+					</TableHeader>
+					<TableBody>
+						{ENDPOINTS.map(([method, path, desc]) => (
+							<TableRow key={path}>
+								<TableCell>
+									<Badge
+										variant={method === "GET" ? "blue" : "green"}
+										className="h-auto min-h-5 px-2 py-0.5"
+									>
+										{method}
+									</Badge>
+								</TableCell>
+								<TableCell className="break-all font-medium">{path}</TableCell>
+								<TableCell className="min-w-40">{desc}</TableCell>
 							</TableRow>
-						</TableHeader>
-						<TableBody>
-							{ENDPOINTS.map(([method, path, desc]) => (
-								<TableRow key={path}>
-									<TableCell>
-										<Badge
-											variant={method === "GET" ? "blue" : "green"}
-											className="h-auto min-h-5 px-2 py-0.5"
-										>
-											{method}
-										</Badge>
-									</TableCell>
-									<TableCell className="break-all font-medium">
-										{path}
-									</TableCell>
-									<TableCell className="min-w-40">{desc}</TableCell>
-								</TableRow>
-							))}
-						</TableBody>
-					</Table>
-				</div>
+						))}
+					</TableBody>
+				</Table>
 			</DocCard>
 
 			<DocCard id="dok-curl" title="Contoh curl">
@@ -199,28 +195,26 @@ export function DokumentasiSection() {
 			</DocCard>
 
 			<DocCard id="dok-error" title="Error">
-				<div className="min-w-0 overflow-x-auto">
-					<Table>
-						<TableHeader>
-							<TableRow>
-								<TableHead>Kode</TableHead>
-								<TableHead>Arti</TableHead>
+				<Table>
+					<TableHeader>
+						<TableRow>
+							<TableHead>Kode</TableHead>
+							<TableHead>Arti</TableHead>
+						</TableRow>
+					</TableHeader>
+					<TableBody>
+						{ERRORS.map(([code, desc]) => (
+							<TableRow key={code}>
+								<TableCell>
+									<Badge variant="red" className="h-auto min-h-5 px-2 py-0.5">
+										{code}
+									</Badge>
+								</TableCell>
+								<TableCell>{desc}</TableCell>
 							</TableRow>
-						</TableHeader>
-						<TableBody>
-							{ERRORS.map(([code, desc]) => (
-								<TableRow key={code}>
-									<TableCell>
-										<Badge variant="red" className="h-auto min-h-5 px-2 py-0.5">
-											{code}
-										</Badge>
-									</TableCell>
-									<TableCell>{desc}</TableCell>
-								</TableRow>
-							))}
-						</TableBody>
-					</Table>
-				</div>
+						))}
+					</TableBody>
+				</Table>
 			</DocCard>
 		</div>
 	);
@@ -265,7 +259,7 @@ const INTEGRATIONS: Integration[] = [
 			"Isi base URL format OpenAI dan API key",
 			"Jadikan provider itu bawaan",
 		],
-		config: `model_provider = "kukerkey"\n\n[model_providers.kukerkey]\nname = "KukerKey"\nbase_url = "${OPENAI_BASE}"\nenv_key = "KUKERKEY_API_KEY"`,
+		config: `model_provider = "kukerkey"\n\n[model_providers.kukerkey]\nname = "KukerKey"\nbase_url = "${OPENAI_BASE}"\nenv_key = "KUKERKEY_API_KEY"\nwire_api = "responses"`,
 	},
 	{
 		name: "Cursor",
@@ -330,9 +324,9 @@ const INTEGRATIONS: Integration[] = [
 		name: "Windsurf",
 		kind: "Coding agent",
 		steps: [
-			"Buka pengaturan model kustom",
-			"Tambah endpoint format OpenAI",
-			"Isi base URL, API key, dan model ID",
+			"Buka Windsurf Settings, Cascade, Model Provider",
+			"Tambah provider OpenAI Compatible",
+			"Isi base URL, API key, dan model ID persis dari katalog",
 		],
 		config: openAiConfig(),
 	},
@@ -340,20 +334,21 @@ const INTEGRATIONS: Integration[] = [
 		name: "Zed",
 		kind: "Coding agent",
 		steps: [
-			"Buka pengaturan Assistant",
-			"Tambah provider OpenAI kustom",
-			"Isi api_url dan API key KukerKey",
+			"Buka Agent Settings, LLM Providers, Add Provider (OpenAI-compatible)",
+			"Isi api_url dan daftarkan model di available_models",
+			"Kunci dimasukkan di UI provider Zed atau env KUKERKEY_API_KEY, bukan di settings.json",
 		],
-		config: `{\n  "language_models": {\n    "openai": {\n      "api_url": "${OPENAI_BASE}"\n    }\n  }\n}`,
+		config: `{\n  "language_models": {\n    "openai_compatible": {\n      "kukerkey": {\n        "api_url": "${OPENAI_BASE}",\n        "available_models": [\n          { "name": "<MODEL_ID>", "display_name": "KukerKey", "max_tokens": 128000 }\n        ]\n      }\n    }\n  }\n}`,
 	},
 	{
 		name: "Gemini CLI",
 		kind: "Coding agent",
 		steps: [
-			"Endpoint OpenAI ke KukerKey (bila CLI mendukung provider kustom)",
-			"Isi API key KukerKey dan model ID",
+			"Gemini CLI memakai format Gemini, bukan OpenAI: base URL root tanpa /v1",
+			"Pilih Use Gemini API Key di menu /auth, bukan login Google",
+			"Hanya model Gemini di katalog yang bisa dipakai di CLI ini",
 		],
-		config: openAiConfig(),
+		config: `export GOOGLE_GEMINI_BASE_URL=${ANTHROPIC_BASE}\nexport GEMINI_API_KEY=<API_KEY>\ngemini -m <MODEL_GEMINI_ID>`,
 	},
 	{
 		name: "Open WebUI",
@@ -452,8 +447,8 @@ export function IntegrasiSection() {
 				</p>
 			</div>
 			<p className="text-sm text-muted-foreground">
-				Langkah berikut pola umum format OpenAI/Anthropic. Nama menu tiap alat
-				bisa berubah mengikuti versi alatnya.
+				Langkah dicek ulang per alat (28 Des 2026): format OpenAI, Anthropic,
+				atau Gemini sesuai alatnya. Nama menu bisa berubah mengikuti versi.
 			</p>
 			<div className="grid min-w-0 gap-4 xl:grid-cols-2">
 				{items.map((item) => (

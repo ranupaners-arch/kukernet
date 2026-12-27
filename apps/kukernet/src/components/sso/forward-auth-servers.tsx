@@ -148,7 +148,11 @@ function ServerRow({
 							description="Domains on this server protected with SSO will stop requiring authentication until re-enabled. Continue?"
 							onClick={remove}
 						>
-							<Button variant="ghost" size="sm" isLoading={removeProxy.isPending}>
+							<Button
+								variant="ghost"
+								size="sm"
+								isLoading={removeProxy.isPending}
+							>
 								Remove
 							</Button>
 						</DialogAction>
@@ -173,6 +177,7 @@ function ServerRow({
 							/>
 						)}
 						<Button
+							aria-label="Generate sslip.io domain"
 							type="button"
 							variant="secondary"
 							size="icon"
@@ -206,7 +211,9 @@ function ServerRow({
 							<SelectValue />
 						</SelectTrigger>
 						<SelectContent>
-							<SelectItem value="none">None (TLS terminated upstream)</SelectItem>
+							<SelectItem value="none">
+								None (TLS terminated upstream)
+							</SelectItem>
 							<SelectItem value="letsencrypt">Let's Encrypt</SelectItem>
 							<SelectItem value="custom">Custom resolver</SelectItem>
 						</SelectContent>
@@ -225,8 +232,18 @@ function ServerRow({
 				<div className="grid gap-1.5">
 					<Label>Callback URL (register once in your identity provider)</Label>
 					<div className="flex gap-2">
-						<Input readOnly className="font-mono text-xs" value={entry.callbackUrl} />
-						<Button type="button" variant="outline" size="icon" onClick={copyCallback}>
+						<Input
+							readOnly
+							className="font-mono text-xs"
+							value={entry.callbackUrl}
+						/>
+						<Button
+							aria-label="Salin"
+							type="button"
+							variant="outline"
+							size="icon"
+							onClick={copyCallback}
+						>
 							<Copy className="size-4" />
 						</Button>
 					</div>
@@ -316,7 +333,11 @@ function DeployDialog({
 					</Select>
 				</div>
 				<DialogFooter>
-					<Button isLoading={deploy.isPending} disabled={!providerId} onClick={run}>
+					<Button
+						isLoading={deploy.isPending}
+						disabled={!providerId}
+						onClick={run}
+					>
 						Deploy
 					</Button>
 				</DialogFooter>
@@ -338,7 +359,7 @@ export const ForwardAuthServers = () => {
 	return (
 		<Card className="bg-transparent">
 			<CardHeader>
-				<CardTitle className="flex items-center gap-2 text-xl">
+				<CardTitle as="h1" className="flex items-center gap-2 text-xl">
 					<ShieldCheck className="size-5" />
 					Application Authentication
 				</CardTitle>

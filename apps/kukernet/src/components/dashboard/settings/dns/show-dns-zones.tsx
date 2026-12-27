@@ -57,14 +57,19 @@ export const ShowDnsZones = ({ dnsProviderId }: Props) => {
 				<div className="rounded-xl bg-background shadow-md">
 					<div className="flex flex-wrap items-center justify-between gap-4 p-4 sm:p-6">
 						<div className="flex flex-1 flex-row items-center gap-3">
-							<Button variant="ghost" size="icon" asChild>
+							<Button
+								aria-label="Back to DNS providers"
+								variant="ghost"
+								size="icon"
+								asChild
+							>
 								<Link to="/dashboard/settings/dns">
 									<ArrowLeft className="size-4" />
 									<span className="sr-only">Back to DNS providers</span>
 								</Link>
 							</Button>
 							<CardHeader className="flex-1 p-0">
-								<CardTitle className="text-xl">
+								<CardTitle as="h1" className="text-xl">
 									{provider?.name ?? "Domains"}
 								</CardTitle>
 								<CardDescription>

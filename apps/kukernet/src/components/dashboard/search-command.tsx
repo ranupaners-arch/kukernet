@@ -52,7 +52,11 @@ const extractAllServicesFromProject = (project: any): SearchServices[] => {
 	return allServices;
 };
 
-export const SearchCommand = ({ initialOpen = false }: { initialOpen?: boolean }) => {
+export const SearchCommand = ({
+	initialOpen = false,
+}: {
+	initialOpen?: boolean;
+}) => {
 	const navigate = useNavigate();
 	const [open, setOpen] = React.useState(initialOpen);
 	const [search, setSearch] = React.useState("");
@@ -72,8 +76,13 @@ export const SearchCommand = ({ initialOpen = false }: { initialOpen?: boolean }
 			}
 		};
 
+		const openSearch = () => setOpen(true);
 		document.addEventListener("keydown", down);
-		return () => document.removeEventListener("keydown", down);
+		window.addEventListener("kukernet:open-search", openSearch);
+		return () => {
+			document.removeEventListener("keydown", down);
+			window.removeEventListener("kukernet:open-search", openSearch);
+		};
 	}, []);
 
 	return (

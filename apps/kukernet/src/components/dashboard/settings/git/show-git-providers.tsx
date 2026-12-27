@@ -60,7 +60,7 @@ export const ShowGitProviders = () => {
 			<Card className="h-full bg-sidebar p-1.5 sm:p-2.5 rounded-xl max-w-5xl mx-auto">
 				<div className="rounded-xl bg-background shadow-md ">
 					<CardHeader className="">
-						<CardTitle className="text-xl flex flex-row gap-2">
+						<CardTitle as="h1" className="text-xl flex flex-row gap-2">
 							<GitBranch className="size-6 text-muted-foreground self-center" />
 							Git Providers
 						</CardTitle>
@@ -359,6 +359,7 @@ export const ShowGitProviders = () => {
 																			}}
 																		>
 																			<Button
+																				aria-label="Hapus"
 																				variant="ghost"
 																				size="icon"
 																				className="group hover:bg-red-500/10"

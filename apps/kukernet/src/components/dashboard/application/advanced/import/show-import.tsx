@@ -147,7 +147,9 @@ export const ShowImport = ({ composeId }: Props) => {
 		<>
 			<Card className="bg-background">
 				<CardHeader>
-					<CardTitle className="text-xl">Import</CardTitle>
+					<CardTitle as="h1" className="text-xl">
+						Import
+					</CardTitle>
 					<CardDescription>Import your Template configuration</CardDescription>
 				</CardHeader>
 				<CardContent className="flex flex-col gap-4">
