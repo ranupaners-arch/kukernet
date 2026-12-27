@@ -83,7 +83,7 @@ const ACTION_TONE: Partial<
 };
 
 const formatDate = (value: Date | string) =>
-	new Date(value).toLocaleString(undefined, {
+	new Date(value).toLocaleString("id-ID", {
 		dateStyle: "medium",
 		timeStyle: "medium",
 	});
