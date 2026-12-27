@@ -134,6 +134,8 @@ const parseAdapterModels = (data: unknown) =>
 		markupPercent: numOrNull(row.markup_percent),
 		costInputIdr: numOrNull(row.cost_input_idr_per_million),
 		costOutputIdr: numOrNull(row.cost_output_idr_per_million),
+		costCacheIdr: numOrNull(row.cost_cache_idr_per_million),
+		sellCacheIdr: numOrNull(row.sell_cache_idr_per_million),
 		inputPriceIdr: num(row.sell_input_idr_per_million),
 		outputPriceIdr: num(row.sell_output_idr_per_million),
 		upstreamSellInputIdr: numOrNull(row.upstream_sell_input_idr_per_million),
@@ -816,6 +818,7 @@ export const kukerkeyRouter = createTRPCRouter({
 				markupPercent: z.number().min(0).max(1000).optional(),
 				promptPriceIdrPerMillion: z.number().min(0).optional(),
 				completionPriceIdrPerMillion: z.number().min(0).optional(),
+				cachePriceIdrPerMillion: z.number().min(0).optional(),
 				clearPrices: z.boolean().optional(),
 			}),
 		)
@@ -829,6 +832,7 @@ export const kukerkeyRouter = createTRPCRouter({
 					markup_percent: input.markupPercent,
 					prompt_price_idr_per_million: input.promptPriceIdrPerMillion,
 					completion_price_idr_per_million: input.completionPriceIdrPerMillion,
+					cache_read_price_idr_per_million: input.cachePriceIdrPerMillion,
 					clear_prices: input.clearPrices,
 				},
 				{
@@ -839,6 +843,34 @@ export const kukerkeyRouter = createTRPCRouter({
 					metadata: {
 						active: input.active,
 						markupPercent: input.markupPercent,
+					},
+				},
+			),
+		),
+
+	// Markup massal ala SumoRouter: harga jual = modal + percent untuk
+	// semua model bermodal diketahui; onlyUnpriced hanya yang belum ada harga.
+	modelMarkup: ownerProcedure
+		.input(
+			z.object({
+				percent: z.number().min(-100).max(10000),
+				onlyUnpriced: z.boolean().optional(),
+			}),
+		)
+		.mutation(async ({ input, ctx }) =>
+			adapterMutation(
+				ctx,
+				"POST",
+				"/api/admin/models/markup",
+				{ percent: input.percent, only_unpriced: input.onlyUnpriced ?? false },
+				{
+					action: "update",
+					resourceType: "ai",
+					resourceId: "kukerkey-models",
+					resourceName: "kukerkey-model-markup",
+					metadata: {
+						percent: input.percent,
+						onlyUnpriced: input.onlyUnpriced ?? false,
 					},
 				},
 			),

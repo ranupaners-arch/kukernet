@@ -44,7 +44,9 @@ import { api } from "~/utils/api";
 import { KukerKeyTrafficChart } from "./kuker-charts";
 import {
 	isAdapter,
-	ModelActions,
+	ModelActiveSwitch,
+	ModelEditButton,
+	ModelToolbar,
 	PaymentActions,
 	UserActions,
 } from "./kukerkey-actions";
@@ -274,7 +276,9 @@ export function Ringkasan({ data }: { data: Dashboard }) {
 						<CardTitle>Model aktif</CardTitle>
 					</CardHeader>
 					<CardContent>
-						<p className="text-3xl font-semibold tracking-tight">{fmtNum(models.length)}</p>
+						<p className="text-3xl font-semibold tracking-tight">
+							{fmtNum(models.length)}
+						</p>
 					</CardContent>
 				</Card>
 				<Card>
@@ -385,9 +389,38 @@ export function UserSection({ data }: { data: Dashboard }) {
 	);
 }
 
+function PriceLines({
+	input,
+	output,
+	cache,
+}: {
+	input: number | null;
+	output: number | null;
+	cache: number | null;
+}) {
+	const line = (label: string, value: number | null) =>
+		value == null ? null : (
+			<span key={label} className="block whitespace-nowrap">
+				<span className="text-xs text-muted-foreground">{label} </span>
+				{fmtIdr(value)}
+			</span>
+		);
+	const lines = [
+		line("in", input),
+		line("out", output),
+		line("cache", cache),
+	].filter(Boolean);
+	return lines.length ? (
+		<>{lines}</>
+	) : (
+		<span className="text-muted-foreground">-</span>
+	);
+}
+
 export function ModelHargaSection({ data }: { data: Dashboard }) {
 	const [query, setQuery] = useState("");
-	const models = [...(data.models ?? [])]
+	const allModels = data.models ?? [];
+	const models = [...allModels]
 		.sort((a, b) => a.inputPriceIdr - b.inputPriceIdr)
 		.filter((model) => {
 			const q = query.trim().toLowerCase();
@@ -397,18 +430,22 @@ export function ModelHargaSection({ data }: { data: Dashboard }) {
 				model.providers.join(", ").toLowerCase().includes(q)
 			);
 		});
+	const adapter = isAdapter(data);
 	return (
 		<div className="flex flex-col gap-4">
 			<PartError message={data.errors.models} />
 			<Card>
-				<CardHeader>
-					<CardTitle>Model</CardTitle>
-					<Input
-						className="mt-2 max-w-sm"
-						placeholder="Cari model atau provider"
-						value={query}
-						onChange={(e) => setQuery(e.target.value)}
-					/>
+				<CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+					<div className="min-w-0">
+						<CardTitle>Kelola Model</CardTitle>
+						<Input
+							className="mt-2 w-full max-w-sm"
+							placeholder="Cari model atau provider"
+							value={query}
+							onChange={(e) => setQuery(e.target.value)}
+						/>
+					</div>
+					<ModelToolbar models={allModels} enabled={adapter} />
 				</CardHeader>
 				<CardContent className="p-0">
 					<div className="overflow-x-auto">
@@ -416,79 +453,81 @@ export function ModelHargaSection({ data }: { data: Dashboard }) {
 							<TableHeader>
 								<TableRow>
 									<TableHead>Model</TableHead>
-									<TableHead className="hidden md:table-cell">
-										Provider
-									</TableHead>
-									<TableHead className="hidden sm:table-cell">Label</TableHead>
-									<TableHead className="hidden text-right lg:table-cell">
-										Modal input / 1M
-									</TableHead>
-									<TableHead className="text-right">Jual input / 1M</TableHead>
-									<TableHead className="hidden text-right sm:table-cell">
-										Jual output / 1M
-									</TableHead>
-									{isAdapter(data) && <TableHead>Aksi</TableHead>}
+									<TableHead className="text-right">Modal / 1M</TableHead>
+									<TableHead className="text-right">Jual / 1M</TableHead>
+									<TableHead className="text-right">Margin</TableHead>
+									<TableHead>Aktif</TableHead>
+									{adapter && <TableHead aria-label="Edit" />}
 								</TableRow>
 							</TableHeader>
 							<TableBody>
-								{models.map((model) => (
-									<TableRow key={model.slug}>
-										<TableCell className="max-w-36 break-all font-medium sm:max-w-56">
-											{model.slug}
-											<span className="mt-1 flex flex-wrap gap-1 sm:hidden">
-												{model.isFree && (
-													<Badge variant="secondary">Gratis</Badge>
-												)}
-												{model.uncensored && (
-													<Badge variant="secondary">Uncensored</Badge>
-												)}
-												{model.zdr && <Badge variant="outline">ZDR</Badge>}
-											</span>
-										</TableCell>
-										<TableCell className="hidden max-w-44 break-words md:table-cell">
-											{model.providers.join(", ") || "Provider tidak tercatat"}
-										</TableCell>
-										<TableCell className="hidden sm:table-cell">
-											<span className="flex flex-wrap gap-1">
-												<Badge variant={model.servable ? "default" : "outline"}>
-													{!model.active
-														? "Nonaktif"
-														: model.servable
-															? "Bisa dipakai"
-															: "Modal belum diketahui"}
-												</Badge>
-												{model.isFree && (
-													<Badge variant="secondary">Gratis</Badge>
-												)}
-												{model.uncensored && (
-													<Badge variant="secondary">Uncensored</Badge>
-												)}
-												{model.zdr && <Badge variant="outline">ZDR</Badge>}
-											</span>
-										</TableCell>
-										<TableCell className="hidden whitespace-nowrap text-right lg:table-cell">
-											{model.costInputIdr != null
-												? fmtIdr(model.costInputIdr)
-												: "Belum diketahui"}
-										</TableCell>
-										<TableCell className="whitespace-nowrap text-right">
-											{fmtIdr(model.inputPriceIdr)}
-											{model.markupPercent != null && (
-												<span className="block text-xs font-normal text-muted-foreground">
-													markup {model.markupPercent}%
+								{models.map((model) => {
+									const margin =
+										model.costInputIdr != null && model.costInputIdr > 0
+											? Math.round(
+													(model.inputPriceIdr / model.costInputIdr - 1) * 100,
+												)
+											: null;
+									return (
+										<TableRow key={model.slug}>
+											<TableCell className="max-w-28 align-top sm:max-w-56">
+												<span className="block break-all font-medium">
+													{model.slug}
 												</span>
-											)}
-										</TableCell>
-										<TableCell className="whitespace-nowrap text-right">
-											{fmtIdr(model.outputPriceIdr)}
-										</TableCell>
-										{isAdapter(data) && (
-											<TableCell>
-												<ModelActions model={model} enabled={isAdapter(data)} />
+												<span className="mt-0.5 block break-words text-xs text-muted-foreground">
+													{model.providers.join(", ") ||
+														"Provider tidak tercatat"}
+												</span>
+												<span className="mt-1 flex flex-wrap gap-1">
+													{model.isFree && (
+														<Badge variant="secondary">Gratis</Badge>
+													)}
+													{model.uncensored && (
+														<Badge variant="secondary">Uncensored</Badge>
+													)}
+													{model.zdr && <Badge variant="outline">ZDR</Badge>}
+													{!model.active && (
+														<Badge variant="outline">Nonaktif</Badge>
+													)}
+													{model.active && !model.servable && !model.isFree && (
+														<Badge variant="outline">
+															Modal belum diketahui
+														</Badge>
+													)}
+												</span>
 											</TableCell>
-										)}
-									</TableRow>
-								))}
+											<TableCell className="align-top text-right tabular-nums">
+												<PriceLines
+													input={model.costInputIdr}
+													output={model.costOutputIdr}
+													cache={model.costCacheIdr}
+												/>
+											</TableCell>
+											<TableCell className="align-top text-right tabular-nums">
+												<PriceLines
+													input={model.inputPriceIdr}
+													output={model.outputPriceIdr}
+													cache={model.sellCacheIdr}
+												/>
+											</TableCell>
+											<TableCell className="whitespace-nowrap align-top text-right tabular-nums">
+												{model.isFree
+													? "Gratis"
+													: margin == null
+														? "-"
+														: `${margin > 0 ? "+" : ""}${margin}%`}
+											</TableCell>
+											<TableCell className="align-top">
+												<ModelActiveSwitch model={model} enabled={adapter} />
+											</TableCell>
+											{adapter && (
+												<TableCell className="align-top">
+													<ModelEditButton model={model} enabled={adapter} />
+												</TableCell>
+											)}
+										</TableRow>
+									);
+								})}
 							</TableBody>
 						</Table>
 					</div>

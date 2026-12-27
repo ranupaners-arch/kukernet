@@ -1,5 +1,12 @@
 import type { inferRouterOutputs } from "@trpc/server";
-import { Activity, Network, Server, TriangleAlert } from "lucide-react";
+import {
+	Activity,
+	Network,
+	Pencil,
+	RefreshCw,
+	Server,
+	TriangleAlert,
+} from "lucide-react";
 import { useState } from "react";
 import type { AppRouter } from "@/server/api/root";
 import {
@@ -22,6 +29,7 @@ import {
 	CardHeader,
 	CardTitle,
 } from "~/components/ui/card";
+import { Checkbox } from "~/components/ui/checkbox";
 import {
 	Dialog,
 	DialogContent,
@@ -302,9 +310,176 @@ export function UserActions({
 	);
 }
 
-// ---------- Model: aktif + markup ----------
+// ---------- Model: markup massal, edit harga, aktif (pola SumoRouter) ----------
 
-export function ModelActions({
+const marginPercent = (sell: number, cost: number | null) =>
+	cost == null || cost === 0 ? null : Math.round((sell / cost - 1) * 100);
+
+const marginText = (sell: number, cost: number | null) => {
+	const margin = marginPercent(sell, cost);
+	return margin == null ? null : `${margin > 0 ? "+" : ""}${margin}%`;
+};
+
+export function ModelToolbar({
+	models,
+	enabled,
+}: {
+	models: Model[];
+	enabled: boolean;
+}) {
+	const invalidate = useKukerKeyInvalidate();
+	const [open, setOpen] = useState(false);
+	const [percent, setPercent] = useState("20");
+	const [onlyUnpriced, setOnlyUnpriced] = useState(false);
+	const [msg, setMsg] = useState("");
+	const [err, setErr] = useState("");
+	const refresh = api.kukerkey.modelSyncFromUpstream.useMutation({
+		onSuccess: () => {
+			invalidate();
+			setErr("");
+			setMsg("Model diperbarui.");
+		},
+		onError: (e) => setErr(e.message),
+	});
+	const markup = api.kukerkey.modelMarkup.useMutation({
+		onSuccess: (data) => {
+			invalidate();
+			setOpen(false);
+			setErr("");
+			const updated = (data as { updated?: number } | null)?.updated;
+			setMsg(
+				updated != null ? `${updated} model terupdate.` : "Markup diterapkan.",
+			);
+		},
+		onError: (e) => setErr(e.message),
+	});
+	if (!enabled) return null;
+	const percentValue = Number(percent);
+	const eligible = models.filter(
+		(model) =>
+			!model.isFree &&
+			model.costInputIdr != null &&
+			model.costOutputIdr != null &&
+			(!onlyUnpriced ||
+				(model.inputPriceIdr === 0 && model.outputPriceIdr === 0)),
+	).length;
+	return (
+		<div className="flex flex-col items-end gap-1.5">
+			<div className="flex flex-wrap items-center justify-end gap-2">
+				<Button
+					variant="outline"
+					disabled={refresh.isPending}
+					onClick={() => refresh.mutate({})}
+				>
+					<RefreshCw className={refresh.isPending ? "animate-spin" : ""} />
+					Refresh model
+				</Button>
+				<Dialog open={open} onOpenChange={setOpen}>
+					<DialogTrigger asChild>
+						<Button>Atur markup</Button>
+					</DialogTrigger>
+					<DialogContent>
+						<DialogHeader>
+							<DialogTitle>Atur markup</DialogTitle>
+						</DialogHeader>
+						<form
+							className="flex flex-col gap-3"
+							onSubmit={(e) => {
+								e.preventDefault();
+								if (
+									!Number.isFinite(percentValue) ||
+									percentValue < -100 ||
+									percentValue > 10000
+								) {
+									setErr("Markup harus -100 sampai 10000 persen.");
+									return;
+								}
+								setErr("");
+								markup.mutate({ percent: percentValue, onlyUnpriced });
+							}}
+						>
+							<Field label="Markup (%)">
+								<Input
+									type="number"
+									required
+									min={-100}
+									max={10000}
+									step="any"
+									value={percent}
+									onChange={(e) => setPercent(e.target.value)}
+								/>
+							</Field>
+							<div className="flex items-center gap-2">
+								<Checkbox
+									id="only-unpriced"
+									checked={onlyUnpriced}
+									onCheckedChange={(checked) =>
+										setOnlyUnpriced(checked === true)
+									}
+								/>
+								<Label htmlFor="only-unpriced">
+									Hanya model yang belum ada harganya
+								</Label>
+							</div>
+							<p className="text-sm text-muted-foreground">
+								Harga jual = modal{" "}
+								{Number.isFinite(percentValue) && percentValue < 0
+									? `- ${Math.abs(percentValue)}%`
+									: `+ ${Number.isFinite(percentValue) ? percentValue : 0}%`}
+								, {eligible} model.
+							</p>
+							{err ? <p className="text-sm text-destructive">{err}</p> : null}
+							<DialogFooter>
+								<Button
+									type="button"
+									variant="outline"
+									onClick={() => setOpen(false)}
+								>
+									Batal
+								</Button>
+								<Button type="submit" disabled={markup.isPending}>
+									Terapkan
+								</Button>
+							</DialogFooter>
+						</form>
+					</DialogContent>
+				</Dialog>
+			</div>
+			{msg ? <p className="text-sm text-muted-foreground">{msg}</p> : null}
+			{err && !open ? <p className="text-sm text-destructive">{err}</p> : null}
+		</div>
+	);
+}
+
+export function ModelActiveSwitch({
+	model,
+	enabled,
+}: {
+	model: Model;
+	enabled: boolean;
+}) {
+	const invalidate = useKukerKeyInvalidate();
+	const update = api.kukerkey.modelUpdate.useMutation({
+		onSuccess: () => invalidate(),
+	});
+	const unpriced =
+		!model.isFree && model.inputPriceIdr === 0 && model.outputPriceIdr === 0;
+	return (
+		<Switch
+			checked={model.active}
+			disabled={!enabled || update.isPending || (!model.active && unpriced)}
+			title={
+				!model.active && unpriced
+					? "Harga jual masih 0, atur harga dulu"
+					: undefined
+			}
+			aria-label={`Aktif ${model.slug}`}
+			onCheckedChange={(active) => update.mutate({ slug: model.slug, active })}
+		/>
+	);
+}
+
+export function ModelEditButton({
 	model,
 	enabled,
 }: {
@@ -313,99 +488,130 @@ export function ModelActions({
 }) {
 	const invalidate = useKukerKeyInvalidate();
 	const [open, setOpen] = useState(false);
-	const [pending, setPending] = useState<number | null>(null);
-	const [msg, setMsg] = useState("");
+	const [input, setInput] = useState("");
+	const [output, setOutput] = useState("");
+	const [cache, setCache] = useState("");
+	const [err, setErr] = useState("");
 	const update = api.kukerkey.modelUpdate.useMutation({
 		onSuccess: () => {
 			invalidate();
-			setPending(null);
 			setOpen(false);
 		},
-		onError: (e) => setMsg(e.message),
+		onError: (e) => setErr(e.message),
 	});
 	if (!enabled) return null;
+	const rows = [
+		{
+			label: "Harga jual input / 1M (Rp)",
+			value: input,
+			set: setInput,
+			cost: model.costInputIdr,
+		},
+		{
+			label: "Harga jual output / 1M (Rp)",
+			value: output,
+			set: setOutput,
+			cost: model.costOutputIdr,
+		},
+		{
+			label: "Harga jual cache / 1M (Rp)",
+			value: cache,
+			set: setCache,
+			cost: model.costCacheIdr,
+		},
+	];
 	return (
-		<div className="flex flex-wrap items-center gap-1.5">
-			<Dialog open={open} onOpenChange={setOpen}>
-				<DialogTrigger asChild>
-					<Button size="sm" variant="outline">
-						Markup
-					</Button>
-				</DialogTrigger>
-				<DialogContent>
-					<DialogHeader>
-						<DialogTitle>Markup {model.slug}</DialogTitle>
-						<DialogDescription>
-							Modal input{" "}
-							{model.costInputIdr != null
-								? `${fmtIdr(model.costInputIdr)} / 1M`
-								: "belum diketahui"}
-							, jual sekarang {fmtIdr(model.inputPriceIdr)} / 1M.
-						</DialogDescription>
-					</DialogHeader>
-					<form
-						className="flex flex-col gap-3"
-						onSubmit={(e) => {
-							e.preventDefault();
-							const markup = Number(
-								new FormData(e.currentTarget).get("markup"),
-							);
-							if (Number.isFinite(markup)) setPending(markup);
-						}}
-					>
-						<Field label="Markup persen di atas modal">
+		<Dialog
+			open={open}
+			onOpenChange={(next) => {
+				if (next) {
+					setInput(String(model.inputPriceIdr));
+					setOutput(String(model.outputPriceIdr));
+					setCache(
+						model.sellCacheIdr != null ? String(model.sellCacheIdr) : "",
+					);
+					setErr("");
+				}
+				setOpen(next);
+			}}
+		>
+			<DialogTrigger asChild>
+				<Button
+					size="icon"
+					variant="ghost"
+					disabled={model.isFree}
+					title={model.isFree ? "Model gratis" : undefined}
+					aria-label={`Edit harga ${model.slug}`}
+				>
+					<Pencil />
+				</Button>
+			</DialogTrigger>
+			<DialogContent>
+				<DialogHeader>
+					<DialogTitle className="break-all">{model.slug}</DialogTitle>
+					<DialogDescription>Harga jual per 1M token.</DialogDescription>
+				</DialogHeader>
+				<form
+					className="flex flex-col gap-3"
+					onSubmit={(e) => {
+						e.preventDefault();
+						const prompt = Number(input);
+						const completion = Number(output);
+						const cachePrice = cache.trim() === "" ? undefined : Number(cache);
+						if (
+							!Number.isFinite(prompt) ||
+							prompt < 0 ||
+							!Number.isFinite(completion) ||
+							completion < 0 ||
+							(cachePrice != null &&
+								(!Number.isFinite(cachePrice) || cachePrice < 0))
+						) {
+							setErr("Harga harus angka 0 atau lebih.");
+							return;
+						}
+						setErr("");
+						update.mutate({
+							slug: model.slug,
+							promptPriceIdrPerMillion: prompt,
+							completionPriceIdrPerMillion: completion,
+							cachePriceIdrPerMillion: cachePrice,
+						});
+					}}
+				>
+					{rows.map((row) => (
+						<Field key={row.label} label={row.label}>
 							<Input
-								name="markup"
 								type="number"
-								required
 								min={0}
 								step="any"
-								defaultValue={
-									model.markupPercent != null ? model.markupPercent : 20
-								}
+								value={row.value}
+								onChange={(e) => row.set(e.target.value)}
 							/>
+							<p className="text-xs text-muted-foreground">
+								Modal {row.cost != null ? fmtIdr(row.cost) : "belum diketahui"}
+								{row.value.trim() !== "" &&
+								marginText(Number(row.value), row.cost)
+									? ` · margin ${marginText(Number(row.value), row.cost)}`
+									: ""}
+							</p>
 						</Field>
-						{msg ? <p className="text-sm text-destructive">{msg}</p> : null}
-						<DialogFooter>
-							<Button
-								type="button"
-								variant="outline"
-								onClick={() => setOpen(false)}
-							>
-								Batal
-							</Button>
-							<Button type="submit" disabled={update.isPending}>
-								Simpan markup
-							</Button>
-						</DialogFooter>
-					</form>
-				</DialogContent>
-			</Dialog>
-			<PendingConfirm
-				open={pending !== null}
-				title="Konfirmasi markup model"
-				description={`Markup ${model.slug} ${pending ?? ""}% di atas modal. Harga jual berubah seketika.`}
-				confirmLabel="Ya, simpan"
-				onCancel={() => setPending(null)}
-				onConfirm={() =>
-					pending !== null &&
-					update.mutate({ slug: model.slug, markupPercent: pending })
-				}
-			/>
-			<ConfirmButton
-				label={model.active ? "Nonaktifkan" : "Aktifkan"}
-				title={`${model.active ? "Nonaktifkan" : "Aktifkan"} ${model.slug}?`}
-				description={
-					model.active
-						? "Hilang dari katalog, request ditolak."
-						: "Tampil lagi di katalog."
-				}
-				disabled={update.isPending}
-				onConfirm={() =>
-					update.mutate({ slug: model.slug, active: !model.active })
-				}
-			/>
-		</div>
+					))}
+					{err ? <p className="text-sm text-destructive">{err}</p> : null}
+					<DialogFooter>
+						<Button
+							type="button"
+							variant="outline"
+							onClick={() => setOpen(false)}
+						>
+							Batal
+						</Button>
+						<Button type="submit" disabled={update.isPending}>
+							Simpan
+						</Button>
+					</DialogFooter>
+				</form>
+			</DialogContent>
+		</Dialog>
 	);
 }
 
