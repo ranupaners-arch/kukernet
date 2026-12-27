@@ -28,7 +28,6 @@ interface Props {
 	series: MetricSeries[];
 	format: (value: number) => string;
 	formatRight?: (value: number) => string;
-	legend?: boolean;
 	stacked?: boolean;
 	lines?: boolean;
 	yDomain?: [number, number | "auto"];
@@ -80,7 +79,6 @@ export function MetricChart({
 	series,
 	format,
 	formatRight,
-	legend,
 	stacked,
 	lines,
 	yDomain = [0, "auto"],
@@ -150,20 +148,6 @@ export function MetricChart({
 			<CardHeader className="pb-2">
 				<CardTitle>{title}</CardTitle>
 				<CardDescription>{description}</CardDescription>
-				{legend && (
-					<div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-xs text-muted-foreground">
-						{series.map((s) => (
-							<span key={s.key} className="flex items-center gap-1.5">
-								<span
-									aria-hidden
-									className="size-2 shrink-0 rounded-[2px]"
-									style={{ backgroundColor: s.color }}
-								/>
-								{s.label}
-							</span>
-						))}
-					</div>
-				)}
 				{action && <CardAction>{action}</CardAction>}
 			</CardHeader>
 			<CardContent className="px-2 sm:px-6">

@@ -114,7 +114,6 @@ export function KukerKeyTrafficChart({
 			]}
 			format={(v) => fmtNum(v)}
 			formatRight={(v) => fmtCompact(v)}
-			legend
 			allowDecimals={false}
 			tooltipTrigger="click"
 			dateOnlyTooltip
@@ -183,7 +182,6 @@ export function KukerHubActivityChart({
 				},
 			]}
 			format={(v) => fmtNum(v)}
-			legend
 			stacked
 			allowDecimals={false}
 			tooltipTrigger="click"
@@ -237,7 +235,6 @@ export function KukerKeyMonitorChart({
 			]}
 			format={(v) => fmtNum(v)}
 			formatRight={(v) => `${fmtCompact(v)} ms`}
-			legend
 			allowDecimals={false}
 			tooltipTrigger="click"
 			dateOnlyTooltip
