@@ -426,7 +426,13 @@ export function ModelToolbar({
 					<RefreshCw className={refresh.isPending ? "animate-spin" : ""} />
 					Perbarui model
 				</Button>
-				<Dialog open={open} onOpenChange={setOpen}>
+				<Dialog
+					open={open}
+					onOpenChange={(next) => {
+						setOpen(next);
+						if (!next) setConfirmMarkup(false);
+					}}
+				>
 					<DialogTrigger asChild>
 						<Button>Atur markup</Button>
 					</DialogTrigger>
@@ -447,6 +453,10 @@ export function ModelToolbar({
 									return;
 								}
 								setErr("");
+								if (!confirmMarkup) {
+									setConfirmMarkup(true);
+									return;
+								}
 								markup.mutate({ percent: percentValue, onlyUnpriced });
 							}}
 						>
@@ -458,16 +468,20 @@ export function ModelToolbar({
 									max={10000}
 									step="any"
 									value={percent}
-									onChange={(e) => setPercent(e.target.value)}
+									onChange={(e) => {
+										setPercent(e.target.value);
+										setConfirmMarkup(false);
+									}}
 								/>
 							</Field>
 							<div className="flex items-center gap-2">
 								<Checkbox
 									id="only-unpriced"
 									checked={onlyUnpriced}
-									onCheckedChange={(checked) =>
-										setOnlyUnpriced(checked === true)
-									}
+									onCheckedChange={(checked) => {
+										setOnlyUnpriced(checked === true);
+										setConfirmMarkup(false);
+									}}
 								/>
 								<Label htmlFor="only-unpriced">
 									Hanya model yang belum ada harganya
@@ -480,6 +494,14 @@ export function ModelToolbar({
 									: `+ ${Number.isFinite(percentValue) ? percentValue : 0}%`}
 								, {fmtNum(eligible)} model aktif berbayar.
 							</p>
+							{confirmMarkup ? (
+								<p className="rounded-lg bg-muted p-3 text-sm">
+									Markup {percentValue}% akan diterapkan ke{" "}
+									{fmtNum(eligible)} model aktif berbayar
+									{onlyUnpriced ? " yang belum ada harganya" : ""}. Harga
+									jual model tersebut berubah. Lanjutkan?
+								</p>
+							) : null}
 							{err ? <p className="text-sm text-destructive">{err}</p> : null}
 							<DialogFooter className="sticky bottom-0 -mx-6 -mb-6 border-t bg-background px-6 py-4">
 								<Button
@@ -490,7 +512,11 @@ export function ModelToolbar({
 									Batal
 								</Button>
 								<Button type="submit" disabled={markup.isPending}>
-									Terapkan
+									{markup.isPending
+										? "Memproses..."
+										: confirmMarkup
+											? "Ya, terapkan markup"
+											: "Terapkan"}
 								</Button>
 							</DialogFooter>
 						</form>

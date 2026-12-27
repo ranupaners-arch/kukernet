@@ -951,7 +951,7 @@ export function CopyBlock({ text }: { text: string }) {
 					{copied ? "Tersalin" : "Salin"}
 				</Button>
 			</div>
-			<pre className="max-w-full overflow-x-auto rounded-lg bg-muted p-3 font-mono text-xs leading-5">
+			<pre className="max-w-full whitespace-pre-wrap break-words rounded-lg bg-muted p-3 font-mono text-xs leading-5 [overflow-wrap:anywhere]">
 				{text}
 			</pre>
 			<span aria-live="polite" className="sr-only">

@@ -1,6 +1,6 @@
 {
 	"name": "kukernet",
-	"version": "v1.2.23",
+	"version": "v1.2.24",
 	"private": true,
 	"license": "Apache-2.0",
 	"type": "module",
