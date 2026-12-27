@@ -86,7 +86,7 @@ function Field({
 }) {
 	return (
 		<div className="flex min-w-0 flex-col gap-1.5">
-			<Label className="text-xs">{label}</Label>
+			<Label>{label}</Label>
 			{children}
 		</div>
 	);
@@ -517,7 +517,7 @@ export function PackageForm({ pkg, enabled }: { pkg?: Pkg; enabled: boolean }) {
 							</Field>
 							<div className="flex items-center gap-2">
 								<Switch checked={active} onCheckedChange={setActive} />
-								<Label className="text-sm">Aktif dijual</Label>
+								<Label>Aktif dijual</Label>
 							</div>
 						</div>
 						{msg ? <p className="text-sm text-destructive">{msg}</p> : null}
@@ -1146,7 +1146,7 @@ export function PlaygroundSection({ data }: { data: Dashboard }) {
 								<select
 									name="model"
 									required
-									className="h-9 min-w-0 rounded-md border bg-background px-2 text-sm"
+									className="h-10 min-w-0 rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
 									defaultValue={defaultModel}
 								>
 									{models.map((item) => (
@@ -1291,7 +1291,7 @@ export function FreeQuotaSection({ data }: { data: Dashboard }) {
 						<div className="grid gap-3 sm:grid-cols-3">
 							<div className="flex items-center gap-2">
 								<Switch checked={enabled} onCheckedChange={setEnabled} />
-								<Label className="text-sm">Kuota gratis aktif</Label>
+								<Label>Kuota gratis aktif</Label>
 							</div>
 							<Field label="Token per hari">
 								<Input

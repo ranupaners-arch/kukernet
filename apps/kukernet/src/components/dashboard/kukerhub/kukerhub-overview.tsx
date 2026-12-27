@@ -182,7 +182,7 @@ export function PaketSection({ d }: { d: KukerHubDash }) {
 									</p>
 									<StatusBadge status={p.active} />
 								</div>
-								<p className="text-lg font-semibold">
+								<p className="text-2xl font-semibold tracking-tight">
 									{fmtIdr(p.priceRupiah)}
 									<span className="text-xs font-normal text-muted-foreground">
 										/bulan

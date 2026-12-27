@@ -142,7 +142,7 @@ export function AdapterConfigCard({ data }: { data: Dashboard }) {
 								: "belum ada"}
 					</p>
 					<div className="flex min-w-0 flex-col gap-1.5">
-						<Label className="text-xs">URL</Label>
+						<Label>URL</Label>
 						<Input
 							name="adapterUrl"
 							type="url"
@@ -156,7 +156,7 @@ export function AdapterConfigCard({ data }: { data: Dashboard }) {
 						/>
 					</div>
 					<div className="flex min-w-0 flex-col gap-1.5">
-						<Label className="text-xs">Token admin</Label>
+						<Label>Token admin</Label>
 						<Input
 							name="adapterToken"
 							type="password"
@@ -274,7 +274,7 @@ export function Ringkasan({ data }: { data: Dashboard }) {
 						<CardTitle>Model aktif</CardTitle>
 					</CardHeader>
 					<CardContent>
-						<p className="text-3xl font-semibold">{fmtNum(models.length)}</p>
+						<p className="text-3xl font-semibold tracking-tight">{fmtNum(models.length)}</p>
 					</CardContent>
 				</Card>
 				<Card>
@@ -609,7 +609,7 @@ function TopList({
 							key={t}
 							type="button"
 							onClick={() => setTab(t)}
-							className={`rounded px-2.5 py-1 text-xs capitalize ${tab === t ? "bg-muted font-medium" : "text-muted-foreground"}`}
+							className={`rounded px-3 py-1.5 text-sm font-medium capitalize ${tab === t ? "bg-muted" : "text-muted-foreground"}`}
 						>
 							{t}
 						</button>

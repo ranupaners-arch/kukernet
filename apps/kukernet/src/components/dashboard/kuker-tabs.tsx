@@ -25,9 +25,8 @@ export function KukerTabs({ items }: { items: KukerTabItem[] }) {
 						search={item.search}
 						aria-current={item.active ? "page" : undefined}
 						className={cn(
-							"flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground",
-							item.active &&
-								"bg-background font-medium text-foreground shadow-sm",
+							"flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground",
+							item.active && "bg-background text-foreground shadow-sm",
 						)}
 					>
 						{item.icon && <item.icon className="size-4 shrink-0" />}

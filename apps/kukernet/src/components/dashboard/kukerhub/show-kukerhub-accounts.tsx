@@ -285,7 +285,7 @@ export function ShowKukerHubAccounts() {
 									) : (
 										<div className="mt-3 flex flex-col gap-4 rounded-md border p-3">
 											<div>
-												<p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+												<p className="text-xs uppercase tracking-wider text-muted-foreground">
 													Kebijakan akun ini
 												</p>
 												{POLICY_ROWS.filter(
@@ -335,7 +335,7 @@ export function ShowKukerHubAccounts() {
 											</div>
 
 											<div>
-												<p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+												<p className="text-xs uppercase tracking-wider text-muted-foreground">
 													Passkey terdaftar
 												</p>
 												{a.passkeys.length === 0 ? (
@@ -379,7 +379,7 @@ export function ShowKukerHubAccounts() {
 
 											<div>
 												<div className="flex items-center justify-between gap-2">
-													<p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+													<p className="text-xs uppercase tracking-wider text-muted-foreground">
 														Sesi aktif ({detail.data.sessions.length})
 													</p>
 													{detail.data.sessions.length > 0 ? (
@@ -451,7 +451,7 @@ export function ShowKukerHubAccounts() {
 											</div>
 
 											<div>
-												<p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+												<p className="text-xs uppercase tracking-wider text-muted-foreground">
 													Riwayat pengaturan
 												</p>
 												{detail.data.events.length === 0 ? (
@@ -483,7 +483,7 @@ export function ShowKukerHubAccounts() {
 					)}
 					{data.deleted.length > 0 ? (
 						<div className="mt-3 border-t pt-3">
-							<p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+							<p className="text-xs uppercase tracking-wider text-muted-foreground">
 								Akun dihapus pelanggan
 							</p>
 							{data.deleted.map((d) => (

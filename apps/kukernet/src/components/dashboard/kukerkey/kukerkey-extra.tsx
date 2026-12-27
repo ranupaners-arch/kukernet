@@ -145,7 +145,9 @@ export function PaketSection({ data }: { data: Dashboard }) {
 								</Badge>
 							</div>
 							<p className="text-sm text-muted-foreground">{pkg.description}</p>
-							<p className="text-2xl font-semibold">{fmtIdr(pkg.priceIdr)}</p>
+							<p className="text-2xl font-semibold tracking-tight">
+								{fmtIdr(pkg.priceIdr)}
+							</p>
 							<p className="text-xs text-muted-foreground">
 								{fmtNum(pkg.tokens)} token · {fmtNum(pkg.validDays)} hari ·
 								terjual {fmtNum(pkg.sold)} · pemegang aktif{" "}
@@ -257,9 +259,7 @@ export function ProviderSection({ data }: { data: Dashboard }) {
 	return (
 		<div className="flex flex-col gap-4">
 			<PartError message={data.errors.providers} />
-			<SectionCard
-				title="Provider"
-			>
+			<SectionCard title="Provider">
 				<div className="flex flex-col divide-y">
 					{(data.providers ?? []).map((provider) => {
 						const proven = provider.status === "proven_upstream";
@@ -367,7 +367,7 @@ export function RequestLogsSection({ data }: { data: Dashboard }) {
 							key={key}
 							type="button"
 							onClick={() => setTab(key)}
-							className={`rounded px-3 py-1.5 text-sm ${tab === key ? "bg-muted font-medium" : "text-muted-foreground"}`}
+							className={`rounded px-3 py-1.5 text-sm font-medium ${tab === key ? "bg-muted" : "text-muted-foreground"}`}
 						>
 							{label}
 						</button>
@@ -469,9 +469,7 @@ export function TiketSection({ data }: { data: Dashboard }) {
 	return (
 		<div className="flex flex-col gap-4">
 			<PartError message={data.errors.tickets} />
-			<SectionCard
-				title="Tiket Support"
-			>
+			<SectionCard title="Tiket Support">
 				<div className="overflow-x-auto">
 					<Table>
 						<TableHeader>
@@ -770,9 +768,7 @@ export function SystemLogsSection({ data }: { data: Dashboard }) {
 				</div>
 			</SectionCard>
 			{data.security && (
-				<SectionCard
-					title="Keamanan"
-					>
+				<SectionCard title="Keamanan">
 					<div className="flex flex-col gap-3 p-4 sm:p-6">
 						<div className="flex flex-wrap gap-1.5">
 							{Object.entries(data.security.byType).map(([type, count]) => (
