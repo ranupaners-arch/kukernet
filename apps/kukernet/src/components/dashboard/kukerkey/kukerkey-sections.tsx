@@ -402,7 +402,7 @@ function PriceLines({
 		value == null ? null : (
 			<span key={label} className="block whitespace-nowrap">
 				<span className="text-xs text-muted-foreground">{label} </span>
-				{fmtIdr(value)}
+				{fmtNum(Math.round(value))}
 			</span>
 		);
 	const lines = [
@@ -449,15 +449,30 @@ export function ModelHargaSection({ data }: { data: Dashboard }) {
 				</CardHeader>
 				<CardContent className="p-0">
 					<div className="overflow-x-auto">
-						<Table>
+						<Table className="table-fixed sm:table-auto">
 							<TableHeader>
 								<TableRow>
-									<TableHead>Model</TableHead>
-									<TableHead className="text-right">Modal / 1M</TableHead>
-									<TableHead className="text-right">Jual / 1M</TableHead>
-									<TableHead className="text-right">Margin</TableHead>
-									<TableHead>Aktif</TableHead>
-									{adapter && <TableHead aria-label="Edit" />}
+									<TableHead className="w-[24%] px-1.5 sm:w-auto sm:p-4">
+										Model
+									</TableHead>
+									<TableHead className="w-[19%] whitespace-nowrap px-1.5 text-right text-xs sm:w-auto sm:p-4 sm:text-sm">
+										Modal/1M
+									</TableHead>
+									<TableHead className="w-[19%] whitespace-nowrap px-1.5 text-right text-xs sm:w-auto sm:p-4 sm:text-sm">
+										Jual/1M
+									</TableHead>
+									<TableHead className="w-[15%] px-1.5 text-right text-xs sm:w-auto sm:p-4 sm:text-sm">
+										Margin
+									</TableHead>
+									<TableHead className="w-[14%] px-1.5 text-xs sm:w-auto sm:p-4 sm:text-sm">
+										Aktif
+									</TableHead>
+									{adapter && (
+										<TableHead
+											aria-label="Edit"
+											className="w-[9%] px-1 sm:w-auto sm:p-4"
+										/>
+									)}
 								</TableRow>
 							</TableHeader>
 							<TableBody>
@@ -470,7 +485,7 @@ export function ModelHargaSection({ data }: { data: Dashboard }) {
 											: null;
 									return (
 										<TableRow key={model.slug}>
-											<TableCell className="max-w-28 align-top sm:max-w-56">
+											<TableCell className="max-w-[84px] whitespace-normal px-1.5 py-3 align-top sm:max-w-56 sm:p-4">
 												<span className="block break-all font-medium">
 													{model.slug}
 												</span>
@@ -496,32 +511,32 @@ export function ModelHargaSection({ data }: { data: Dashboard }) {
 													)}
 												</span>
 											</TableCell>
-											<TableCell className="align-top text-right tabular-nums">
+											<TableCell className="px-1.5 py-3 align-top text-right tabular-nums sm:p-4">
 												<PriceLines
 													input={model.costInputIdr}
 													output={model.costOutputIdr}
 													cache={model.costCacheIdr}
 												/>
 											</TableCell>
-											<TableCell className="align-top text-right tabular-nums">
+											<TableCell className="px-1.5 py-3 align-top text-right tabular-nums sm:p-4">
 												<PriceLines
 													input={model.inputPriceIdr}
 													output={model.outputPriceIdr}
 													cache={model.sellCacheIdr}
 												/>
 											</TableCell>
-											<TableCell className="whitespace-nowrap align-top text-right tabular-nums">
+											<TableCell className="whitespace-nowrap px-1.5 py-3 align-top text-right tabular-nums sm:p-4">
 												{model.isFree
 													? "Gratis"
 													: margin == null
 														? "-"
 														: `${margin > 0 ? "+" : ""}${margin}%`}
 											</TableCell>
-											<TableCell className="align-top">
+											<TableCell className="px-1.5 py-3 align-top sm:p-4">
 												<ModelActiveSwitch model={model} enabled={adapter} />
 											</TableCell>
 											{adapter && (
-												<TableCell className="align-top">
+												<TableCell className="px-1 py-3 align-top sm:p-4">
 													<ModelEditButton model={model} enabled={adapter} />
 												</TableCell>
 											)}
