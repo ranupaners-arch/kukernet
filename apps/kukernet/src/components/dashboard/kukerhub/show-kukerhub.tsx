@@ -392,8 +392,8 @@ export function ShowKukerHub({
 	const header = (
 		<header>
 			<div className="flex flex-wrap items-center gap-2">
-				<Server className="size-6 shrink-0" />
-				<h1 className="min-w-0 text-[22px] leading-tight font-semibold sm:text-2xl">
+				<Server className="size-6 shrink-0 text-muted-foreground" />
+				<h1 className="min-w-0 text-xl leading-tight font-semibold">
 					KukerHub · {kukerHubSectionLabel(section)}
 				</h1>
 			</div>
@@ -441,10 +441,10 @@ export function ShowKukerHub({
 				/>
 				<div className="grid gap-4 lg:grid-cols-2">
 					<Card>
-						<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+						<CardHeader>
 							<CardTitle>Layanan terbaru</CardTitle>
 						</CardHeader>
-						<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+						<CardContent>
 							{d.services.length === 0 ? (
 								<Empty text="Belum ada layanan." />
 							) : (
@@ -467,10 +467,10 @@ export function ShowKukerHub({
 						</CardContent>
 					</Card>
 					<Card>
-						<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+						<CardHeader>
 							<CardTitle>Perlu perhatian</CardTitle>
 						</CardHeader>
-						<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+						<CardContent>
 							{[
 								["Tagihan belum dibayar", String(d.stats.unpaidInvoices)],
 								["Tiket terbuka", String(d.stats.openTickets)],
@@ -505,10 +505,10 @@ export function ShowKukerHub({
 				<ShowKukerHubAccounts />
 				<div className="grid gap-4 lg:grid-cols-[1fr_320px]">
 					<Card>
-						<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+						<CardHeader>
 							<CardTitle>Pelanggan ({d.customers.length})</CardTitle>
 						</CardHeader>
-						<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+						<CardContent>
 							{d.customers.length === 0 ? (
 								<Empty text="Belum ada pelanggan." />
 							) : (
@@ -592,12 +592,12 @@ export function ShowKukerHub({
 						</CardContent>
 					</Card>
 					<Card>
-						<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+						<CardHeader>
 							<CardTitle>
 								{editingCustomer ? "Edit pelanggan" : "Tambah pelanggan"}
 							</CardTitle>
 						</CardHeader>
-						<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
+						<CardContent className="flex flex-col gap-3">
 							<Field label="Nama" required>
 								<Input
 									value={get("cName")}
@@ -791,10 +791,10 @@ export function ShowKukerHub({
 					)}
 				</div>
 				<Card>
-					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+					<CardHeader>
 						<CardTitle>{editingPlan ? "Edit paket" : "Tambah paket"}</CardTitle>
 					</CardHeader>
-					<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
+					<CardContent className="flex flex-col gap-3">
 						<Field label="Nama paket" required>
 							<Input
 								value={get("pName")}
@@ -915,11 +915,11 @@ export function ShowKukerHub({
 		body = (
 			<div className="grid gap-4 lg:grid-cols-[1fr_320px]">
 				<Card>
-					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+					<CardHeader>
 						<CardTitle>Layanan ({d.services.length})</CardTitle>
 						<CardDescription>{s.provisioning.health.note}</CardDescription>
 					</CardHeader>
-					<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+					<CardContent>
 						{d.services.length === 0 ? (
 							<Empty text="Belum ada layanan." />
 						) : (
@@ -1079,12 +1079,12 @@ export function ShowKukerHub({
 					</CardContent>
 				</Card>
 				<Card>
-					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+					<CardHeader>
 						<CardTitle>
 							{editingService ? "Edit layanan" : "Buat layanan"}
 						</CardTitle>
 					</CardHeader>
-					<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
+					<CardContent className="flex flex-col gap-3">
 						<Field label="Pelanggan">
 							<select
 								className={selectCls}
@@ -1185,11 +1185,11 @@ export function ShowKukerHub({
 		body = (
 			<div className="flex flex-col gap-4">
 				<Card>
-					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+					<CardHeader>
 						<CardTitle>Cek domain</CardTitle>
 						<CardDescription>Registrar: belum tersambung.</CardDescription>
 					</CardHeader>
-					<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
+					<CardContent className="flex flex-col gap-3">
 						<div className="flex flex-wrap gap-2">
 							<Input
 								className="min-w-0 flex-1"
@@ -1250,10 +1250,10 @@ export function ShowKukerHub({
 				</Card>
 				<div className="grid gap-4 lg:grid-cols-[1fr_320px]">
 					<Card>
-						<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+						<CardHeader>
 							<CardTitle>Domain tercatat ({d.domains.length})</CardTitle>
 						</CardHeader>
-						<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+						<CardContent>
 							{d.domains.length === 0 ? (
 								<Empty text="Belum ada domain tercatat." />
 							) : (
@@ -1336,12 +1336,12 @@ export function ShowKukerHub({
 						</CardContent>
 					</Card>
 					<Card>
-						<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+						<CardHeader>
 							<CardTitle>
 								{editingDomain ? "Edit domain" : "Tambah domain"}
 							</CardTitle>
 						</CardHeader>
-						<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
+						<CardContent className="flex flex-col gap-3">
 							<Field label="Domain">
 								<Input
 									value={get("dName")}
@@ -1418,7 +1418,7 @@ export function ShowKukerHub({
 		body = (
 			<div className="grid gap-4 lg:grid-cols-[1fr_320px]">
 				<Card>
-					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+					<CardHeader>
 						<CardTitle>Tagihan ({d.invoices.length})</CardTitle>
 						<CardDescription>
 							{s.payment.configured
@@ -1426,7 +1426,7 @@ export function ShowKukerHub({
 								: "QRIS belum dikonfigurasi, pembayaran manual. Isi kunci di tab QRIS Sumopod."}
 						</CardDescription>
 					</CardHeader>
-					<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+					<CardContent>
 						{d.invoices.length === 0 ? (
 							<Empty text="Belum ada tagihan." />
 						) : (
@@ -1566,12 +1566,12 @@ export function ShowKukerHub({
 					</CardContent>
 				</Card>
 				<Card>
-					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+					<CardHeader>
 						<CardTitle>
 							{editingInvoice ? "Edit tagihan" : "Buat tagihan"}
 						</CardTitle>
 					</CardHeader>
-					<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
+					<CardContent className="flex flex-col gap-3">
 						<Field label="Layanan">
 							<select
 								className={selectCls}
@@ -1785,11 +1785,11 @@ export function ShowKukerHub({
 						})
 					)}
 					<Card>
-						<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+						<CardHeader>
 							<CardTitle>Catatan pemakaian ({d.metering.length})</CardTitle>
 							<CardDescription>Sumber: manual.</CardDescription>
 						</CardHeader>
-						<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+						<CardContent>
 							{d.metering.length === 0 ? (
 								<Empty text="Belum ada catatan pemakaian." />
 							) : (
@@ -1848,12 +1848,12 @@ export function ShowKukerHub({
 					</Card>
 				</div>
 				<Card>
-					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+					<CardHeader>
 						<CardTitle>
 							{editingMetering ? "Edit pemakaian" : "Catat pemakaian"}
 						</CardTitle>
 					</CardHeader>
-					<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
+					<CardContent className="flex flex-col gap-3">
 						<Field label="Layanan">
 							<select
 								className={selectCls}
@@ -1957,10 +1957,10 @@ export function ShowKukerHub({
 		body = (
 			<div className="grid gap-4 lg:grid-cols-[1fr_320px]">
 				<Card>
-					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+					<CardHeader>
 						<CardTitle>Tiket ({d.tickets.length})</CardTitle>
 					</CardHeader>
-					<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+					<CardContent>
 						{d.tickets.length === 0 ? (
 							<Empty text="Belum ada tiket." />
 						) : (
@@ -2033,10 +2033,10 @@ export function ShowKukerHub({
 					</CardContent>
 				</Card>
 				<Card>
-					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+					<CardHeader>
 						<CardTitle>{editingTicket ? "Edit tiket" : "Buat tiket"}</CardTitle>
 					</CardHeader>
-					<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
+					<CardContent className="flex flex-col gap-3">
 						<Field label="Pelanggan">
 							<select
 								className={selectCls}
@@ -2130,11 +2130,11 @@ export function ShowKukerHub({
 		body = (
 			<div className="grid gap-4 lg:grid-cols-[380px_1fr]">
 				<Card>
-					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+					<CardHeader>
 						<CardTitle>QRIS</CardTitle>
 						<CardDescription>Kosongkan kolom = nilai lama.</CardDescription>
 					</CardHeader>
-					<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
+					<CardContent className="flex flex-col gap-3">
 						<p className="text-sm text-muted-foreground">
 							Status:{" "}
 							{s.payment.configured
@@ -2232,10 +2232,10 @@ export function ShowKukerHub({
 					</CardContent>
 				</Card>
 				<Card>
-					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+					<CardHeader>
 						<CardTitle>Status sambungan</CardTitle>
 					</CardHeader>
-					<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+					<CardContent>
 						{rows.map(([label, ready, note], i) => (
 							<div key={label}>
 								{i > 0 ? <Separator /> : null}
@@ -2258,10 +2258,10 @@ export function ShowKukerHub({
 					</CardContent>
 				</Card>
 				<Card className="lg:col-span-2">
-					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+					<CardHeader>
 						<CardTitle>Keamanan</CardTitle>
 					</CardHeader>
-					<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+					<CardContent>
 						{Object.keys(d.abuseCounts).length > 0 ? (
 							<p className="mb-2 text-sm text-muted-foreground">
 								{Object.entries(d.abuseCounts)
@@ -2299,7 +2299,7 @@ export function ShowKukerHub({
 	}
 
 	return (
-		<div className="flex min-w-0 flex-col gap-5 sm:gap-6">
+		<div className="flex min-w-0 flex-col gap-4">
 			{header}
 			{(() => {
 				const tabs = kukerHubTabBar(section);

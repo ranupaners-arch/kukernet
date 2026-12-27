@@ -912,7 +912,7 @@ export function PlaygroundSection({ data }: { data: Dashboard }) {
 	if (!isAdapter(data)) {
 		return (
 			<Card>
-				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+				<CardHeader>
 					<CardTitle>Playground</CardTitle>
 					<CardDescription>
 						Belum tersambung. Sambungkan di Pengaturan.
@@ -925,7 +925,7 @@ export function PlaygroundSection({ data }: { data: Dashboard }) {
 	return (
 		<div className="flex flex-col gap-4">
 			<Card>
-				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+				<CardHeader>
 					<CardTitle>Playground</CardTitle>
 					<CardDescription>
 						Biaya owner, saldo pelanggan tidak bergerak.
@@ -934,7 +934,7 @@ export function PlaygroundSection({ data }: { data: Dashboard }) {
 							: ""}
 					</CardDescription>
 				</CardHeader>
-				<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
+				<CardContent className="flex flex-col gap-3">
 					<div className="grid gap-3 sm:grid-cols-3">
 						<Field label="Model">
 							<select
@@ -1042,7 +1042,7 @@ export function FreeQuotaSection({ data }: { data: Dashboard }) {
 	if (!freeQuota) {
 		return (
 			<Card>
-				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+				<CardHeader>
 					<CardTitle>Kuota Token Gratis</CardTitle>
 					<CardDescription>
 						Belum tersambung. Sambungkan di Pengaturan.
@@ -1075,13 +1075,13 @@ export function FreeQuotaSection({ data }: { data: Dashboard }) {
 				/>
 			</div>
 			<Card>
-				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+				<CardHeader>
 					<CardTitle>Aturan kuota gratis</CardTitle>
 					<CardDescription>
 						Urutan: model Rp0 → kuota gratis → paket → saldo.
 					</CardDescription>
 				</CardHeader>
-				<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
+				<CardContent className="flex flex-col gap-3">
 					<div className="grid gap-3 sm:grid-cols-3">
 						<div className="flex items-center gap-2">
 							<Switch checked={enabled} onCheckedChange={setEnabled} />
@@ -1123,7 +1123,7 @@ export function FreeQuotaSection({ data }: { data: Dashboard }) {
 				</CardContent>
 			</Card>
 			<Card>
-				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+				<CardHeader>
 					<CardTitle>Pengguna</CardTitle>
 				</CardHeader>
 				<CardContent className="p-0">
@@ -1205,7 +1205,7 @@ export function MonitorSection({ data }: { data: Dashboard }) {
 	if (!monitor) {
 		return (
 			<Card>
-				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+				<CardHeader>
 					<CardTitle>Monitor Model</CardTitle>
 					<CardDescription>
 						Belum tersambung. Sambungkan di Pengaturan.
@@ -1258,7 +1258,7 @@ export function MonitorSection({ data }: { data: Dashboard }) {
 				/>
 			) : null}
 			<Card>
-				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+				<CardHeader>
 					<CardTitle>Channel</CardTitle>
 					<CardDescription>
 						{fmtNum(monitor.channels.length)} channel.
@@ -1307,7 +1307,7 @@ export function MonitorSection({ data }: { data: Dashboard }) {
 				</CardContent>
 			</Card>
 			<Card>
-				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+				<CardHeader>
 					<CardTitle>Kesehatan model</CardTitle>
 					<CardDescription>
 						Hanya model dengan request 7 hari terakhir. {fmtNum(idle)} model
@@ -1453,7 +1453,7 @@ export function AdapterSettingsSection({
 			>
 				{tab !== "payment" && (
 					<Card>
-						<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+						<CardHeader>
 							<CardTitle>Katalog dan harga jual</CardTitle>
 							<CardDescription>
 								{settings.catalog.source}
@@ -1466,7 +1466,7 @@ export function AdapterSettingsSection({
 								dijual).
 							</CardDescription>
 						</CardHeader>
-						<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
+						<CardContent className="flex flex-col gap-3">
 							<Field label="Markup bawaan persen di atas modal">
 								<Input
 									inputMode="decimal"
@@ -1505,10 +1505,10 @@ export function AdapterSettingsSection({
 				)}
 				{tab !== "umum" && (
 					<Card>
-						<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+						<CardHeader>
 							<CardTitle>Pembayaran dan playground</CardTitle>
 						</CardHeader>
-						<CardContent className="flex flex-col p-4 pt-0 sm:p-6 sm:pt-0">
+						<CardContent className="flex flex-col">
 							<SettingLine
 								label="QRIS Sumopod"
 								value={

@@ -80,10 +80,10 @@ export function KukerKeyTrafficChart({
 	}));
 	return (
 		<Card>
-			<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+			<CardHeader>
 				<CardTitle>Grafik traffic {days} hari</CardTitle>
 			</CardHeader>
-			<CardContent className="flex flex-col gap-4 p-4 pt-0 sm:p-6 sm:pt-0">
+			<CardContent className="flex flex-col gap-4">
 				{rows.length === 0 ? (
 					<p className="text-sm text-muted-foreground">
 						Belum ada data traffic.
@@ -260,13 +260,13 @@ export function KukerHubActivityChart({
 	}
 	return (
 		<Card>
-			<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+			<CardHeader>
 				<CardTitle>Aktivitas tercatat {days} hari</CardTitle>
 				<CardDescription>
 					Metering traffic otomatis belum tersambung.
 				</CardDescription>
 			</CardHeader>
-			<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+			<CardContent>
 				<ChartContainer
 					config={hubConfig}
 					className="aspect-auto h-[220px] w-full min-w-0 max-w-full overflow-hidden"
@@ -354,10 +354,10 @@ export function KukerKeyMonitorChart({
 	if (rows.every((r) => r.requests === 0)) return null;
 	return (
 		<Card>
-			<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+			<CardHeader>
 				<CardTitle>Traffic, error, latensi 14 hari</CardTitle>
 			</CardHeader>
-			<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+			<CardContent>
 				<ChartContainer
 					config={monitorConfig}
 					className="aspect-auto h-[220px] w-full min-w-0 max-w-full overflow-hidden"

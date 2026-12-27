@@ -34,13 +34,13 @@ function DocCard({
 }) {
 	return (
 		<Card>
-			<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+			<CardHeader>
 				<CardTitle>{title}</CardTitle>
 				{description && (
 					<CardDescription className="leading-5">{description}</CardDescription>
 				)}
 			</CardHeader>
-			<CardContent className="flex flex-col gap-3 p-4 pt-0 text-sm leading-6 sm:p-6 sm:pt-0">
+			<CardContent className="flex flex-col gap-3 text-sm leading-6">
 				{children}
 			</CardContent>
 		</Card>
@@ -398,7 +398,7 @@ export function IntegrasiSection() {
 			<div className="grid gap-4 xl:grid-cols-2">
 				{items.map((item) => (
 					<Card key={item.name}>
-						<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+						<CardHeader>
 							<div className="flex flex-wrap items-center gap-2">
 								<CardTitle className="flex items-center gap-2">
 									<Plug className="size-4 shrink-0" />
@@ -407,7 +407,7 @@ export function IntegrasiSection() {
 								<Badge variant="secondary">{item.kind}</Badge>
 							</div>
 						</CardHeader>
-						<CardContent className="flex flex-col gap-3 p-4 pt-0 text-sm leading-6 sm:p-6 sm:pt-0">
+						<CardContent className="flex flex-col gap-3 text-sm leading-6">
 							<ol className="list-decimal flex flex-col gap-1 pl-5 text-muted-foreground">
 								{item.steps.map((step) => (
 									<li key={step}>{step}</li>

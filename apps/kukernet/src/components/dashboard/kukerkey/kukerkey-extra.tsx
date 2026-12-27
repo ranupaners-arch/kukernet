@@ -107,12 +107,12 @@ export function StatCard({
 }) {
 	return (
 		<Card className="min-w-0">
-			<CardContent className="p-4 sm:p-5">
-				<p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+			<CardContent className="p-5">
+				<p className="flex items-center gap-1.5 text-xs uppercase tracking-wider text-muted-foreground">
 					{Icon && <Icon className="size-3.5 shrink-0" />}
 					<span className="truncate">{label}</span>
 				</p>
-				<p className="mt-1 break-words text-xl font-semibold leading-tight sm:text-2xl">
+				<p className="mt-1 break-words text-3xl font-semibold tracking-tight">
 					{value}
 				</p>
 				{hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
@@ -130,7 +130,7 @@ export function NotConnected({
 }) {
 	return (
 		<Card>
-			<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+			<CardHeader>
 				<div className="flex flex-wrap items-center gap-2">
 					<CardTitle>{title}</CardTitle>
 					<Badge variant="outline">Belum tersambung</Badge>
@@ -154,7 +154,7 @@ function SectionCard({
 }) {
 	return (
 		<Card>
-			<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+			<CardHeader>
 				<CardTitle>{title}</CardTitle>
 				{description && <CardDescription>{description}</CardDescription>}
 				{search}

@@ -182,14 +182,14 @@ export function ShowKukerHubAccounts() {
 	return (
 		<div className="grid gap-4 lg:grid-cols-[320px_1fr]">
 			<Card>
-				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+				<CardHeader>
 					<CardTitle>Metode login dan fitur</CardTitle>
 					<p className="text-xs text-muted-foreground">
 						Berlaku langsung ke hub.kukerjain.dev.
 						{data.google_configured ? "" : " Google: belum tersambung."}
 					</p>
 				</CardHeader>
-				<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+				<CardContent>
 					{POLICY_ROWS.map((row) => (
 						<ToggleRow
 							key={row.key}
@@ -208,10 +208,10 @@ export function ShowKukerHubAccounts() {
 			</Card>
 
 			<Card>
-				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+				<CardHeader>
 					<CardTitle>Akun dashboard pelanggan ({data.items.length})</CardTitle>
 				</CardHeader>
-				<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+				<CardContent>
 					{data.items.length === 0 ? (
 						<p className="py-6 text-center text-sm text-muted-foreground">
 							Belum ada akun pelanggan.

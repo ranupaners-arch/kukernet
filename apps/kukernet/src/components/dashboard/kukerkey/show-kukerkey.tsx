@@ -109,10 +109,10 @@ function StatusRow({ label, ready }: { label: string; ready: boolean }) {
 function ConnectionsCard({ data }: { data: Dashboard }) {
 	return (
 		<Card>
-			<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+			<CardHeader>
 				<CardTitle>Sambungan</CardTitle>
 			</CardHeader>
-			<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+			<CardContent>
 				<StatusRow
 					label="KukerKey"
 					ready={data.connections.adapterConfigured}
@@ -150,13 +150,13 @@ function AdapterConfigCard({ data }: { data: Dashboard }) {
 	const configured = data.connections.adapterConfigured;
 	return (
 		<Card>
-			<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+			<CardHeader>
 				<CardTitle>Koneksi</CardTitle>
 				<CardDescription className="leading-5">
 					Kosongkan kolom = nilai lama.
 				</CardDescription>
 			</CardHeader>
-			<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
+			<CardContent className="flex flex-col gap-3">
 				<p className="text-sm text-muted-foreground">
 					Status:{" "}
 					{configured
@@ -306,7 +306,7 @@ function Ringkasan({ data }: { data: Dashboard }) {
 			<KukerKeyTrafficChart series={series} days={14} />
 			<div className="grid gap-4 xl:grid-cols-2">
 				<Card>
-					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+					<CardHeader>
 						<CardTitle>Model aktif</CardTitle>
 						<CardDescription>
 							{fmtNum(models.filter((m) => m.isFree).length)} gratis,{" "}
@@ -314,15 +314,15 @@ function Ringkasan({ data }: { data: Dashboard }) {
 							{fmtNum(models.filter((m) => m.zdr).length)} berlabel ZDR.
 						</CardDescription>
 					</CardHeader>
-					<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+					<CardContent>
 						<p className="text-3xl font-semibold">{fmtNum(models.length)}</p>
 					</CardContent>
 				</Card>
 				<Card>
-					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+					<CardHeader>
 						<CardTitle>Pembayaran terakhir</CardTitle>
 					</CardHeader>
-					<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+					<CardContent>
 						{lastPayment ? (
 							<div className="flex flex-wrap items-center justify-between gap-3">
 								<div className="min-w-0">
@@ -359,7 +359,7 @@ function UserSection({ data }: { data: Dashboard }) {
 		<div className="flex flex-col gap-4">
 			<PartError message={data.errors.users} />
 			<Card>
-				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+				<CardHeader>
 					<CardTitle>Pengguna terdaftar</CardTitle>
 					<CardDescription>
 						{fmtNum(data.users?.length ?? 0)} akun · API key disembunyikan.
@@ -445,7 +445,7 @@ function ModelHargaSection({ data }: { data: Dashboard }) {
 		<div className="flex flex-col gap-4">
 			<PartError message={data.errors.models} />
 			<Card>
-				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+				<CardHeader>
 					<CardTitle>Model &amp; Harga</CardTitle>
 					<CardDescription>
 						{fmtNum(models.length)} dari {fmtNum(data.models?.length ?? 0)}{" "}
@@ -556,7 +556,7 @@ function PembayaranSection({ data }: { data: Dashboard }) {
 		<div className="flex flex-col gap-4">
 			<PartError message={data.errors.payments} />
 			<Card>
-				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+				<CardHeader>
 					<CardTitle>Pembayaran terbaru</CardTitle>
 					<CardDescription>
 						{fmtNum(data.payments?.total ?? 0)} pembayaran.
@@ -652,7 +652,7 @@ function TopList({
 	const max = Math.max(0, ...sorted.map(value));
 	return (
 		<Card>
-			<CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 p-4 pb-3 sm:p-6 sm:pb-4">
+			<CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
 				<CardTitle>{title}</CardTitle>
 				<div className="flex rounded-md border p-0.5">
 					{(["pendapatan", "token", "request"] as TopTab[]).map((t) => (
@@ -916,12 +916,12 @@ export function ShowKukerKey({
 			<p className="text-sm text-destructive">KukerKey belum bisa dimuat.</p>
 		);
 	return (
-		<div className="flex min-w-0 flex-col gap-5 sm:gap-6">
+		<div className="flex min-w-0 flex-col gap-4">
 			<header className="flex flex-wrap items-start justify-between gap-4">
 				<div>
 					<div className="flex flex-wrap items-center gap-2">
-						<KeyRound className="size-6 shrink-0" />
-						<h1 className="min-w-0 text-[22px] leading-tight font-semibold sm:text-2xl">
+						<KeyRound className="size-6 shrink-0 text-muted-foreground" />
+						<h1 className="min-w-0 text-xl leading-tight font-semibold">
 							KukerKey · {kukerKeySectionLabel(section)}
 						</h1>
 					</div>
@@ -951,13 +951,13 @@ export function ShowKukerKey({
 			) : !data.configured ? (
 				<div className="grid gap-4 xl:grid-cols-2">
 					<Card>
-						<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+						<CardHeader>
 							<CardTitle>Belum dikonfigurasi</CardTitle>
 							<CardDescription className="leading-5">
 								Isi URL dan token admin.
 							</CardDescription>
 						</CardHeader>
-						<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+						<CardContent>
 							<Button asChild>
 								<a href="/dashboard/kukerkey?section=pengaturan">Isi koneksi</a>
 							</Button>
