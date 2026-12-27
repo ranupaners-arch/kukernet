@@ -546,6 +546,160 @@ async function adapterMutation<T>(
 	}
 }
 
+// Bagian dashboard per section admin: hanya endpoint yang dipakai section
+// aktif yang diambil, bukan seluruh /api/admin/dashboard.
+const dashboardParts = [
+	"ringkasan",
+	"usage",
+	"user",
+	"virtual-keys",
+	"model",
+	"provider",
+	"paket",
+	"pembayaran",
+	"request-logs",
+	"tiket",
+	"marketing",
+	"system-logs",
+	"pengaturan-sistem",
+	"kuota-gratis",
+	"monitor",
+	"playground",
+	"none",
+] as const;
+type DashboardPart = (typeof dashboardParts)[number];
+
+const itemsOf = (data: unknown) => asArray(asRecord(data).items);
+
+async function fetchDashboardPart(
+	organizationId: string,
+	email: string,
+	part: DashboardPart,
+): Promise<Partial<AdapterDashboard>> {
+	const get = <T>(path: string) =>
+		adapterRequest<T>(organizationId, email, "GET", path);
+	switch (part) {
+		case "none":
+			return {};
+		case "ringkasan": {
+			const [analytics, users, models, payments] = await Promise.all([
+				get("/api/admin/analytics"),
+				get("/api/admin/users"),
+				get("/api/admin/models"),
+				get("/api/admin/payments"),
+			]);
+			return {
+				analytics: parseAdapterAnalytics(analytics),
+				users: parseAdapterUsers(itemsOf(users)),
+				models: parseAdapterModels(itemsOf(models)),
+				payments: parseAdapterPayments(payments),
+			};
+		}
+		case "usage":
+			return {
+				analytics: parseAdapterAnalytics(await get("/api/admin/analytics")),
+			};
+		case "user": {
+			const [users, analytics] = await Promise.all([
+				get("/api/admin/users"),
+				get("/api/admin/analytics"),
+			]);
+			return {
+				users: parseAdapterUsers(itemsOf(users)),
+				analytics: parseAdapterAnalytics(analytics),
+			};
+		}
+		case "virtual-keys":
+			return {
+				virtualKeys: parseAdapterVirtualKeys(
+					itemsOf(await get("/api/admin/virtual-keys")),
+				),
+			};
+		case "model":
+			return {
+				models: parseAdapterModels(itemsOf(await get("/api/admin/models"))),
+			};
+		case "provider": {
+			const data = asRecord(await get("/api/admin/providers"));
+			return {
+				providers: parseAdapterProviders(asArray(data.items)),
+				excludedProviders: asArray(data.excluded).map((row) => ({
+					slug: str(row.slug),
+					reason: str(row.reason),
+				})),
+			};
+		}
+		case "paket":
+			return {
+				packages: parseAdapterPackages(
+					itemsOf(await get("/api/admin/packages")),
+				),
+			};
+		case "pembayaran":
+			return {
+				payments: parseAdapterPayments(await get("/api/admin/payments")),
+			};
+		case "request-logs":
+			return { logs: parseAdapterLogs(itemsOf(await get("/api/admin/logs"))) };
+		case "tiket":
+			return { tickets: parseAdapterTickets(await get("/api/admin/tickets")) };
+		case "marketing": {
+			const [coupons, announcements, affiliate] = await Promise.all([
+				get("/api/admin/coupons"),
+				get("/api/admin/announcements"),
+				get("/api/admin/affiliates"),
+			]);
+			return {
+				marketing: parseAdapterMarketing({
+					coupons: itemsOf(coupons),
+					announcements: itemsOf(announcements),
+					affiliate,
+				}),
+			};
+		}
+		case "system-logs": {
+			const [auditRows, security] = await Promise.all([
+				get("/api/admin/audit"),
+				get("/api/admin/security").catch(() => null),
+			]);
+			return {
+				audit: parseAdapterAudit(itemsOf(auditRows)),
+				security: security ? parseAdapterSecurity(security) : null,
+			};
+		}
+		case "pengaturan-sistem":
+			return {
+				settings: parseAdapterSettings(await get("/api/admin/settings")),
+			};
+		case "kuota-gratis":
+			return {
+				freeQuota: parseAdapterFreeQuota(await get("/api/admin/free-quota")),
+			};
+		case "monitor": {
+			const [monitor, analytics, logs] = await Promise.all([
+				get("/api/admin/monitor"),
+				get("/api/admin/analytics"),
+				get("/api/admin/logs"),
+			]);
+			return {
+				monitor: parseAdapterMonitor(monitor),
+				analytics: parseAdapterAnalytics(analytics),
+				logs: parseAdapterLogs(itemsOf(logs)),
+			};
+		}
+		case "playground": {
+			const [models, settings] = await Promise.all([
+				get("/api/admin/models"),
+				get("/api/admin/settings"),
+			]);
+			return {
+				models: parseAdapterModels(itemsOf(models)),
+				settings: parseAdapterSettings(settings),
+			};
+		}
+	}
+}
+
 export const kukerkeyRouter = createTRPCRouter({
 	summary: ownerProcedure.query(async ({ ctx }) => {
 		const connections = await connectionsFor(ctx.session.activeOrganizationId);
@@ -567,36 +721,44 @@ export const kukerkeyRouter = createTRPCRouter({
 		};
 	}),
 
-	dashboard: ownerProcedure.query(async ({ ctx }) => {
-		const organizationId = ctx.session.activeOrganizationId;
-		const connections = await connectionsFor(organizationId);
-		const adapter = await resolveKukerKeyAdapterConfig(organizationId);
-		if (!adapter.configured) return emptyDashboard(connections);
-		try {
-			const data = await adapterRequest<unknown>(
-				organizationId,
-				ctx.user.email,
-				"GET",
-				"/api/admin/dashboard",
-			);
-			return {
-				...emptyDashboard(connections),
-				configured: true as const,
-				source: "adapter" as const,
-				...parseAdapterDashboard(data),
-			};
-		} catch (error) {
-			const message =
-				error instanceof KukerKeyAdapterError
-					? error.message
-					: "Adapter KukerKey tidak bisa dihubungi";
-			return {
-				...emptyDashboard(connections),
-				source: "adapter" as const,
-				errors: { adapter: message },
-			};
-		}
-	}),
+	dashboard: ownerProcedure
+		.input(z.object({ part: z.enum(dashboardParts).optional() }).optional())
+		.query(async ({ ctx, input }) => {
+			const organizationId = ctx.session.activeOrganizationId;
+			const connections = await connectionsFor(organizationId);
+			const adapter = await resolveKukerKeyAdapterConfig(organizationId);
+			if (!adapter.configured) return emptyDashboard(connections);
+			try {
+				// Tanpa part: dashboard penuh (pemanggil lama). Dengan part:
+				// hanya data section aktif.
+				const parsed = input?.part
+					? await fetchDashboardPart(organizationId, ctx.user.email, input.part)
+					: parseAdapterDashboard(
+							await adapterRequest<unknown>(
+								organizationId,
+								ctx.user.email,
+								"GET",
+								"/api/admin/dashboard",
+							),
+						);
+				return {
+					...emptyDashboard(connections),
+					configured: true as const,
+					source: "adapter" as const,
+					...parsed,
+				};
+			} catch (error) {
+				const message =
+					error instanceof KukerKeyAdapterError
+						? error.message
+						: "KukerKey tidak bisa dihubungi";
+				return {
+					...emptyDashboard(connections),
+					source: "adapter" as const,
+					errors: { adapter: message },
+				};
+			}
+		}),
 
 	// ---------- Mutasi adapter (owner-only, dialog konfirmasi di UI) ----------
 

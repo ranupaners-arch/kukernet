@@ -1,18 +1,8 @@
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/server/db";
-import {
-	kukerhubAbuseLogs,
-	kukerhubCustomers,
-	kukerhubDomains,
-	kukerhubInvoices,
-	kukerhubMetering,
-	kukerhubPaymentConfig,
-	kukerhubPlans,
-	kukerhubServices,
-	kukerhubTickets,
-} from "@/server/db/schema";
+import { kukerhubAbuseLogs, kukerhubPaymentConfig } from "@/server/db/schema";
 import { logAbuse, rateLimitAllow } from "@/server/utils/kukerhub-abuse";
 import { summarizeServiceMetering } from "@/server/utils/kukerhub-metering";
 import {
@@ -24,10 +14,7 @@ import {
 	adapterRequest,
 	KukerKeyAdapterError,
 } from "@/server/utils/kukerkey-admin";
-import {
-	createSumopodPayment,
-	getSumopodPaymentConfig,
-} from "@/server/utils/sumopod-payment";
+import { getSumopodPaymentConfig } from "@/server/utils/sumopod-payment";
 import { createTRPCRouter, ownerProcedure } from "../trpc";
 
 const sections = [
@@ -43,7 +30,6 @@ const sections = [
 ] as const;
 
 const idInput = z.object({ id: z.string().min(1) });
-const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 // Akun dashboard pelanggan KukerHub (hub.kukerjain.dev) hidup di adapter
 // foundation yang sama dengan KukerKey: pengaturan, metode login, sesi,
@@ -130,16 +116,6 @@ async function adapterCall<T>(
 		throw error;
 	}
 }
-
-
-// Data KukerHub satu sumber di foundation. Mutasi tabel lokal lama
-// dinonaktifkan jujur agar tidak lahir split-brain baru.
-const foundationOnly = <T>(what: string): T => {
-	throw new TRPCError({
-		code: "BAD_REQUEST",
-		message: `${what} dikelola di foundation KukerHub, bukan tabel lokal KukerNet. Gunakan alur pelanggan/admin foundation.`,
-	});
-};
 
 const policyInput = z.object({
 	google_login: z.boolean().optional(),
@@ -249,7 +225,8 @@ export const kukerhubRouter = createTRPCRouter({
 				status: str(sv.status),
 				startDate: str(sv.created_at).slice(0, 10),
 				dueDate: str(sv.due_date),
-				notes: [str(sv.type), str(sv.email)].filter(Boolean).join(" · ") || null,
+				notes:
+					[str(sv.type), str(sv.email)].filter(Boolean).join(" · ") || null,
 				provisionStatus: str(sv.status),
 				provisionRef: str(sv.container_name) || null,
 				provisionNote: str(sv.provisioning_error) || null,
@@ -343,157 +320,55 @@ export const kukerhubRouter = createTRPCRouter({
 		};
 	}),
 
-	customerCreate: ownerProcedure
-		.input(
-			z.object({
-				name: z.string().min(1),
-				email: z.string().email(),
-				phone: z.string().optional(),
-				notes: z.string().optional(),
-			}),
-		)
-		.mutation(async ({ input, ctx }) => {
-			foundationOnly("Pelanggan");
-		}),
-	customerUpdate: ownerProcedure
-		.input(
-			z.object({
-				id: z.string().min(1),
-				name: z.string().min(1),
-				email: z.string().email(),
-				phone: z.string().optional(),
-				notes: z.string().optional(),
-				status: z.enum(["active", "inactive"]),
-			}),
-		)
-		.mutation(async ({ input, ctx }) => {
-			foundationOnly("Pelanggan");
-		}),
-
-	planCreate: ownerProcedure
-		.input(
-			z.object({
-				name: z.string().min(1),
-				priceRupiah: z.number().int().min(0),
-				specs: z.string().optional(),
-				bandwidthGb: z.number().int().min(0),
-				storageGb: z.number().int().min(0),
-				cpuCores: z.number().int().min(0),
-			}),
-		)
-		.mutation(async ({ input, ctx }) => {
-			foundationOnly("Paket dan harga");
-		}),
-	planUpdate: ownerProcedure
-		.input(
-			z.object({
-				id: z.string().min(1),
-				name: z.string().min(1),
-				priceRupiah: z.number().int().min(0),
-				specs: z.string().optional(),
-				bandwidthGb: z.number().int().min(0),
-				storageGb: z.number().int().min(0),
-				cpuCores: z.number().int().min(0),
-				active: z.enum(["yes", "no"]),
-			}),
-		)
-		.mutation(async ({ input, ctx }) => {
-			foundationOnly("Paket dan harga");
-		}),
-
-	serviceCreate: ownerProcedure
-		.input(
-			z.object({
-				customerId: z.string().min(1),
-				planId: z.string().min(1),
-				label: z.string().min(1),
-				startDate: dateStr,
-				dueDate: dateStr,
-				notes: z.string().optional(),
-			}),
-		)
-		.mutation(async ({ input, ctx }) => {
-			foundationOnly("Layanan");
-		}),
 	serviceStatus: ownerProcedure
 		.input(
 			idInput.extend({
 				status: z.enum(["active", "suspended", "stopped"]),
-				dueDate: dateStr.optional(),
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			const action = input.status === "active" ? "start" : input.status === "suspended" ? "suspend" : "stop";
-			return adapterCall(ctx, "POST", `/api/admin/kukerhub/services/${encodeURIComponent(input.id)}/actions`, { action });
-		}),
-
-	domainCreate: ownerProcedure
-		.input(
-			z.object({
-				domain: z.string().min(3),
-				serviceId: z.string().optional(),
-				expiresAt: dateStr.optional(),
-			}),
-		)
-		.mutation(async ({ input, ctx }) => {
-			foundationOnly("Domain");
-		}),
-	domainStatus: ownerProcedure
-		.input(
-			idInput.extend({
-				status: z.enum(["active", "pending", "expired"]),
-			}),
-		)
-		.mutation(async ({ input, ctx }) => {
-			foundationOnly("Domain");
+			const action =
+				input.status === "active"
+					? "start"
+					: input.status === "suspended"
+						? "suspend"
+						: "stop";
+			return adapterCall(
+				ctx,
+				"POST",
+				`/api/admin/kukerhub/services/${encodeURIComponent(input.id)}/actions`,
+				{ action },
+			);
 		}),
 
 	invoiceCreate: ownerProcedure
 		.input(
 			z.object({
 				serviceId: z.string().min(1),
-				amountRupiah: z.number().int().min(0),
-				dueDate: dateStr,
-				notes: z.string().optional(),
+				months: z.number().int().min(1).max(24).optional(),
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			return adapterCall(ctx, "POST", `/api/admin/kukerhub/services/${encodeURIComponent(input.serviceId)}/renewal-invoice`, { months: 1 });
+			return adapterCall(
+				ctx,
+				"POST",
+				`/api/admin/kukerhub/services/${encodeURIComponent(input.serviceId)}/renewal-invoice`,
+				{ months: input.months ?? 1 },
+			);
 		}),
 	invoiceStatus: ownerProcedure
 		.input(
 			idInput.extend({
-				status: z.enum(["paid", "unpaid"]),
+				status: z.literal("paid"),
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			if (input.status !== "paid") foundationOnly("Mengembalikan tagihan jadi belum bayar");
-			return adapterCall(ctx, "POST", `/api/admin/kukerhub/invoices/${encodeURIComponent(input.id)}/mark-paid`, {});
-		}),
-
-	invoiceCreateQris: ownerProcedure
-		.input(idInput)
-		.mutation(async ({ input, ctx }) =>
-			foundationOnly<{
-				error: string | null;
-				message: string | null;
-				environment: string;
-				paymentStatus: string | null;
-			}>("QRIS tagihan"),
-		),
-
-	meteringCreate: ownerProcedure
-		.input(
-			z.object({
-				serviceId: z.string().min(1),
-				period: z.string().regex(/^\d{4}-\d{2}$/),
-				bandwidthGb: z.number().int().min(0),
-				storageGb: z.number().int().min(0),
-				cpuPercent: z.number().int().min(0).max(1000),
-			}),
-		)
-		.mutation(async ({ input, ctx }) => {
-			foundationOnly("Metering");
+			return adapterCall(
+				ctx,
+				"POST",
+				`/api/admin/kukerhub/invoices/${encodeURIComponent(input.id)}/mark-paid`,
+				{},
+			);
 		}),
 
 	paymentConfigSave: ownerProcedure
@@ -552,17 +427,6 @@ export const kukerhubRouter = createTRPCRouter({
 		return { deleted: true as const };
 	}),
 
-	ticketCreate: ownerProcedure
-		.input(
-			z.object({
-				subject: z.string().min(1),
-				body: z.string().optional(),
-				customerId: z.string().optional(),
-			}),
-		)
-		.mutation(async ({ input, ctx }) => {
-			foundationOnly("Tiket support");
-		}),
 	ticketStatus: ownerProcedure
 		.input(
 			idInput.extend({
@@ -570,60 +434,14 @@ export const kukerhubRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			return adapterCall(ctx, "POST", `/api/admin/kukerhub/tickets/${encodeURIComponent(input.id)}/reply`, { status: input.status });
+			return adapterCall(
+				ctx,
+				"POST",
+				`/api/admin/kukerhub/tickets/${encodeURIComponent(input.id)}/reply`,
+				{ status: input.status },
+			);
 		}),
 
-	// --- CRUD pelengkap: edit/hapus yang sebelumnya belum ada ---
-
-	customerDelete: ownerProcedure
-		.input(idInput)
-		.mutation(async ({ input, ctx }) => {
-			foundationOnly("Pelanggan");
-		}),
-
-	planDelete: ownerProcedure.input(idInput).mutation(async ({ input, ctx }) => {
-			foundationOnly("Paket dan harga");
-		}),
-	serviceUpdate: ownerProcedure
-		.input(
-			z.object({
-				id: z.string().min(1),
-				customerId: z.string().min(1),
-				planId: z.string().min(1),
-				label: z.string().min(1),
-				startDate: dateStr,
-				dueDate: dateStr,
-			}),
-		)
-		.mutation(async () => {
-			foundationOnly("Layanan");
-		}),
-	serviceDelete: ownerProcedure
-		.input(idInput)
-		.mutation(async ({ input, ctx }) => {
-			foundationOnly("Layanan");
-		}),
-
-	domainUpdate: ownerProcedure
-		.input(
-			z.object({
-				id: z.string().min(1),
-				domain: z.string().min(3),
-				serviceId: z.string().optional(),
-				expiresAt: dateStr.optional(),
-			}),
-		)
-		.mutation(async ({ input, ctx }) => {
-			foundationOnly("Domain");
-		}),
-	domainDelete: ownerProcedure
-		.input(idInput)
-		.mutation(async ({ input, ctx }) => {
-			foundationOnly("Domain");
-		}),
-
-	// Cek ketersediaan domain lewat RDAP registry asli (server-side).
-	// Pembelian belum tersambung: hasil cek tidak pernah menjanjikan order.
 	domainCheck: ownerProcedure
 		.input(z.object({ domain: z.string().min(3).max(253) }))
 		.mutation(async ({ input, ctx }) => {
@@ -663,61 +481,22 @@ export const kukerhubRouter = createTRPCRouter({
 			return { result, domain: saved };
 		}),
 
-	invoiceUpdate: ownerProcedure
-		.input(
-			z.object({
-				id: z.string().min(1),
-				amountRupiah: z.number().int().min(0),
-				dueDate: dateStr,
-				notes: z.string().optional(),
-			}),
-		)
-		.mutation(async ({ input, ctx }) => {
-			foundationOnly("Tagihan");
-		}),
-	invoiceDelete: ownerProcedure
-		.input(idInput)
-		.mutation(async ({ input, ctx }) => {
-			foundationOnly("Tagihan");
-		}),
-
-	meteringUpdate: ownerProcedure
-		.input(
-			z.object({
-				id: z.string().min(1),
-				period: z.string().regex(/^\d{4}-\d{2}$/),
-				bandwidthGb: z.number().int().min(0),
-				storageGb: z.number().int().min(0),
-				cpuPercent: z.number().int().min(0).max(1000),
-			}),
-		)
-		.mutation(async ({ input, ctx }) => {
-			foundationOnly("Metering");
-		}),
-	meteringDelete: ownerProcedure
-		.input(idInput)
-		.mutation(async ({ input, ctx }) => {
-			foundationOnly("Metering");
-		}),
-
 	ticketUpdate: ownerProcedure
 		.input(
 			z.object({
 				id: z.string().min(1),
-				subject: z.string().min(1),
-				body: z.string().optional(),
-				customerId: z.string().optional(),
+				body: z.string().min(1),
+				status: z.enum(["open", "answered", "closed"]).optional(),
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			return adapterCall(ctx, "POST", `/api/admin/kukerhub/tickets/${encodeURIComponent(input.id)}/reply`, { body: input.body });
+			return adapterCall(
+				ctx,
+				"POST",
+				`/api/admin/kukerhub/tickets/${encodeURIComponent(input.id)}/reply`,
+				{ body: input.body, status: input.status },
+			);
 		}),
-	ticketDelete: ownerProcedure
-		.input(idInput)
-		.mutation(async ({ input, ctx }) => {
-			foundationOnly("Tiket support");
-		}),
-
 	// --- Provisioning: container KukerNet untuk layanan KukerHub ---
 
 	serviceProvision: ownerProcedure
@@ -728,10 +507,28 @@ export const kukerhubRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			const action = input.action === "create" ? "start" : input.action === "unsuspend" ? "start" : input.action;
-			const result = await adapterCall<Record<string, unknown>>(ctx, "POST", `/api/admin/kukerhub/services/${encodeURIComponent(input.id)}/actions`, { action });
-			return { ok: true as const, service: result, note: String(result.message ?? "Aksi layanan foundation dijalankan.") };
+			const action =
+				input.action === "create"
+					? "start"
+					: input.action === "unsuspend"
+						? "start"
+						: input.action;
+			const result = await adapterCall<Record<string, unknown>>(
+				ctx,
+				"POST",
+				`/api/admin/kukerhub/services/${encodeURIComponent(input.id)}/actions`,
+				{ action },
+			);
+			return {
+				ok: true as const,
+				service: result,
+				note: String(result.message ?? "Aksi layanan foundation dijalankan."),
+			};
 		}),
+
+	meteringCollect: ownerProcedure.mutation(async ({ ctx }) =>
+		adapterCall(ctx, "POST", "/api/admin/kukerhub/metering/collect", {}),
+	),
 
 	accounts: ownerProcedure.query(async ({ ctx }) =>
 		adapterCall<KukerHubAccountsResult>(

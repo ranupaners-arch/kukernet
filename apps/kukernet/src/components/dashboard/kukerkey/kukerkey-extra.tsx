@@ -41,28 +41,9 @@ import {
 
 type Dashboard = inferRouterOutputs<AppRouter>["kukerkey"]["dashboard"];
 
-export const fmtNum = (value: number) =>
-	new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(value);
-export const fmtIdr = (value: number) =>
-	`Rp${new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Math.round(value))}`;
-export const fmtDate = (value: string) => {
-	if (!value) return "-";
-	const date = new Date(value);
-	return Number.isNaN(date.getTime())
-		? value
-		: new Intl.DateTimeFormat("id-ID", {
-				day: "numeric",
-				month: "short",
-				year: "numeric",
-				hour: "2-digit",
-				minute: "2-digit",
-			}).format(date);
-};
+export { fmtDate, fmtIdr, fmtIdrPrecise, fmtNum } from "~/lib/kuker-format";
 
-export const fmtIdrPrecise = (value: number) =>
-	value !== 0 && Math.abs(value) < 1
-		? `Rp${value.toLocaleString("id-ID", { maximumFractionDigits: 4 })}`
-		: fmtIdr(value);
+import { fmtDate, fmtIdr, fmtIdrPrecise, fmtNum } from "~/lib/kuker-format";
 
 export function StatusDot({
 	tone,
@@ -117,26 +98,6 @@ export function StatCard({
 				</p>
 				{hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
 			</CardContent>
-		</Card>
-	);
-}
-
-export function NotConnected({
-	title,
-	reason,
-}: {
-	title: string;
-	reason: string;
-}) {
-	return (
-		<Card>
-			<CardHeader>
-				<div className="flex flex-wrap items-center gap-2">
-					<CardTitle>{title}</CardTitle>
-					<Badge variant="outline">Belum tersambung</Badge>
-				</div>
-				<CardDescription className="leading-5">{reason}</CardDescription>
-			</CardHeader>
 		</Card>
 	);
 }

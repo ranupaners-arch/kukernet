@@ -44,21 +44,20 @@ import {
 	TableRow,
 } from "~/components/ui/table";
 import { Textarea } from "~/components/ui/textarea";
+import {
+	fmtAgo,
+	fmtDate,
+	fmtIdr,
+	fmtIdrPrecise,
+	fmtNum,
+} from "~/lib/kuker-format";
 import type {
 	KukerKeyMarketingTab,
 	KukerKeyPengaturanTab,
 } from "~/lib/kuker-sections";
 import { api } from "~/utils/api";
 import { KukerKeyMonitorChart } from "./kuker-charts";
-import {
-	fmtDate,
-	fmtIdr,
-	fmtIdrPrecise,
-	fmtNum,
-	PartError,
-	StatCard,
-	StatusDot,
-} from "./kukerkey-extra";
+import { PartError, StatCard, StatusDot } from "./kukerkey-extra";
 
 type Dashboard = inferRouterOutputs<AppRouter>["kukerkey"]["dashboard"];
 type User = NonNullable<Dashboard["users"]>[number];
@@ -133,6 +132,46 @@ export function ConfirmButton({
 	);
 }
 
+// Konfirmasi untuk form native: submit form mengisi nilai, dialog ini
+// yang menjalankan mutasi setelah disetujui.
+export function PendingConfirm({
+	open,
+	title,
+	description,
+	confirmLabel,
+	onCancel,
+	onConfirm,
+}: {
+	open: boolean;
+	title: string;
+	description: string;
+	confirmLabel: string;
+	onCancel: () => void;
+	onConfirm: () => void;
+}) {
+	return (
+		<AlertDialog
+			open={open}
+			onOpenChange={(next) => {
+				if (!next) onCancel();
+			}}
+		>
+			<AlertDialogContent>
+				<AlertDialogHeader>
+					<AlertDialogTitle>{title}</AlertDialogTitle>
+					<AlertDialogDescription>{description}</AlertDialogDescription>
+				</AlertDialogHeader>
+				<AlertDialogFooter>
+					<AlertDialogCancel>Batal</AlertDialogCancel>
+					<AlertDialogAction onClick={onConfirm}>
+						{confirmLabel}
+					</AlertDialogAction>
+				</AlertDialogFooter>
+			</AlertDialogContent>
+		</AlertDialog>
+	);
+}
+
 // ---------- Pengguna: saldo + status ----------
 
 export function UserActions({
@@ -144,15 +183,16 @@ export function UserActions({
 }) {
 	const invalidate = useKukerKeyInvalidate();
 	const [open, setOpen] = useState(false);
-	const [amount, setAmount] = useState("");
-	const [note, setNote] = useState("");
+	const [pending, setPending] = useState<{
+		delta: number;
+		note: string;
+	} | null>(null);
 	const [msg, setMsg] = useState("");
 	const credit = api.kukerkey.userCredit.useMutation({
 		onSuccess: () => {
 			invalidate();
+			setPending(null);
 			setOpen(false);
-			setAmount("");
-			setNote("");
 		},
 		onError: (e) => setMsg(e.message),
 	});
@@ -161,7 +201,6 @@ export function UserActions({
 		onError: (e) => setMsg(e.message),
 	});
 	if (!enabled) return null;
-	const delta = Number(amount.replace(/[^\d-]/g, ""));
 	return (
 		<div className="flex flex-wrap items-center gap-1.5">
 			<Dialog open={open} onOpenChange={setOpen}>
@@ -178,42 +217,68 @@ export function UserActions({
 							mengurangi.
 						</DialogDescription>
 					</DialogHeader>
-					<div className="flex flex-col gap-3">
+					<form
+						className="flex flex-col gap-3"
+						onSubmit={(e) => {
+							e.preventDefault();
+							const form = new FormData(e.currentTarget);
+							const delta = Number(
+								String(form.get("amount") ?? "").replace(/[^\d-]/g, ""),
+							);
+							if (!delta) {
+								setMsg("Isi jumlah selain 0.");
+								return;
+							}
+							setMsg("");
+							setPending({ delta, note: String(form.get("note") ?? "") });
+						}}
+					>
 						<Field label="Jumlah (Rp, negatif untuk mengurangi)">
 							<Input
-								inputMode="numeric"
+								name="amount"
+								type="number"
+								required
 								placeholder="contoh 10000 atau -5000"
-								value={amount}
-								onChange={(e) => setAmount(e.target.value)}
 							/>
 						</Field>
 						<Field label="Catatan">
-							<Input
-								placeholder="alasan penyesuaian"
-								value={note}
-								onChange={(e) => setNote(e.target.value)}
-							/>
+							<Input name="note" placeholder="alasan penyesuaian" />
 						</Field>
 						{msg ? <p className="text-sm text-destructive">{msg}</p> : null}
-					</div>
-					<DialogFooter>
-						<Button variant="outline" onClick={() => setOpen(false)}>
-							Batal
-						</Button>
-						<ConfirmButton
-							label="Simpan saldo"
-							title="Konfirmasi perubahan saldo"
-							description={`${delta >= 0 ? "Tambah" : "Kurangi"} saldo ${user.email} sebesar ${fmtIdr(Math.abs(delta))}${note ? ` dengan catatan "${note}"` : ""}. Saldo baru ${fmtIdr(user.balanceIdr + delta)}.`}
-							confirmLabel="Ya, ubah saldo"
-							disabled={!delta || credit.isPending}
-							variant="default"
-							onConfirm={() =>
-								credit.mutate({ userId: user.id, deltaIdr: delta, note })
-							}
-						/>
-					</DialogFooter>
+						<DialogFooter>
+							<Button
+								type="button"
+								variant="outline"
+								onClick={() => setOpen(false)}
+							>
+								Batal
+							</Button>
+							<Button type="submit" disabled={credit.isPending}>
+								Simpan saldo
+							</Button>
+						</DialogFooter>
+					</form>
 				</DialogContent>
 			</Dialog>
+			<PendingConfirm
+				open={pending !== null}
+				title="Konfirmasi perubahan saldo"
+				description={
+					pending
+						? `${pending.delta >= 0 ? "Tambah" : "Kurangi"} saldo ${user.email} sebesar ${fmtIdr(Math.abs(pending.delta))}${pending.note ? ` dengan catatan "${pending.note}"` : ""}. Saldo baru ${fmtIdr(user.balanceIdr + pending.delta)}.`
+						: ""
+				}
+				confirmLabel="Ya, ubah saldo"
+				onCancel={() => setPending(null)}
+				onConfirm={() =>
+					pending &&
+					credit.mutate({
+						userId: user.id,
+						deltaIdr: pending.delta,
+						note: pending.note,
+					})
+				}
+			/>
 			<ConfirmButton
 				label={user.disabled ? "Aktifkan" : "Nonaktifkan"}
 				title={
@@ -248,13 +313,12 @@ export function ModelActions({
 }) {
 	const invalidate = useKukerKeyInvalidate();
 	const [open, setOpen] = useState(false);
-	const [markup, setMarkup] = useState(
-		model.markupPercent != null ? String(model.markupPercent) : "20",
-	);
+	const [pending, setPending] = useState<number | null>(null);
 	const [msg, setMsg] = useState("");
 	const update = api.kukerkey.modelUpdate.useMutation({
 		onSuccess: () => {
 			invalidate();
+			setPending(null);
 			setOpen(false);
 		},
 		onError: (e) => setMsg(e.message),
@@ -279,35 +343,55 @@ export function ModelActions({
 							, jual sekarang {fmtIdr(model.inputPriceIdr)} / 1M.
 						</DialogDescription>
 					</DialogHeader>
-					<Field label="Markup persen di atas modal">
-						<Input
-							inputMode="decimal"
-							value={markup}
-							onChange={(e) => setMarkup(e.target.value)}
-						/>
-					</Field>
-					{msg ? <p className="text-sm text-destructive">{msg}</p> : null}
-					<DialogFooter>
-						<Button variant="outline" onClick={() => setOpen(false)}>
-							Batal
-						</Button>
-						<ConfirmButton
-							label="Simpan markup"
-							title="Konfirmasi markup model"
-							description={`Markup ${model.slug} ${markup}% di atas modal. Harga jual berubah seketika.`}
-							confirmLabel="Ya, simpan"
-							disabled={update.isPending || markup === ""}
-							variant="default"
-							onConfirm={() =>
-								update.mutate({
-									slug: model.slug,
-									markupPercent: Number(markup),
-								})
-							}
-						/>
-					</DialogFooter>
+					<form
+						className="flex flex-col gap-3"
+						onSubmit={(e) => {
+							e.preventDefault();
+							const markup = Number(
+								new FormData(e.currentTarget).get("markup"),
+							);
+							if (Number.isFinite(markup)) setPending(markup);
+						}}
+					>
+						<Field label="Markup persen di atas modal">
+							<Input
+								name="markup"
+								type="number"
+								required
+								min={0}
+								step="any"
+								defaultValue={
+									model.markupPercent != null ? model.markupPercent : 20
+								}
+							/>
+						</Field>
+						{msg ? <p className="text-sm text-destructive">{msg}</p> : null}
+						<DialogFooter>
+							<Button
+								type="button"
+								variant="outline"
+								onClick={() => setOpen(false)}
+							>
+								Batal
+							</Button>
+							<Button type="submit" disabled={update.isPending}>
+								Simpan markup
+							</Button>
+						</DialogFooter>
+					</form>
 				</DialogContent>
 			</Dialog>
+			<PendingConfirm
+				open={pending !== null}
+				title="Konfirmasi markup model"
+				description={`Markup ${model.slug} ${pending ?? ""}% di atas modal. Harga jual berubah seketika.`}
+				confirmLabel="Ya, simpan"
+				onCancel={() => setPending(null)}
+				onConfirm={() =>
+					pending !== null &&
+					update.mutate({ slug: model.slug, markupPercent: pending })
+				}
+			/>
 			<ConfirmButton
 				label={model.active ? "Nonaktifkan" : "Aktifkan"}
 				title={`${model.active ? "Nonaktifkan" : "Aktifkan"} ${model.slug}?`}
@@ -330,115 +414,141 @@ export function ModelActions({
 export function PackageForm({ pkg, enabled }: { pkg?: Pkg; enabled: boolean }) {
 	const invalidate = useKukerKeyInvalidate();
 	const [open, setOpen] = useState(false);
-	const [id, setId] = useState(pkg?.id ?? "");
-	const [name, setName] = useState(pkg?.name ?? "");
-	const [tokens, setTokens] = useState(pkg ? String(pkg.tokens) : "");
-	const [price, setPrice] = useState(pkg ? String(pkg.priceIdr) : "");
-	const [validDays, setValidDays] = useState(
-		pkg ? String(pkg.validDays) : "30",
-	);
-	const [models, setModels] = useState(pkg?.models.join(", ") ?? "");
 	const [active, setActive] = useState(pkg?.active ?? true);
+	const [pending, setPending] = useState<{
+		id: string;
+		name: string;
+		tokens: number;
+		priceIdr: number;
+		validDays: number;
+		models: string[];
+	} | null>(null);
 	const [msg, setMsg] = useState("");
 	const upsert = api.kukerkey.packageUpsert.useMutation({
 		onSuccess: () => {
 			invalidate();
+			setPending(null);
 			setOpen(false);
 		},
 		onError: (e) => setMsg(e.message),
 	});
 	if (!enabled) return null;
 	return (
-		<Dialog open={open} onOpenChange={setOpen}>
-			<DialogTrigger asChild>
-				<Button size="sm" variant={pkg ? "outline" : "default"}>
-					{pkg ? "Ubah paket" : "Paket baru"}
-				</Button>
-			</DialogTrigger>
-			<DialogContent>
-				<DialogHeader>
-					<DialogTitle>
-						{pkg ? `Ubah ${pkg.name}` : "Paket token baru"}
-					</DialogTitle>
-					<DialogDescription>
-						Harga baru tidak mengubah paket yang sudah dibeli.
-					</DialogDescription>
-				</DialogHeader>
-				<div className="grid gap-3 sm:grid-cols-2">
-					<Field label="ID paket">
-						<Input
-							value={id}
-							disabled={Boolean(pkg)}
-							placeholder="paket-baru"
-							onChange={(e) => setId(e.target.value)}
-						/>
-					</Field>
-					<Field label="Nama">
-						<Input value={name} onChange={(e) => setName(e.target.value)} />
-					</Field>
-					<Field label="Token">
-						<Input
-							inputMode="numeric"
-							value={tokens}
-							onChange={(e) => setTokens(e.target.value)}
-						/>
-					</Field>
-					<Field label="Harga (Rp)">
-						<Input
-							inputMode="numeric"
-							value={price}
-							onChange={(e) => setPrice(e.target.value)}
-						/>
-					</Field>
-					<Field label="Masa berlaku (hari)">
-						<Input
-							inputMode="numeric"
-							value={validDays}
-							onChange={(e) => setValidDays(e.target.value)}
-						/>
-					</Field>
-					<Field label="Model (pisah koma)">
-						<Input
-							value={models}
-							placeholder="glm-5.3-flash"
-							onChange={(e) => setModels(e.target.value)}
-						/>
-					</Field>
-					<div className="flex items-center gap-2">
-						<Switch checked={active} onCheckedChange={setActive} />
-						<Label className="text-sm">Aktif dijual</Label>
-					</div>
-				</div>
-				{msg ? <p className="text-sm text-destructive">{msg}</p> : null}
-				<DialogFooter>
-					<Button variant="outline" onClick={() => setOpen(false)}>
-						Batal
+		<>
+			<Dialog open={open} onOpenChange={setOpen}>
+				<DialogTrigger asChild>
+					<Button size="sm" variant={pkg ? "outline" : "default"}>
+						{pkg ? "Ubah paket" : "Paket baru"}
 					</Button>
-					<ConfirmButton
-						label="Simpan paket"
-						title="Konfirmasi paket"
-						description={`Simpan paket ${name || id}: ${fmtNum(Number(tokens) || 0)} token, ${fmtIdr(Number(price) || 0)}, ${validDays} hari, ${active ? "aktif" : "nonaktif"}.`}
-						confirmLabel="Ya, simpan"
-						disabled={upsert.isPending || !id || !tokens || !price}
-						variant="default"
-						onConfirm={() =>
-							upsert.mutate({
-								id,
-								name,
-								tokens: Number(tokens),
-								priceIdr: Number(price),
-								validDays: Number(validDays),
-								models: models
+				</DialogTrigger>
+				<DialogContent>
+					<DialogHeader>
+						<DialogTitle>
+							{pkg ? `Ubah ${pkg.name}` : "Paket token baru"}
+						</DialogTitle>
+						<DialogDescription>
+							Harga baru tidak mengubah paket yang sudah dibeli.
+						</DialogDescription>
+					</DialogHeader>
+					<form
+						className="flex flex-col gap-3"
+						onSubmit={(e) => {
+							e.preventDefault();
+							const form = new FormData(e.currentTarget);
+							setPending({
+								id: pkg?.id ?? String(form.get("id") ?? "").trim(),
+								name: String(form.get("name") ?? "").trim(),
+								tokens: Number(form.get("tokens")),
+								priceIdr: Number(form.get("price")),
+								validDays: Number(form.get("validDays")),
+								models: String(form.get("models") ?? "")
 									.split(",")
 									.map((item) => item.trim())
 									.filter(Boolean),
-								active,
-							})
-						}
-					/>
-				</DialogFooter>
-			</DialogContent>
-		</Dialog>
+							});
+						}}
+					>
+						<div className="grid gap-3 sm:grid-cols-2">
+							<Field label="ID paket">
+								<Input
+									name="id"
+									required
+									disabled={Boolean(pkg)}
+									defaultValue={pkg?.id ?? ""}
+									placeholder="paket-baru"
+								/>
+							</Field>
+							<Field label="Nama">
+								<Input name="name" required defaultValue={pkg?.name ?? ""} />
+							</Field>
+							<Field label="Token">
+								<Input
+									name="tokens"
+									type="number"
+									required
+									min={0}
+									defaultValue={pkg?.tokens ?? ""}
+								/>
+							</Field>
+							<Field label="Harga (Rp)">
+								<Input
+									name="price"
+									type="number"
+									required
+									min={0}
+									defaultValue={pkg?.priceIdr ?? ""}
+								/>
+							</Field>
+							<Field label="Masa berlaku (hari)">
+								<Input
+									name="validDays"
+									type="number"
+									required
+									min={1}
+									defaultValue={pkg?.validDays ?? 30}
+								/>
+							</Field>
+							<Field label="Model (pisah koma)">
+								<Input
+									name="models"
+									defaultValue={pkg?.models.join(", ") ?? ""}
+									placeholder="glm-5.3-flash"
+								/>
+							</Field>
+							<div className="flex items-center gap-2">
+								<Switch checked={active} onCheckedChange={setActive} />
+								<Label className="text-sm">Aktif dijual</Label>
+							</div>
+						</div>
+						{msg ? <p className="text-sm text-destructive">{msg}</p> : null}
+						<DialogFooter>
+							<Button
+								type="button"
+								variant="outline"
+								onClick={() => setOpen(false)}
+							>
+								Batal
+							</Button>
+							<Button type="submit" disabled={upsert.isPending}>
+								Simpan paket
+							</Button>
+						</DialogFooter>
+					</form>
+				</DialogContent>
+			</Dialog>
+			<PendingConfirm
+				open={pending !== null}
+				title="Konfirmasi paket"
+				description={
+					pending
+						? `Simpan paket ${pending.name || pending.id}: ${fmtNum(pending.tokens)} token, ${fmtIdr(pending.priceIdr)}, ${pending.validDays} hari, ${active ? "aktif" : "nonaktif"}.`
+						: ""
+				}
+				confirmLabel="Ya, simpan"
+				onCancel={() => setPending(null)}
+				onConfirm={() => pending && upsert.mutate({ ...pending, active })}
+			/>
+		</>
 	);
 }
 
@@ -461,7 +571,6 @@ export function ProviderActions({
 	enabled: boolean;
 }) {
 	const invalidate = useKukerKeyInvalidate();
-	const [priority, setPriority] = useState(String(provider.priority || ""));
 	const [msg, setMsg] = useState("");
 	const settings = api.kukerkey.providerSettings.useMutation({
 		onSuccess: invalidate,
@@ -478,26 +587,36 @@ export function ProviderActions({
 	return (
 		<div className="flex flex-col gap-1.5">
 			<div className="flex flex-wrap items-center gap-1.5">
-				<Input
-					className="h-8 w-20"
-					inputMode="numeric"
-					aria-label={`Prioritas ${provider.name}`}
-					value={priority}
-					onChange={(e) => setPriority(e.target.value)}
-				/>
-				<Button
-					size="sm"
-					variant="outline"
-					disabled={settings.isPending || !priority}
-					onClick={() =>
-						settings.mutate({
-							slug: provider.slug,
-							priority: Number(priority),
-						})
-					}
+				<form
+					className="flex items-center gap-1.5"
+					onSubmit={(e) => {
+						e.preventDefault();
+						const priority = Number(
+							new FormData(e.currentTarget).get("priority"),
+						);
+						if (priority > 0)
+							settings.mutate({ slug: provider.slug, priority });
+					}}
 				>
-					Prioritas
-				</Button>
+					<Input
+						name="priority"
+						type="number"
+						required
+						min={1}
+						max={999}
+						className="h-8 w-20"
+						aria-label={`Prioritas ${provider.name}`}
+						defaultValue={provider.priority || ""}
+					/>
+					<Button
+						size="sm"
+						variant="outline"
+						type="submit"
+						disabled={settings.isPending}
+					>
+						Prioritas
+					</Button>
+				</form>
 				<ConfirmButton
 					label="Buat channel"
 					title={`Buat channel ${provider.name}?`}
@@ -596,13 +715,11 @@ export function TicketActions({
 }) {
 	const invalidate = useKukerKeyInvalidate();
 	const [open, setOpen] = useState(false);
-	const [body, setBody] = useState("");
 	const [msg, setMsg] = useState("");
 	const reply = api.kukerkey.ticketReply.useMutation({
 		onSuccess: () => {
 			invalidate();
 			setOpen(false);
-			setBody("");
 		},
 		onError: (e) => setMsg(e.message),
 	});
@@ -640,25 +757,33 @@ export function TicketActions({
 							</div>
 						))}
 					</div>
-					<Field label="Balasan admin">
-						<Textarea
-							value={body}
-							onChange={(e) => setBody(e.target.value)}
-							rows={4}
-						/>
-					</Field>
-					{msg ? <p className="text-sm text-destructive">{msg}</p> : null}
-					<DialogFooter>
-						<Button variant="outline" onClick={() => setOpen(false)}>
-							Batal
-						</Button>
-						<Button
-							disabled={reply.isPending || !body.trim()}
-							onClick={() => reply.mutate({ id: ticket.id, body })}
-						>
-							Kirim balasan
-						</Button>
-					</DialogFooter>
+					<form
+						className="flex flex-col gap-3"
+						onSubmit={(e) => {
+							e.preventDefault();
+							const body = String(
+								new FormData(e.currentTarget).get("body") ?? "",
+							).trim();
+							if (body) reply.mutate({ id: ticket.id, body });
+						}}
+					>
+						<Field label="Balasan admin">
+							<Textarea name="body" required rows={4} />
+						</Field>
+						{msg ? <p className="text-sm text-destructive">{msg}</p> : null}
+						<DialogFooter>
+							<Button
+								type="button"
+								variant="outline"
+								onClick={() => setOpen(false)}
+							>
+								Batal
+							</Button>
+							<Button type="submit" disabled={reply.isPending}>
+								Kirim balasan
+							</Button>
+						</DialogFooter>
+					</form>
 				</DialogContent>
 			</Dialog>
 			{ticket.status !== "closed" ? (
@@ -695,19 +820,18 @@ export function MarketingActions({
 }) {
 	const invalidate = useKukerKeyInvalidate();
 	const [couponOpen, setCouponOpen] = useState(false);
-	const [code, setCode] = useState("");
-	const [value, setValue] = useState("");
-	const [maxRedemptions, setMaxRedemptions] = useState("");
+	const [pendingCoupon, setPendingCoupon] = useState<{
+		code: string;
+		valueIdr: number;
+		maxRedemptions: number;
+	} | null>(null);
 	const [annOpen, setAnnOpen] = useState(false);
-	const [title, setTitle] = useState("");
-	const [body, setBody] = useState("");
 	const [msg, setMsg] = useState("");
 	const couponCreate = api.kukerkey.couponCreate.useMutation({
 		onSuccess: () => {
 			invalidate();
+			setPendingCoupon(null);
 			setCouponOpen(false);
-			setCode("");
-			setValue("");
 		},
 		onError: (e) => setMsg(e.message),
 	});
@@ -715,8 +839,6 @@ export function MarketingActions({
 		onSuccess: () => {
 			invalidate();
 			setAnnOpen(false);
-			setTitle("");
-			setBody("");
 		},
 		onError: (e) => setMsg(e.message),
 	});
@@ -733,53 +855,65 @@ export function MarketingActions({
 							<DialogTitle>Kupon saldo baru</DialogTitle>
 							<DialogDescription>Sekali per akun.</DialogDescription>
 						</DialogHeader>
-						<div className="grid gap-3 sm:grid-cols-3">
-							<Field label="Kode">
-								<Input
-									value={code}
-									placeholder="HEMAT5000"
-									onChange={(e) => setCode(e.target.value.toUpperCase())}
-								/>
-							</Field>
-							<Field label="Nilai saldo (Rp)">
-								<Input
-									inputMode="numeric"
-									value={value}
-									onChange={(e) => setValue(e.target.value)}
-								/>
-							</Field>
-							<Field label="Maks penebusan (0 = tanpa batas)">
-								<Input
-									inputMode="numeric"
-									value={maxRedemptions}
-									onChange={(e) => setMaxRedemptions(e.target.value)}
-								/>
-							</Field>
-						</div>
-						{msg ? <p className="text-sm text-destructive">{msg}</p> : null}
-						<DialogFooter>
-							<Button variant="outline" onClick={() => setCouponOpen(false)}>
-								Batal
-							</Button>
-							<ConfirmButton
-								label="Buat kupon"
-								title="Konfirmasi kupon"
-								description={`Kupon ${code} senilai ${fmtIdr(Number(value) || 0)}${maxRedemptions ? `, maks ${maxRedemptions} penebusan` : ""}.`}
-								confirmLabel="Ya, buat"
-								disabled={couponCreate.isPending || !code || !value}
-								variant="default"
-								onConfirm={() =>
-									couponCreate.mutate({
-										code,
-										valueIdr: Number(value),
-										maxRedemptions: Number(maxRedemptions) || 0,
-									})
-								}
-							/>
-						</DialogFooter>
+						<form
+							className="flex flex-col gap-3"
+							onSubmit={(e) => {
+								e.preventDefault();
+								const form = new FormData(e.currentTarget);
+								setPendingCoupon({
+									code: String(form.get("code") ?? "")
+										.trim()
+										.toUpperCase(),
+									valueIdr: Number(form.get("value")),
+									maxRedemptions: Number(form.get("maxRedemptions")) || 0,
+								});
+							}}
+						>
+							<div className="grid gap-3 sm:grid-cols-3">
+								<Field label="Kode">
+									<Input name="code" required placeholder="HEMAT5000" />
+								</Field>
+								<Field label="Nilai saldo (Rp)">
+									<Input name="value" type="number" required min={1} />
+								</Field>
+								<Field label="Maks penebusan (0 = tanpa batas)">
+									<Input
+										name="maxRedemptions"
+										type="number"
+										min={0}
+										defaultValue={0}
+									/>
+								</Field>
+							</div>
+							{msg ? <p className="text-sm text-destructive">{msg}</p> : null}
+							<DialogFooter>
+								<Button
+									type="button"
+									variant="outline"
+									onClick={() => setCouponOpen(false)}
+								>
+									Batal
+								</Button>
+								<Button type="submit" disabled={couponCreate.isPending}>
+									Buat kupon
+								</Button>
+							</DialogFooter>
+						</form>
 					</DialogContent>
 				</Dialog>
 			)}
+			<PendingConfirm
+				open={pendingCoupon !== null}
+				title="Konfirmasi kupon"
+				description={
+					pendingCoupon
+						? `Kupon ${pendingCoupon.code} senilai ${fmtIdr(pendingCoupon.valueIdr)}${pendingCoupon.maxRedemptions ? `, maks ${pendingCoupon.maxRedemptions} penebusan` : ""}.`
+						: ""
+				}
+				confirmLabel="Ya, buat"
+				onCancel={() => setPendingCoupon(null)}
+				onConfirm={() => pendingCoupon && couponCreate.mutate(pendingCoupon)}
+			/>
 			{(!show || show === "pengumuman") && (
 				<Dialog open={annOpen} onOpenChange={setAnnOpen}>
 					<DialogTrigger asChild>
@@ -792,38 +926,68 @@ export function MarketingActions({
 							<DialogTitle>Pengumuman baru</DialogTitle>
 							<DialogDescription>Tampil ke pelanggan.</DialogDescription>
 						</DialogHeader>
-						<div className="flex flex-col gap-3">
+						<form
+							className="flex flex-col gap-3"
+							onSubmit={(e) => {
+								e.preventDefault();
+								const form = new FormData(e.currentTarget);
+								announcementCreate.mutate({
+									title: String(form.get("title") ?? "").trim(),
+									body: String(form.get("body") ?? "").trim(),
+								});
+							}}
+						>
 							<Field label="Judul">
-								<Input
-									value={title}
-									onChange={(e) => setTitle(e.target.value)}
-								/>
+								<Input name="title" required />
 							</Field>
 							<Field label="Isi">
-								<Textarea
-									value={body}
-									rows={4}
-									onChange={(e) => setBody(e.target.value)}
-								/>
+								<Textarea name="body" required rows={4} />
 							</Field>
-						</div>
-						{msg ? <p className="text-sm text-destructive">{msg}</p> : null}
-						<DialogFooter>
-							<Button variant="outline" onClick={() => setAnnOpen(false)}>
-								Batal
-							</Button>
-							<Button
-								disabled={announcementCreate.isPending || !title || !body}
-								onClick={() => announcementCreate.mutate({ title, body })}
-							>
-								Terbitkan
-							</Button>
-						</DialogFooter>
+							{msg ? <p className="text-sm text-destructive">{msg}</p> : null}
+							<DialogFooter>
+								<Button
+									type="button"
+									variant="outline"
+									onClick={() => setAnnOpen(false)}
+								>
+									Batal
+								</Button>
+								<Button type="submit" disabled={announcementCreate.isPending}>
+									Terbitkan
+								</Button>
+							</DialogFooter>
+						</form>
 					</DialogContent>
 				</Dialog>
 			)}
 		</div>
 	);
+}
+
+// Toggle boolean dengan optimistic update pada query section marketing;
+// gagal = kembali ke nilai sebelumnya.
+function useMarketingToggle<TInput extends { active: boolean }>(
+	mutation: {
+		mutate: (input: TInput) => void;
+		isPending: boolean;
+	},
+	apply: (data: Dashboard, input: TInput) => Dashboard,
+) {
+	const utils = api.useUtils();
+	return {
+		isPending: mutation.isPending,
+		mutate: async (input: TInput) => {
+			await utils.kukerkey.dashboard.cancel({ part: "marketing" });
+			const previous = utils.kukerkey.dashboard.getData({
+				part: "marketing",
+			});
+			utils.kukerkey.dashboard.setData({ part: "marketing" }, (old) =>
+				old ? apply(old, input) : old,
+			);
+			mutation.mutate(input);
+			return previous;
+		},
+	};
 }
 
 export function CouponToggle({
@@ -835,17 +999,30 @@ export function CouponToggle({
 	active: boolean;
 	enabled: boolean;
 }) {
+	const utils = api.useUtils();
 	const invalidate = useKukerKeyInvalidate();
 	const toggle = api.kukerkey.couponStatus.useMutation({
 		onSuccess: invalidate,
+		onError: () => utils.kukerkey.dashboard.invalidate({ part: "marketing" }),
 	});
+	const optimistic = useMarketingToggle(toggle, (data, input) => ({
+		...data,
+		marketing: data.marketing
+			? {
+					...data.marketing,
+					coupons: data.marketing.coupons.map((coupon) =>
+						coupon.code === code ? { ...coupon, active: input.active } : coupon,
+					),
+				}
+			: data.marketing,
+	}));
 	if (!enabled) return null;
 	return (
 		<Button
 			size="sm"
 			variant="outline"
 			disabled={toggle.isPending}
-			onClick={() => toggle.mutate({ code, active: !active })}
+			onClick={() => optimistic.mutate({ code, active: !active })}
 		>
 			{active ? "Nonaktifkan" : "Aktifkan"}
 		</Button>
@@ -861,17 +1038,30 @@ export function AnnouncementToggle({
 	active: boolean;
 	enabled: boolean;
 }) {
+	const utils = api.useUtils();
 	const invalidate = useKukerKeyInvalidate();
 	const toggle = api.kukerkey.announcementStatus.useMutation({
 		onSuccess: invalidate,
+		onError: () => utils.kukerkey.dashboard.invalidate({ part: "marketing" }),
 	});
+	const optimistic = useMarketingToggle(toggle, (data, input) => ({
+		...data,
+		marketing: data.marketing
+			? {
+					...data.marketing,
+					announcements: data.marketing.announcements.map((ann) =>
+						ann.id === id ? { ...ann, active: input.active } : ann,
+					),
+				}
+			: data.marketing,
+	}));
 	if (!enabled || !id) return null;
 	return (
 		<Button
 			size="sm"
 			variant="outline"
 			disabled={toggle.isPending}
-			onClick={() => toggle.mutate({ id, active: !active })}
+			onClick={() => optimistic.mutate({ id, active: !active })}
 		>
 			{active ? "Sembunyikan" : "Tampilkan"}
 		</Button>
@@ -882,15 +1072,10 @@ export function AnnouncementToggle({
 
 export function PlaygroundSection({ data }: { data: Dashboard }) {
 	const models = (data.models ?? []).filter((model) => model.active);
-	const [model, setModel] = useState(
+	const defaultModel =
 		models.find((m) => m.slug === "glm-5.3-flash")?.slug ??
-			models[0]?.slug ??
-			"",
-	);
-	const [system, setSystem] = useState("");
-	const [prompt, setPrompt] = useState("");
-	const [temperature, setTemperature] = useState("0.7");
-	const [maxTokens, setMaxTokens] = useState("512");
+		models[0]?.slug ??
+		"";
 	const [result, setResult] = useState<{
 		content: string;
 		promptTokens: number;
@@ -921,7 +1106,6 @@ export function PlaygroundSection({ data }: { data: Dashboard }) {
 			</Card>
 		);
 	}
-	const selected = model || models[0]?.slug || "";
 	return (
 		<div className="flex flex-col gap-4">
 			<Card>
@@ -934,85 +1118,97 @@ export function PlaygroundSection({ data }: { data: Dashboard }) {
 							: ""}
 					</CardDescription>
 				</CardHeader>
-				<CardContent className="flex flex-col gap-3">
-					<div className="grid gap-3 sm:grid-cols-3">
-						<Field label="Model">
-							<select
-								className="h-9 min-w-0 rounded-md border bg-background px-2 text-sm"
-								value={selected}
-								onChange={(e) => setModel(e.target.value)}
-							>
-								{models.map((item) => (
-									<option key={item.slug} value={item.slug}>
-										{item.slug}
-										{item.isFree ? " (gratis)" : ""}
-									</option>
-								))}
-							</select>
-						</Field>
-						<Field label="Temperature">
-							<Input
-								inputMode="decimal"
-								value={temperature}
-								onChange={(e) => setTemperature(e.target.value)}
-							/>
-						</Field>
-						<Field label="Max tokens">
-							<Input
-								inputMode="numeric"
-								value={maxTokens}
-								onChange={(e) => setMaxTokens(e.target.value)}
-							/>
-						</Field>
-					</div>
-					<Field label="System prompt (opsional)">
-						<Textarea
-							value={system}
-							rows={2}
-							onChange={(e) => setSystem(e.target.value)}
-						/>
-					</Field>
-					<Field label="Pesan">
-						<Textarea
-							value={prompt}
-							rows={4}
-							placeholder="Tulis pesan uji"
-							onChange={(e) => setPrompt(e.target.value)}
-						/>
-					</Field>
-					<div>
-						<Button
-							disabled={chat.isPending || !selected || !prompt.trim()}
-							onClick={() =>
-								chat.mutate({
-									model: selected,
-									messages: [
-										...(system.trim()
-											? [{ role: "system" as const, content: system }]
-											: []),
-										{ role: "user" as const, content: prompt },
-									],
-									temperature: Number(temperature),
-									maxTokens: Number(maxTokens),
-								})
-							}
-						>
-							{chat.isPending ? "Mengirim..." : "Kirim"}
-						</Button>
-					</div>
-					{msg ? <p className="text-sm text-destructive">{msg}</p> : null}
-					{result ? (
-						<div className="flex flex-col gap-2">
-							<Separator />
-							<p className="whitespace-pre-wrap text-sm">{result.content}</p>
-							<p className="text-xs text-muted-foreground">
-								Token masuk {fmtNum(result.promptTokens)}, keluar{" "}
-								{fmtNum(result.completionTokens)} · modal{" "}
-								{fmtIdrPrecise(result.costIdr)} · harga jual setara{" "}
-								{fmtIdrPrecise(result.sellIdr)} · {fmtNum(result.latencyMs)} ms
-							</p>
+				<CardContent>
+					<form
+						className="flex flex-col gap-3"
+						onSubmit={(e) => {
+							e.preventDefault();
+							const form = new FormData(e.currentTarget);
+							const system = String(form.get("system") ?? "");
+							chat.mutate({
+								model: String(form.get("model") ?? ""),
+								messages: [
+									...(system.trim()
+										? [{ role: "system" as const, content: system }]
+										: []),
+									{
+										role: "user" as const,
+										content: String(form.get("prompt") ?? ""),
+									},
+								],
+								temperature: Number(form.get("temperature")),
+								maxTokens: Number(form.get("maxTokens")),
+							});
+						}}
+					>
+						<div className="grid gap-3 sm:grid-cols-3">
+							<Field label="Model">
+								<select
+									name="model"
+									required
+									className="h-9 min-w-0 rounded-md border bg-background px-2 text-sm"
+									defaultValue={defaultModel}
+								>
+									{models.map((item) => (
+										<option key={item.slug} value={item.slug}>
+											{item.slug}
+											{item.isFree ? " (gratis)" : ""}
+										</option>
+									))}
+								</select>
+							</Field>
+							<Field label="Temperature">
+								<Input
+									name="temperature"
+									type="number"
+									required
+									step="0.1"
+									min={0}
+									max={2}
+									defaultValue="0.7"
+								/>
+							</Field>
+							<Field label="Max tokens">
+								<Input
+									name="maxTokens"
+									type="number"
+									required
+									min={1}
+									defaultValue="512"
+								/>
+							</Field>
 						</div>
-					) : null}
+						<Field label="System prompt (opsional)">
+							<Textarea name="system" rows={2} />
+						</Field>
+						<Field label="Pesan">
+							<Textarea
+								name="prompt"
+								required
+								rows={4}
+								placeholder="Tulis pesan uji"
+							/>
+						</Field>
+						<div>
+							<Button type="submit" disabled={chat.isPending || !defaultModel}>
+								{chat.isPending ? "Mengirim..." : "Kirim"}
+							</Button>
+						</div>
+						{msg ? <p className="text-sm text-destructive">{msg}</p> : null}
+						{result ? (
+							<div className="flex flex-col gap-2">
+								<Separator />
+								<p className="whitespace-pre-wrap text-sm">{result.content}</p>
+								<p className="text-xs text-muted-foreground">
+									Token masuk {fmtNum(result.promptTokens)}, keluar{" "}
+									{fmtNum(result.completionTokens)} · modal{" "}
+									{fmtIdrPrecise(result.costIdr)} · harga jual setara{" "}
+									{fmtIdrPrecise(result.sellIdr)} · {fmtNum(result.latencyMs)}{" "}
+									ms
+								</p>
+							</div>
+						) : null}
+					</form>
 				</CardContent>
 			</Card>
 		</div>
@@ -1025,16 +1221,15 @@ export function FreeQuotaSection({ data }: { data: Dashboard }) {
 	const invalidate = useKukerKeyInvalidate();
 	const freeQuota = data.freeQuota;
 	const [enabled, setEnabled] = useState(freeQuota?.config.enabled ?? true);
-	const [dailyTokens, setDailyTokens] = useState(
-		String(freeQuota?.config.dailyTokens ?? 1_000_000),
-	);
-	const [trialDays, setTrialDays] = useState(
-		String(freeQuota?.config.trialDays ?? 3),
-	);
+	const [pending, setPending] = useState<{
+		dailyTokens: number;
+		trialDays: number;
+	} | null>(null);
 	const [msg, setMsg] = useState("");
 	const update = api.kukerkey.freeQuotaUpdate.useMutation({
 		onSuccess: () => {
 			invalidate();
+			setPending(null);
 			setMsg("Tersimpan.");
 		},
 		onError: (e) => setMsg(e.message),
@@ -1081,45 +1276,63 @@ export function FreeQuotaSection({ data }: { data: Dashboard }) {
 						Urutan: model Rp0 → kuota gratis → paket → saldo.
 					</CardDescription>
 				</CardHeader>
-				<CardContent className="flex flex-col gap-3">
-					<div className="grid gap-3 sm:grid-cols-3">
-						<div className="flex items-center gap-2">
-							<Switch checked={enabled} onCheckedChange={setEnabled} />
-							<Label className="text-sm">Kuota gratis aktif</Label>
+				<CardContent>
+					<form
+						className="flex flex-col gap-3"
+						onSubmit={(e) => {
+							e.preventDefault();
+							const form = new FormData(e.currentTarget);
+							setPending({
+								dailyTokens: Number(form.get("dailyTokens")),
+								trialDays: Number(form.get("trialDays")),
+							});
+						}}
+					>
+						<div className="grid gap-3 sm:grid-cols-3">
+							<div className="flex items-center gap-2">
+								<Switch checked={enabled} onCheckedChange={setEnabled} />
+								<Label className="text-sm">Kuota gratis aktif</Label>
+							</div>
+							<Field label="Token per hari">
+								<Input
+									name="dailyTokens"
+									type="number"
+									required
+									min={0}
+									defaultValue={freeQuota.config.dailyTokens}
+								/>
+							</Field>
+							<Field label="Hari trial sejak daftar">
+								<Input
+									name="trialDays"
+									type="number"
+									required
+									min={0}
+									defaultValue={freeQuota.config.trialDays}
+								/>
+							</Field>
 						</div>
-						<Field label="Token per hari">
-							<Input
-								inputMode="numeric"
-								value={dailyTokens}
-								onChange={(e) => setDailyTokens(e.target.value)}
-							/>
-						</Field>
-						<Field label="Hari trial sejak daftar">
-							<Input
-								inputMode="numeric"
-								value={trialDays}
-								onChange={(e) => setTrialDays(e.target.value)}
-							/>
-						</Field>
-					</div>
-					<div>
-						<ConfirmButton
-							label="Simpan aturan"
-							title="Konfirmasi kuota gratis"
-							description={`Kuota ${enabled ? "aktif" : "mati"}, ${fmtNum(Number(dailyTokens) || 0)} token per hari selama ${trialDays} hari sejak daftar.`}
-							confirmLabel="Ya, simpan"
-							disabled={update.isPending}
-							variant="default"
-							onConfirm={() =>
-								update.mutate({
-									enabled,
-									dailyTokens: Number(dailyTokens),
-									trialDays: Number(trialDays),
-								})
-							}
-						/>
-					</div>
-					{msg ? <p className="text-sm text-muted-foreground">{msg}</p> : null}
+						<div>
+							<Button type="submit" disabled={update.isPending}>
+								Simpan aturan
+							</Button>
+						</div>
+						{msg ? (
+							<p className="text-sm text-muted-foreground">{msg}</p>
+						) : null}
+					</form>
+					<PendingConfirm
+						open={pending !== null}
+						title="Konfirmasi kuota gratis"
+						description={
+							pending
+								? `Kuota ${enabled ? "aktif" : "mati"}, ${fmtNum(pending.dailyTokens)} token per hari selama ${pending.trialDays} hari sejak daftar.`
+								: ""
+						}
+						confirmLabel="Ya, simpan"
+						onCancel={() => setPending(null)}
+						onConfirm={() => pending && update.mutate({ enabled, ...pending })}
+					/>
 				</CardContent>
 			</Card>
 			<Card>
@@ -1188,17 +1401,6 @@ const healthLabel = (health: string) =>
 			: health === "down"
 				? "Down"
 				: "Belum ada trafik";
-
-const fmtAgo = (value: string) => {
-	const diff = Date.now() - new Date(value).getTime();
-	if (!value || Number.isNaN(diff)) return "";
-	const min = Math.max(0, Math.floor(diff / 60000));
-	if (min < 1) return "baru saja";
-	if (min < 60) return `${min} menit yang lalu`;
-	const jam = Math.floor(min / 60);
-	if (jam < 24) return `${jam} jam yang lalu`;
-	return `${Math.floor(jam / 24)} hari yang lalu`;
-};
 
 export function MonitorSection({ data }: { data: Dashboard }) {
 	const monitor = data.monitor;
@@ -1427,13 +1629,15 @@ export function AdapterSettingsSection({
 }) {
 	const invalidate = useKukerKeyInvalidate();
 	const settings = data.settings;
-	const [markup, setMarkup] = useState(
-		String(settings?.defaultMarkupPercent ?? 20),
-	);
+	const [pending, setPending] = useState<{
+		markup: number;
+		action: "save" | "sync";
+	} | null>(null);
 	const [msg, setMsg] = useState("");
 	const update = api.kukerkey.settingsUpdate.useMutation({
 		onSuccess: () => {
 			invalidate();
+			setPending(null);
 			setMsg("Tersimpan.");
 		},
 		onError: (e) => setMsg(e.message),
@@ -1441,6 +1645,7 @@ export function AdapterSettingsSection({
 	const sync = api.kukerkey.modelSyncFromUpstream.useMutation({
 		onSuccess: () => {
 			invalidate();
+			setPending(null);
 			setMsg("Katalog tersinkron.");
 		},
 		onError: (e) => setMsg(e.message),
@@ -1466,40 +1671,76 @@ export function AdapterSettingsSection({
 								dijual).
 							</CardDescription>
 						</CardHeader>
-						<CardContent className="flex flex-col gap-3">
-							<Field label="Markup bawaan persen di atas modal">
-								<Input
-									inputMode="decimal"
-									value={markup}
-									onChange={(e) => setMarkup(e.target.value)}
-								/>
-							</Field>
-							<div className="flex flex-wrap gap-2">
-								<ConfirmButton
-									label="Simpan markup"
-									title="Konfirmasi markup bawaan"
-									description={`Harga jual = modal + ${markup}%, kecuali markup sendiri.`}
-									confirmLabel="Ya, simpan"
-									disabled={update.isPending}
-									variant="default"
-									onConfirm={() =>
-										update.mutate({ defaultMarkupPercent: Number(markup) })
-									}
-								/>
-								<ConfirmButton
-									label="Sinkron katalog"
-									title="Sinkron katalog?"
-									description="Ketersediaan model diperbarui, harga dipertahankan."
-									confirmLabel="Ya, sinkron"
-									disabled={sync.isPending}
-									onConfirm={() =>
-										sync.mutate({ markupPercent: Number(markup) })
-									}
-								/>
-							</div>
-							{msg ? (
-								<p className="text-sm text-muted-foreground">{msg}</p>
-							) : null}
+						<CardContent>
+							<form
+								className="flex flex-col gap-3"
+								onSubmit={(e) => {
+									e.preventDefault();
+									const form = new FormData(e.currentTarget);
+									const submitter = (e.nativeEvent as SubmitEvent)
+										.submitter as HTMLButtonElement | null;
+									setPending({
+										markup: Number(form.get("markup")),
+										action: submitter?.value === "sync" ? "sync" : "save",
+									});
+								}}
+							>
+								<Field label="Markup bawaan persen di atas modal">
+									<Input
+										name="markup"
+										type="number"
+										required
+										min={0}
+										step="any"
+										defaultValue={settings.defaultMarkupPercent ?? 20}
+									/>
+								</Field>
+								<div className="flex flex-wrap gap-2">
+									<Button
+										type="submit"
+										name="action"
+										value="save"
+										disabled={update.isPending}
+									>
+										Simpan markup
+									</Button>
+									<Button
+										type="submit"
+										name="action"
+										value="sync"
+										variant="outline"
+										disabled={sync.isPending}
+									>
+										Sinkron katalog
+									</Button>
+								</div>
+								{msg ? (
+									<p className="text-sm text-muted-foreground">{msg}</p>
+								) : null}
+							</form>
+							<PendingConfirm
+								open={pending !== null}
+								title={
+									pending?.action === "sync"
+										? "Sinkron katalog?"
+										: "Konfirmasi markup bawaan"
+								}
+								description={
+									pending?.action === "sync"
+										? "Ketersediaan model diperbarui, harga dipertahankan."
+										: `Harga jual = modal + ${pending?.markup ?? ""}%, kecuali markup sendiri.`
+								}
+								confirmLabel={
+									pending?.action === "sync" ? "Ya, sinkron" : "Ya, simpan"
+								}
+								onCancel={() => setPending(null)}
+								onConfirm={() => {
+									if (!pending) return;
+									if (pending.action === "sync")
+										sync.mutate({ markupPercent: pending.markup });
+									else update.mutate({ defaultMarkupPercent: pending.markup });
+								}}
+							/>
 						</CardContent>
 					</Card>
 				)}

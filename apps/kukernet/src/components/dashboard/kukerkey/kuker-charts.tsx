@@ -23,22 +23,7 @@ import {
 	ChartTooltip,
 	ChartTooltipContent,
 } from "~/components/ui/chart";
-
-const fmtNum = (v: number) => new Intl.NumberFormat("id-ID").format(v);
-const fmtCompact = (v: number) =>
-	new Intl.NumberFormat("id-ID", {
-		notation: "compact",
-		maximumFractionDigits: 1,
-	}).format(v);
-const fmtDay = (v: string) => {
-	const d = new Date(v);
-	return Number.isNaN(d.getTime())
-		? v
-		: new Intl.DateTimeFormat("id-ID", {
-				day: "numeric",
-				month: "short",
-			}).format(d);
-};
+import { fmtCompact, fmtDay, fmtNum, todayJakarta } from "~/lib/kuker-format";
 
 export interface KukerKeyDay {
 	bucket: string;
@@ -228,7 +213,7 @@ export function KukerHubActivityChart({
 		layanan: number;
 		tagihan: number;
 	}> = [];
-	const dayKey = (d: Date) => d.toISOString().slice(0, 10);
+	const dayKey = (d: Date) => todayJakarta(d);
 	const counts = new Map<
 		string,
 		{ pelanggan: number; layanan: number; tagihan: number }

@@ -1,27 +1,18 @@
 import { useState } from "react";
 import { toast } from "sonner";
+import { KukerCardSkeleton } from "~/components/dashboard/kuker-skeleton";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { Switch } from "~/components/ui/switch";
+import { fmtDateTimeShort } from "~/lib/kuker-format";
 import { api } from "~/utils/api";
 
 // Akun dashboard pelanggan KukerHub (hub.kukerjain.dev): metode login
 // (password, Google, passkey, MFA), sesi aktif, notifikasi, riwayat
 // perubahan pengaturan, dan toggle kebijakan global + per pelanggan.
 
-const fmtDateTime = (v: string | null) => {
-	if (!v) return "-";
-	const d = new Date(v);
-	return Number.isNaN(d.getTime())
-		? v
-		: new Intl.DateTimeFormat("id-ID", {
-				day: "numeric",
-				month: "short",
-				hour: "2-digit",
-				minute: "2-digit",
-			}).format(d);
-};
+const fmtDateTime = fmtDateTimeShort;
 
 const EVENT_LABEL: Record<string, string> = {
 	"profile.updated": "Profil diubah",
@@ -118,11 +109,13 @@ function MethodBadge({ on, label }: { on: boolean; label: string }) {
 
 export function ShowKukerHubAccounts() {
 	const utils = api.useUtils();
-	const accounts = api.kukerhub.accounts.useQuery();
+	const accounts = api.kukerhub.accounts.useQuery(undefined, {
+		staleTime: 30_000,
+	});
 	const [openId, setOpenId] = useState<string | null>(null);
 	const detail = api.kukerhub.accountDetail.useQuery(
 		{ id: openId ?? "" },
-		{ enabled: !!openId },
+		{ enabled: !!openId, staleTime: 30_000 },
 	);
 	const invalidate = () => {
 		utils.kukerhub.accounts.invalidate();
@@ -135,9 +128,22 @@ export function ShowKukerHubAccounts() {
 		},
 		onError: (e: { message: string }) => toast.error(e.message),
 	});
-	const policyUpdate = api.kukerhub.policyUpdate.useMutation(
-		opts("Kebijakan login diperbarui."),
-	);
+	const policyUpdate = api.kukerhub.policyUpdate.useMutation({
+		...opts("Kebijakan login diperbarui."),
+		onMutate: async (input) => {
+			await utils.kukerhub.accounts.cancel();
+			const previous = utils.kukerhub.accounts.getData();
+			utils.kukerhub.accounts.setData(undefined, (old) =>
+				old ? { ...old, policy: { ...old.policy, ...input } } : old,
+			);
+			return { previous };
+		},
+		onError: (e, _input, context) => {
+			if (context?.previous)
+				utils.kukerhub.accounts.setData(undefined, context.previous);
+			toast.error(e.message);
+		},
+	});
 	const accountPolicy = api.kukerhub.accountPolicyUpdate.useMutation(
 		opts("Kebijakan akun diperbarui."),
 	);
@@ -147,9 +153,29 @@ export function ShowKukerHubAccounts() {
 	const sessionsRevokeAll = api.kukerhub.accountSessionsRevokeAll.useMutation(
 		opts("Semua sesi dicabut."),
 	);
-	const accountStatus = api.kukerhub.accountStatus.useMutation(
-		opts("Status akun diperbarui."),
-	);
+	const accountStatus = api.kukerhub.accountStatus.useMutation({
+		...opts("Status akun diperbarui."),
+		onMutate: async (input) => {
+			await utils.kukerhub.accounts.cancel();
+			const previous = utils.kukerhub.accounts.getData();
+			utils.kukerhub.accounts.setData(undefined, (old) =>
+				old
+					? {
+							...old,
+							items: old.items.map((a) =>
+								a.id === input.id ? { ...a, disabled: input.disabled } : a,
+							),
+						}
+					: old,
+			);
+			return { previous };
+		},
+		onError: (e, _input, context) => {
+			if (context?.previous)
+				utils.kukerhub.accounts.setData(undefined, context.previous);
+			toast.error(e.message);
+		},
+	});
 	const mfaReset = api.kukerhub.accountMfaReset.useMutation(
 		opts("MFA direset, pelanggan masuk lagi tanpa authenticator."),
 	);
@@ -157,14 +183,7 @@ export function ShowKukerHubAccounts() {
 		opts("Passkey dihapus."),
 	);
 
-	if (accounts.isLoading)
-		return (
-			<Card>
-				<CardContent className="p-4 text-sm text-muted-foreground">
-					Memuat akun pelanggan...
-				</CardContent>
-			</Card>
-		);
+	if (accounts.isLoading) return <KukerCardSkeleton label="akun pelanggan" />;
 	if (accounts.error || !accounts.data)
 		return (
 			<Card>
@@ -261,9 +280,9 @@ export function ShowKukerHubAccounts() {
 
 								{openId === a.id ? (
 									detail.isLoading || !detail.data ? (
-										<p className="mt-3 text-sm text-muted-foreground">
-											Memuat detail...
-										</p>
+										<div className="mt-3">
+											<KukerCardSkeleton label="detail akun" />
+										</div>
 									) : (
 										<div className="mt-3 flex flex-col gap-4 rounded-md border p-3">
 											<div>
