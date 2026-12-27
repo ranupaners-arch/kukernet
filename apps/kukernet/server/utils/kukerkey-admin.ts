@@ -39,15 +39,27 @@ const hostOf = (baseUrl: string) => {
 	}
 };
 
+// Host adapter sendiri tidak pernah boleh jadi target legacy: fallback
+// legacy yang menembak adapter dengan kunci SumoRouter hanya menghasilkan
+// auth gagal + skor abuse. Legacy hanya aktif bila URL upstream asli
+// diisi eksplisit lewat KUKERKEY_ADMIN_API_URL.
+const ADAPTER_HOSTS = new Set([
+	"api.kukerjain.dev",
+	"hub.kukerjain.dev",
+	"kukerkey-adapter",
+	"kukerkey-api-adapter",
+]);
+
 const buildLegacy = (input: {
 	adminApiKey: string;
 	source: ResolvedLegacy["source"];
 }): ResolvedLegacy => {
-	const baseUrl = (
-		env("KUKERKEY_ADMIN_API_URL") || "https://api.kukerjain.dev/api/admin"
-	).replace(/\/+$/, "");
+	const explicitUrl = env("KUKERKEY_ADMIN_API_URL");
+	const baseUrl = explicitUrl.replace(/\/+$/, "");
+	const host = baseUrl ? hostOf(baseUrl).split(":")[0] : "";
+	const pointsAtAdapter = !host || ADAPTER_HOSTS.has(host);
 	return {
-		configured: Boolean(input.adminApiKey),
+		configured: Boolean(input.adminApiKey && explicitUrl && !pointsAtAdapter),
 		baseUrl,
 		baseUrlHost: hostOf(baseUrl),
 		source: input.source,

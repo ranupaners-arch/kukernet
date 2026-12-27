@@ -131,6 +131,16 @@ async function adapterCall<T>(
 	}
 }
 
+
+// Data KukerHub satu sumber di foundation. Mutasi tabel lokal lama
+// dinonaktifkan jujur agar tidak lahir split-brain baru.
+const foundationOnly = <T>(what: string): T => {
+	throw new TRPCError({
+		code: "BAD_REQUEST",
+		message: `${what} dikelola di foundation KukerHub, bukan tabel lokal KukerNet. Gunakan alur pelanggan/admin foundation.`,
+	});
+};
+
 const policyInput = z.object({
 	google_login: z.boolean().optional(),
 	passkey_login: z.boolean().optional(),
@@ -181,73 +191,139 @@ export const kukerhubRouter = createTRPCRouter({
 	}),
 
 	dashboard: ownerProcedure.query(async ({ ctx }) => {
-		const org = ctx.session.activeOrganizationId;
-		const [
-			customers,
-			plans,
-			services,
-			domains,
-			invoices,
-			metering,
-			tickets,
-			abuseLogs,
-		] = await Promise.all([
-			db
-				.select()
-				.from(kukerhubCustomers)
-				.where(eq(kukerhubCustomers.organizationId, org))
-				.orderBy(desc(kukerhubCustomers.createdAt)),
-			db
-				.select()
-				.from(kukerhubPlans)
-				.where(eq(kukerhubPlans.organizationId, org))
-				.orderBy(desc(kukerhubPlans.createdAt)),
-			db
-				.select()
-				.from(kukerhubServices)
-				.where(eq(kukerhubServices.organizationId, org))
-				.orderBy(desc(kukerhubServices.createdAt)),
-			db
-				.select()
-				.from(kukerhubDomains)
-				.where(eq(kukerhubDomains.organizationId, org))
-				.orderBy(desc(kukerhubDomains.createdAt)),
-			db
-				.select()
-				.from(kukerhubInvoices)
-				.where(eq(kukerhubInvoices.organizationId, org))
-				.orderBy(desc(kukerhubInvoices.createdAt)),
-			db
-				.select()
-				.from(kukerhubMetering)
-				.where(eq(kukerhubMetering.organizationId, org))
-				.orderBy(desc(kukerhubMetering.createdAt)),
-			db
-				.select()
-				.from(kukerhubTickets)
-				.where(eq(kukerhubTickets.organizationId, org))
-				.orderBy(desc(kukerhubTickets.createdAt)),
-			// Observability serangan endpoint publik, terbaru dulu.
+		// Satu sumber: foundation (adapter). Tabel lokal KukerNet tidak lagi
+		// dibaca untuk paket/layanan/domain/tagihan/kuota/support, jadi data
+		// uji lokal lama tidak muncul dan harga mengikuti PLANS foundation.
+		interface Overview {
+			customers?: Array<Record<string, unknown>>;
+			plans?: Array<Record<string, unknown>>;
+			services?: Array<Record<string, unknown>>;
+			domains?: Array<Record<string, unknown>>;
+			invoices?: Array<Record<string, unknown>>;
+			metering?: Array<Record<string, unknown>>;
+			tickets?: Array<Record<string, unknown>>;
+			stats?: Record<string, number>;
+		}
+		const [overview, abuseLogs] = await Promise.all([
+			adapterCall<Overview>(ctx, "GET", "/api/admin/kukerhub/overview"),
 			db
 				.select()
 				.from(kukerhubAbuseLogs)
 				.orderBy(desc(kukerhubAbuseLogs.createdAt))
-				.limit(50),
+				.limit(50)
+				.catch(() => []),
 		]);
-		const month = new Date().toISOString().slice(0, 7);
+		const str = (v: unknown) => (typeof v === "string" ? v : "");
+		const num = (v: unknown) => (typeof v === "number" ? v : 0);
+		const org = ctx.session.activeOrganizationId;
+		const customers = (overview.customers ?? []).map((c) => ({
+			id: str(c.id),
+			organizationId: org,
+			name: str(c.name),
+			email: str(c.email),
+			phone: null as string | null,
+			status: str(c.status) || "active",
+			notes: null as string | null,
+			createdAt: str(c.created_at),
+		}));
+		const plans = (overview.plans ?? []).map((pl) => ({
+			id: str(pl.id),
+			organizationId: org,
+			name: str(pl.name),
+			priceRupiah: num(pl.price_rupiah),
+			specs: str(pl.specs) || null,
+			bandwidthGb: num(pl.bandwidth_gb),
+			storageGb: num(pl.storage_gb),
+			cpuCores: num(pl.cpu_cores),
+			active: pl.active === false ? "no" : "yes",
+			createdAt: "",
+		}));
+		const services = (overview.services ?? []).map((sv) => {
+			const plan = (sv.plan ?? {}) as Record<string, unknown>;
+			return {
+				id: str(sv.id),
+				organizationId: org,
+				customerId: str(sv.user_id),
+				planId: str(plan.id),
+				label: str(sv.label),
+				status: str(sv.status),
+				startDate: str(sv.created_at).slice(0, 10),
+				dueDate: str(sv.due_date),
+				notes: [str(sv.type), str(sv.email)].filter(Boolean).join(" · ") || null,
+				provisionStatus: str(sv.status),
+				provisionRef: str(sv.container_name) || null,
+				provisionNote: str(sv.provisioning_error) || null,
+				provisionedAt: null as string | null,
+				createdAt: str(sv.created_at),
+			};
+		});
+		const domains = (overview.domains ?? []).map((d) => ({
+			id: str(d.id),
+			organizationId: org,
+			serviceId: str(d.service_id) || null,
+			domain: str(d.domain),
+			status: str(d.status),
+			expiresAt: str(d.expires_at) || null,
+			registrar: null as string | null,
+			rdapStatus: null as string | null,
+			lastCheckedAt: null as string | null,
+			createdAt: str(d.created_at),
+		}));
+		const invoices = (overview.invoices ?? []).map((i) => ({
+			id: str(i.id),
+			organizationId: org,
+			serviceId: str(i.service_id),
+			amountRupiah: num(i.amount_rupiah),
+			status: str(i.status),
+			dueDate: str(i.due_date),
+			paidAt: str(i.paid_at) || null,
+			notes: str(i.notes) || str(i.email) || null,
+			paymentOrderId: str(i.payment_order_id) || null,
+			paymentId: null as string | null,
+			paymentStatus: str(i.payment_status) || null,
+			paymentLinkUrl: str(i.payment_link_url) || null,
+			paymentQrPayload: null as string | null,
+			paymentExpiresAt: null as string | null,
+			paymentEnvironment: str(i.payment_environment) || null,
+			createdAt: str(i.created_at),
+		}));
+		const metering = (overview.metering ?? []).map((m) => ({
+			id: str(m.id),
+			organizationId: org,
+			serviceId: str(m.service_id),
+			period: str(m.period),
+			bandwidthGb: Math.round(num(m.bandwidth_gb)),
+			storageGb: Math.round(num(m.storage_gb)),
+			cpuPercent: Math.round(num(m.cpu_percent)),
+			createdAt: str(m.created_at),
+		}));
+		const tickets = (overview.tickets ?? []).map((t) => {
+			const messages = Array.isArray(t.messages) ? t.messages : [];
+			const last = (messages.at(-1) ?? {}) as Record<string, unknown>;
+			return {
+				id: str(t.id),
+				organizationId: org,
+				customerId: str(t.user_id) || null,
+				subject: str(t.subject),
+				body: str(last.body) || str(t.email) || null,
+				status: str(t.status),
+				createdAt: str(t.created_at),
+			};
+		});
+		const stats = overview.stats ?? {};
 		return {
+			source: "foundation" as const,
 			customers,
 			plans,
 			services,
 			domains,
 			invoices,
 			metering,
-			// Agregasi kolektor: total per periode + status kuota vs paket.
 			meteringSummary: services.map((service) =>
 				summarizeServiceMetering(
 					service.id,
 					metering,
-					plans.find((p) => p.id === service.planId) ?? null,
+					plans.find((pl) => pl.id === service.planId) ?? null,
 				),
 			),
 			tickets,
@@ -257,18 +333,12 @@ export const kukerhubRouter = createTRPCRouter({
 				return acc;
 			}, {}),
 			stats: {
-				customers: customers.filter((c) => c.status === "active").length,
-				activeServices: services.filter((s) => s.status === "active").length,
-				unpaidInvoices: invoices.filter((i) => i.status !== "paid").length,
-				unpaidAmount: invoices
-					.filter((i) => i.status !== "paid")
-					.reduce((a, i) => a + i.amountRupiah, 0),
-				revenueThisMonth: invoices
-					.filter(
-						(i) => i.status === "paid" && (i.paidAt ?? "").startsWith(month),
-					)
-					.reduce((a, i) => a + i.amountRupiah, 0),
-				openTickets: tickets.filter((t) => t.status !== "closed").length,
+				customers: stats.customers ?? customers.length,
+				activeServices: stats.active_services ?? 0,
+				unpaidInvoices: stats.unpaid_invoices ?? 0,
+				unpaidAmount: stats.unpaid_amount_rupiah ?? 0,
+				revenueThisMonth: stats.revenue_this_month_rupiah ?? 0,
+				openTickets: stats.open_tickets ?? 0,
 			},
 		};
 	}),
@@ -283,14 +353,7 @@ export const kukerhubRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			const [row] = await db
-				.insert(kukerhubCustomers)
-				.values({
-					organizationId: ctx.session.activeOrganizationId,
-					...input,
-				})
-				.returning();
-			return row;
+			foundationOnly("Pelanggan");
 		}),
 	customerUpdate: ownerProcedure
 		.input(
@@ -304,21 +367,7 @@ export const kukerhubRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			const { id, ...rest } = input;
-			const [row] = await db
-				.update(kukerhubCustomers)
-				.set(rest)
-				.where(
-					and(
-						eq(kukerhubCustomers.id, id),
-						eq(
-							kukerhubCustomers.organizationId,
-							ctx.session.activeOrganizationId,
-						),
-					),
-				)
-				.returning();
-			return row;
+			foundationOnly("Pelanggan");
 		}),
 
 	planCreate: ownerProcedure
@@ -333,14 +382,7 @@ export const kukerhubRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			const [row] = await db
-				.insert(kukerhubPlans)
-				.values({
-					organizationId: ctx.session.activeOrganizationId,
-					...input,
-				})
-				.returning();
-			return row;
+			foundationOnly("Paket dan harga");
 		}),
 	planUpdate: ownerProcedure
 		.input(
@@ -356,18 +398,7 @@ export const kukerhubRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			const { id, ...rest } = input;
-			const [row] = await db
-				.update(kukerhubPlans)
-				.set(rest)
-				.where(
-					and(
-						eq(kukerhubPlans.id, id),
-						eq(kukerhubPlans.organizationId, ctx.session.activeOrganizationId),
-					),
-				)
-				.returning();
-			return row;
+			foundationOnly("Paket dan harga");
 		}),
 
 	serviceCreate: ownerProcedure
@@ -382,14 +413,7 @@ export const kukerhubRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			const [row] = await db
-				.insert(kukerhubServices)
-				.values({
-					organizationId: ctx.session.activeOrganizationId,
-					...input,
-				})
-				.returning();
-			return row;
+			foundationOnly("Layanan");
 		}),
 	serviceStatus: ownerProcedure
 		.input(
@@ -399,23 +423,8 @@ export const kukerhubRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			const [row] = await db
-				.update(kukerhubServices)
-				.set({
-					status: input.status,
-					...(input.dueDate ? { dueDate: input.dueDate } : {}),
-				})
-				.where(
-					and(
-						eq(kukerhubServices.id, input.id),
-						eq(
-							kukerhubServices.organizationId,
-							ctx.session.activeOrganizationId,
-						),
-					),
-				)
-				.returning();
-			return row;
+			const action = input.status === "active" ? "start" : input.status === "suspended" ? "suspend" : "stop";
+			return adapterCall(ctx, "POST", `/api/admin/kukerhub/services/${encodeURIComponent(input.id)}/actions`, { action });
 		}),
 
 	domainCreate: ownerProcedure
@@ -427,16 +436,7 @@ export const kukerhubRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			const [row] = await db
-				.insert(kukerhubDomains)
-				.values({
-					organizationId: ctx.session.activeOrganizationId,
-					domain: input.domain.toLowerCase(),
-					serviceId: input.serviceId || null,
-					expiresAt: input.expiresAt ?? null,
-				})
-				.returning();
-			return row;
+			foundationOnly("Domain");
 		}),
 	domainStatus: ownerProcedure
 		.input(
@@ -445,20 +445,7 @@ export const kukerhubRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			const [row] = await db
-				.update(kukerhubDomains)
-				.set({ status: input.status })
-				.where(
-					and(
-						eq(kukerhubDomains.id, input.id),
-						eq(
-							kukerhubDomains.organizationId,
-							ctx.session.activeOrganizationId,
-						),
-					),
-				)
-				.returning();
-			return row;
+			foundationOnly("Domain");
 		}),
 
 	invoiceCreate: ownerProcedure
@@ -471,14 +458,7 @@ export const kukerhubRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			const [row] = await db
-				.insert(kukerhubInvoices)
-				.values({
-					organizationId: ctx.session.activeOrganizationId,
-					...input,
-				})
-				.returning();
-			return row;
+			return adapterCall(ctx, "POST", `/api/admin/kukerhub/services/${encodeURIComponent(input.serviceId)}/renewal-invoice`, { months: 1 });
 		}),
 	invoiceStatus: ownerProcedure
 		.input(
@@ -487,141 +467,20 @@ export const kukerhubRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			const [row] = await db
-				.update(kukerhubInvoices)
-				.set({
-					status: input.status,
-					paidAt: input.status === "paid" ? new Date().toISOString() : null,
-				})
-				.where(
-					and(
-						eq(kukerhubInvoices.id, input.id),
-						eq(
-							kukerhubInvoices.organizationId,
-							ctx.session.activeOrganizationId,
-						),
-					),
-				)
-				.returning();
-			return row;
+			if (input.status !== "paid") foundationOnly("Mengembalikan tagihan jadi belum bayar");
+			return adapterCall(ctx, "POST", `/api/admin/kukerhub/invoices/${encodeURIComponent(input.id)}/mark-paid`, {});
 		}),
 
 	invoiceCreateQris: ownerProcedure
 		.input(idInput)
-		.mutation(async ({ input, ctx }) => {
-			const org = ctx.session.activeOrganizationId;
-			const [invoice] = await db
-				.select()
-				.from(kukerhubInvoices)
-				.where(
-					and(
-						eq(kukerhubInvoices.id, input.id),
-						eq(kukerhubInvoices.organizationId, org),
-					),
-				);
-			if (!invoice) {
-				throw new TRPCError({
-					code: "NOT_FOUND",
-					message: "Tagihan tidak ditemukan.",
-				});
-			}
-			if (invoice.status === "paid") {
-				throw new TRPCError({
-					code: "BAD_REQUEST",
-					message: "Tagihan sudah lunas.",
-				});
-			}
-			const config = await getSumopodPaymentConfig(org);
-			const base = {
-				environment: config.environment,
-				paymentOrderId: invoice.paymentOrderId,
-				paymentStatus: invoice.paymentStatus,
-				paymentLinkUrl: invoice.paymentLinkUrl,
-				paymentQrPayload: invoice.paymentQrPayload,
-				paymentExpiresAt: invoice.paymentExpiresAt,
-				paymentEnvironment: invoice.paymentEnvironment,
-			};
-			if (!config.configured) {
-				return {
-					...base,
-					configured: false as const,
-					reused: false,
-					error: null,
-					message:
-						"QRIS Sumopod belum dikonfigurasi: isi kunci di section Pengaturan KukerHub.",
-				};
-			}
-			// Pakai ulang payment pending yang belum kedaluwarsa agar klik
-			// berulang tidak membuat order baru di Sumopod.
-			const notExpired =
-				!invoice.paymentExpiresAt ||
-				new Date(invoice.paymentExpiresAt).getTime() > Date.now();
-			if (
-				invoice.paymentOrderId &&
-				invoice.paymentStatus === "pending" &&
-				invoice.paymentLinkUrl &&
-				notExpired
-			) {
-				return {
-					...base,
-					configured: true as const,
-					reused: true,
-					error: null,
-					message: "Payment QRIS yang masih pending dipakai ulang.",
-				};
-			}
-			const orderId = `kukerhub-${invoice.id}-${Date.now()}`;
-			let created: Awaited<ReturnType<typeof createSumopodPayment>>;
-			try {
-				created = await createSumopodPayment({
-					orderId,
-					amountRupiah: invoice.amountRupiah,
-					organizationId: org,
-				});
-			} catch (error) {
-				return {
-					...base,
-					configured: true as const,
-					reused: false,
-					error:
-						error instanceof Error
-							? error.message
-							: "Pembuatan QRIS Sumopod gagal.",
-					message: null,
-				};
-			}
-			const [row] = await db
-				.update(kukerhubInvoices)
-				.set({
-					paymentOrderId: orderId,
-					paymentId: created.paymentId,
-					paymentStatus: created.status,
-					paymentLinkUrl: created.paymentLinkUrl,
-					paymentQrPayload: created.qrPayload,
-					paymentExpiresAt: created.expiresAt,
-					paymentEnvironment: config.environment,
-				})
-				.where(
-					and(
-						eq(kukerhubInvoices.id, invoice.id),
-						eq(kukerhubInvoices.organizationId, org),
-					),
-				)
-				.returning();
-			return {
-				configured: true as const,
-				reused: false,
-				error: null,
-				message: null,
-				environment: config.environment,
-				paymentOrderId: row?.paymentOrderId ?? orderId,
-				paymentStatus: row?.paymentStatus ?? created.status,
-				paymentLinkUrl: row?.paymentLinkUrl ?? created.paymentLinkUrl,
-				paymentQrPayload: row?.paymentQrPayload ?? created.qrPayload,
-				paymentExpiresAt: row?.paymentExpiresAt ?? created.expiresAt,
-				paymentEnvironment: row?.paymentEnvironment ?? config.environment,
-			};
-		}),
+		.mutation(async ({ input, ctx }) =>
+			foundationOnly<{
+				error: string | null;
+				message: string | null;
+				environment: string;
+				paymentStatus: string | null;
+			}>("QRIS tagihan"),
+		),
 
 	meteringCreate: ownerProcedure
 		.input(
@@ -634,14 +493,7 @@ export const kukerhubRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			const [row] = await db
-				.insert(kukerhubMetering)
-				.values({
-					organizationId: ctx.session.activeOrganizationId,
-					...input,
-				})
-				.returning();
-			return row;
+			foundationOnly("Metering");
 		}),
 
 	paymentConfigSave: ownerProcedure
@@ -709,16 +561,7 @@ export const kukerhubRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			const [row] = await db
-				.insert(kukerhubTickets)
-				.values({
-					organizationId: ctx.session.activeOrganizationId,
-					subject: input.subject,
-					body: input.body ?? null,
-					customerId: input.customerId || null,
-				})
-				.returning();
-			return row;
+			foundationOnly("Tiket support");
 		}),
 	ticketStatus: ownerProcedure
 		.input(
@@ -727,20 +570,7 @@ export const kukerhubRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			const [row] = await db
-				.update(kukerhubTickets)
-				.set({ status: input.status })
-				.where(
-					and(
-						eq(kukerhubTickets.id, input.id),
-						eq(
-							kukerhubTickets.organizationId,
-							ctx.session.activeOrganizationId,
-						),
-					),
-				)
-				.returning();
-			return row;
+			return adapterCall(ctx, "POST", `/api/admin/kukerhub/tickets/${encodeURIComponent(input.id)}/reply`, { status: input.status });
 		}),
 
 	// --- CRUD pelengkap: edit/hapus yang sebelumnya belum ada ---
@@ -748,65 +578,12 @@ export const kukerhubRouter = createTRPCRouter({
 	customerDelete: ownerProcedure
 		.input(idInput)
 		.mutation(async ({ input, ctx }) => {
-			const org = ctx.session.activeOrganizationId;
-			const services = await db
-				.select({ id: kukerhubServices.id })
-				.from(kukerhubServices)
-				.where(
-					and(
-						eq(kukerhubServices.customerId, input.id),
-						eq(kukerhubServices.organizationId, org),
-					),
-				)
-				.limit(1);
-			if (services.length > 0) {
-				throw new TRPCError({
-					code: "BAD_REQUEST",
-					message:
-						"Pelanggan masih punya layanan. Hapus atau pindahkan layanannya dulu, atau nonaktifkan pelanggan ini.",
-				});
-			}
-			await db
-				.delete(kukerhubCustomers)
-				.where(
-					and(
-						eq(kukerhubCustomers.id, input.id),
-						eq(kukerhubCustomers.organizationId, org),
-					),
-				);
-			return { deleted: true as const };
+			foundationOnly("Pelanggan");
 		}),
 
 	planDelete: ownerProcedure.input(idInput).mutation(async ({ input, ctx }) => {
-		const org = ctx.session.activeOrganizationId;
-		const services = await db
-			.select({ id: kukerhubServices.id })
-			.from(kukerhubServices)
-			.where(
-				and(
-					eq(kukerhubServices.planId, input.id),
-					eq(kukerhubServices.organizationId, org),
-				),
-			)
-			.limit(1);
-		if (services.length > 0) {
-			throw new TRPCError({
-				code: "BAD_REQUEST",
-				message:
-					"Paket masih dipakai layanan. Nonaktifkan paket ini saja, atau pindahkan layanannya dulu.",
-			});
-		}
-		await db
-			.delete(kukerhubPlans)
-			.where(
-				and(
-					eq(kukerhubPlans.id, input.id),
-					eq(kukerhubPlans.organizationId, org),
-				),
-			);
-		return { deleted: true as const };
-	}),
-
+			foundationOnly("Paket dan harga");
+		}),
 	serviceUpdate: ownerProcedure
 		.input(
 			z.object({
@@ -816,65 +593,15 @@ export const kukerhubRouter = createTRPCRouter({
 				label: z.string().min(1),
 				startDate: dateStr,
 				dueDate: dateStr,
-				notes: z.string().optional(),
 			}),
 		)
-		.mutation(async ({ input, ctx }) => {
-			const { id, ...rest } = input;
-			const [row] = await db
-				.update(kukerhubServices)
-				.set({ ...rest, notes: rest.notes ?? null })
-				.where(
-					and(
-						eq(kukerhubServices.id, id),
-						eq(
-							kukerhubServices.organizationId,
-							ctx.session.activeOrganizationId,
-						),
-					),
-				)
-				.returning();
-			if (!row)
-				throw new TRPCError({
-					code: "NOT_FOUND",
-					message: "Layanan tidak ditemukan.",
-				});
-			return row;
+		.mutation(async () => {
+			foundationOnly("Layanan");
 		}),
 	serviceDelete: ownerProcedure
 		.input(idInput)
 		.mutation(async ({ input, ctx }) => {
-			const org = ctx.session.activeOrganizationId;
-			const [service] = await db
-				.select()
-				.from(kukerhubServices)
-				.where(
-					and(
-						eq(kukerhubServices.id, input.id),
-						eq(kukerhubServices.organizationId, org),
-					),
-				);
-			if (!service)
-				throw new TRPCError({
-					code: "NOT_FOUND",
-					message: "Layanan tidak ditemukan.",
-				});
-			if (service.provisionRef && service.provisionStatus !== "terminated") {
-				throw new TRPCError({
-					code: "BAD_REQUEST",
-					message:
-						"Layanan masih ter-provisioning. Terminate dulu container-nya, baru hapus catatan layanan.",
-				});
-			}
-			await db
-				.delete(kukerhubServices)
-				.where(
-					and(
-						eq(kukerhubServices.id, input.id),
-						eq(kukerhubServices.organizationId, org),
-					),
-				);
-			return { deleted: true as const };
+			foundationOnly("Layanan");
 		}),
 
 	domainUpdate: ownerProcedure
@@ -887,45 +614,12 @@ export const kukerhubRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			const [row] = await db
-				.update(kukerhubDomains)
-				.set({
-					domain: input.domain.trim().toLowerCase(),
-					serviceId: input.serviceId || null,
-					expiresAt: input.expiresAt ?? null,
-				})
-				.where(
-					and(
-						eq(kukerhubDomains.id, input.id),
-						eq(
-							kukerhubDomains.organizationId,
-							ctx.session.activeOrganizationId,
-						),
-					),
-				)
-				.returning();
-			if (!row)
-				throw new TRPCError({
-					code: "NOT_FOUND",
-					message: "Domain tidak ditemukan.",
-				});
-			return row;
+			foundationOnly("Domain");
 		}),
 	domainDelete: ownerProcedure
 		.input(idInput)
 		.mutation(async ({ input, ctx }) => {
-			await db
-				.delete(kukerhubDomains)
-				.where(
-					and(
-						eq(kukerhubDomains.id, input.id),
-						eq(
-							kukerhubDomains.organizationId,
-							ctx.session.activeOrganizationId,
-						),
-					),
-				);
-			return { deleted: true as const };
+			foundationOnly("Domain");
 		}),
 
 	// Cek ketersediaan domain lewat RDAP registry asli (server-side).
@@ -956,48 +650,17 @@ export const kukerhubRouter = createTRPCRouter({
 	domainCheckSaved: ownerProcedure
 		.input(idInput)
 		.mutation(async ({ input, ctx }) => {
-			const org = ctx.session.activeOrganizationId;
-			const [saved] = await db
-				.select()
-				.from(kukerhubDomains)
-				.where(
-					and(
-						eq(kukerhubDomains.id, input.id),
-						eq(kukerhubDomains.organizationId, org),
-					),
-				);
+			const overview = await adapterCall<{
+				domains?: Array<{ id: string; domain: string }>;
+			}>(ctx, "GET", "/api/admin/kukerhub/overview");
+			const saved = (overview.domains ?? []).find((d) => d.id === input.id);
 			if (!saved)
 				throw new TRPCError({
 					code: "NOT_FOUND",
-					message: "Domain tidak ditemukan.",
+					message: "Domain tidak ditemukan di foundation.",
 				});
-			let result: Awaited<ReturnType<typeof checkDomainAvailability>>;
-			try {
-				result = await checkDomainAvailability(saved.domain);
-			} catch (error) {
-				throw new TRPCError({
-					code: "BAD_REQUEST",
-					message: error instanceof Error ? error.message : "Cek RDAP gagal.",
-				});
-			}
-			const [row] = await db
-				.update(kukerhubDomains)
-				.set({
-					registrar: result.registrar,
-					rdapStatus: result.status.join(", ") || null,
-					lastCheckedAt: result.checkedAt,
-					expiresAt:
-						saved.expiresAt ??
-						(result.expiresAt ? result.expiresAt.slice(0, 10) : null),
-				})
-				.where(
-					and(
-						eq(kukerhubDomains.id, input.id),
-						eq(kukerhubDomains.organizationId, org),
-					),
-				)
-				.returning();
-			return { result, domain: row };
+			const result = await checkDomainAvailability(saved.domain);
+			return { result, domain: saved };
 		}),
 
 	invoiceUpdate: ownerProcedure
@@ -1010,77 +673,12 @@ export const kukerhubRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			const org = ctx.session.activeOrganizationId;
-			const [existing] = await db
-				.select()
-				.from(kukerhubInvoices)
-				.where(
-					and(
-						eq(kukerhubInvoices.id, input.id),
-						eq(kukerhubInvoices.organizationId, org),
-					),
-				);
-			if (!existing)
-				throw new TRPCError({
-					code: "NOT_FOUND",
-					message: "Tagihan tidak ditemukan.",
-				});
-			if (existing.status === "paid") {
-				throw new TRPCError({
-					code: "BAD_REQUEST",
-					message:
-						"Tagihan sudah lunas, tidak bisa diubah. Batalkan lunas dulu bila memang salah catat.",
-				});
-			}
-			const [row] = await db
-				.update(kukerhubInvoices)
-				.set({
-					amountRupiah: input.amountRupiah,
-					dueDate: input.dueDate,
-					notes: input.notes ?? null,
-				})
-				.where(
-					and(
-						eq(kukerhubInvoices.id, input.id),
-						eq(kukerhubInvoices.organizationId, org),
-					),
-				)
-				.returning();
-			return row;
+			foundationOnly("Tagihan");
 		}),
 	invoiceDelete: ownerProcedure
 		.input(idInput)
 		.mutation(async ({ input, ctx }) => {
-			const org = ctx.session.activeOrganizationId;
-			const [existing] = await db
-				.select()
-				.from(kukerhubInvoices)
-				.where(
-					and(
-						eq(kukerhubInvoices.id, input.id),
-						eq(kukerhubInvoices.organizationId, org),
-					),
-				);
-			if (!existing)
-				throw new TRPCError({
-					code: "NOT_FOUND",
-					message: "Tagihan tidak ditemukan.",
-				});
-			if (existing.status === "paid") {
-				throw new TRPCError({
-					code: "BAD_REQUEST",
-					message: "Tagihan lunas tidak bisa dihapus, itu catatan pendapatan.",
-				});
-			}
-			await db
-				.delete(kukerhubInvoices)
-				.where(
-					and(
-						eq(kukerhubInvoices.id, input.id),
-						eq(kukerhubInvoices.organizationId, org),
-					),
-				);
-			return { deleted: true as const };
+			foundationOnly("Tagihan");
 		}),
 
 	meteringUpdate: ownerProcedure
@@ -1094,42 +692,12 @@ export const kukerhubRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			const { id, ...rest } = input;
-			const [row] = await db
-				.update(kukerhubMetering)
-				.set(rest)
-				.where(
-					and(
-						eq(kukerhubMetering.id, id),
-						eq(
-							kukerhubMetering.organizationId,
-							ctx.session.activeOrganizationId,
-						),
-					),
-				)
-				.returning();
-			if (!row)
-				throw new TRPCError({
-					code: "NOT_FOUND",
-					message: "Catatan pemakaian tidak ditemukan.",
-				});
-			return row;
+			foundationOnly("Metering");
 		}),
 	meteringDelete: ownerProcedure
 		.input(idInput)
 		.mutation(async ({ input, ctx }) => {
-			await db
-				.delete(kukerhubMetering)
-				.where(
-					and(
-						eq(kukerhubMetering.id, input.id),
-						eq(
-							kukerhubMetering.organizationId,
-							ctx.session.activeOrganizationId,
-						),
-					),
-				);
-			return { deleted: true as const };
+			foundationOnly("Metering");
 		}),
 
 	ticketUpdate: ownerProcedure
@@ -1142,45 +710,12 @@ export const kukerhubRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			const [row] = await db
-				.update(kukerhubTickets)
-				.set({
-					subject: input.subject,
-					body: input.body ?? null,
-					customerId: input.customerId || null,
-				})
-				.where(
-					and(
-						eq(kukerhubTickets.id, input.id),
-						eq(
-							kukerhubTickets.organizationId,
-							ctx.session.activeOrganizationId,
-						),
-					),
-				)
-				.returning();
-			if (!row)
-				throw new TRPCError({
-					code: "NOT_FOUND",
-					message: "Tiket tidak ditemukan.",
-				});
-			return row;
+			return adapterCall(ctx, "POST", `/api/admin/kukerhub/tickets/${encodeURIComponent(input.id)}/reply`, { body: input.body });
 		}),
 	ticketDelete: ownerProcedure
 		.input(idInput)
 		.mutation(async ({ input, ctx }) => {
-			await db
-				.delete(kukerhubTickets)
-				.where(
-					and(
-						eq(kukerhubTickets.id, input.id),
-						eq(
-							kukerhubTickets.organizationId,
-							ctx.session.activeOrganizationId,
-						),
-					),
-				);
-			return { deleted: true as const };
+			foundationOnly("Tiket support");
 		}),
 
 	// --- Provisioning: container KukerNet untuk layanan KukerHub ---
@@ -1193,122 +728,9 @@ export const kukerhubRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			const org = ctx.session.activeOrganizationId;
-			const [service] = await db
-				.select()
-				.from(kukerhubServices)
-				.where(
-					and(
-						eq(kukerhubServices.id, input.id),
-						eq(kukerhubServices.organizationId, org),
-					),
-				);
-			if (!service)
-				throw new TRPCError({
-					code: "NOT_FOUND",
-					message: "Layanan tidak ditemukan.",
-				});
-			const save = async (values: {
-				provisionStatus: string;
-				provisionRef?: string | null;
-				provisionNote: string;
-				provisionedAt?: string | null;
-				status?: string;
-			}) => {
-				const [row] = await db
-					.update(kukerhubServices)
-					.set(values)
-					.where(
-						and(
-							eq(kukerhubServices.id, input.id),
-							eq(kukerhubServices.organizationId, org),
-						),
-					)
-					.returning();
-				return row;
-			};
-			try {
-				if (input.action === "create") {
-					if (
-						service.provisionRef &&
-						service.provisionStatus !== "terminated"
-					) {
-						throw new TRPCError({
-							code: "BAD_REQUEST",
-							message:
-								"Layanan sudah ter-provisioning. Terminate dulu bila mau membuat ulang.",
-						});
-					}
-					const result = await kukernetComposeAdapter.create({
-						organizationId: org,
-						userId: ctx.user.id,
-						serviceId: service.id,
-						label: service.label,
-						image: input.image,
-					});
-					const row = await save({
-						provisionStatus: "provisioned",
-						provisionRef: result.ref,
-						provisionNote: result.note,
-						provisionedAt: new Date().toISOString(),
-						status: "active",
-					});
-					return { ok: true as const, service: row, note: result.note };
-				}
-				if (!service.provisionRef) {
-					throw new TRPCError({
-						code: "BAD_REQUEST",
-						message: "Layanan belum ter-provisioning, buat container-nya dulu.",
-					});
-				}
-				if (input.action === "suspend") {
-					const result = await kukernetComposeAdapter.suspend(
-						service.provisionRef,
-					);
-					const row = await save({
-						provisionStatus: "suspended",
-						provisionNote: result.note,
-						status: "suspended",
-					});
-					return { ok: true as const, service: row, note: result.note };
-				}
-				if (input.action === "unsuspend") {
-					const result = await kukernetComposeAdapter.unsuspend(
-						service.provisionRef,
-					);
-					const row = await save({
-						provisionStatus: "provisioned",
-						provisionNote: result.note,
-						status: "active",
-					});
-					return { ok: true as const, service: row, note: result.note };
-				}
-				const result = await kukernetComposeAdapter.terminate(
-					service.provisionRef,
-				);
-				const row = await save({
-					provisionStatus: "terminated",
-					provisionRef: null,
-					provisionNote: result.note,
-					status: "stopped",
-				});
-				return { ok: true as const, service: row, note: result.note };
-			} catch (error) {
-				if (error instanceof TRPCError) throw error;
-				const note =
-					error instanceof Error ? error.message : "Provisioning gagal.";
-				const ref =
-					(error as { ref?: string } | null)?.ref ?? service.provisionRef;
-				const row = await save({
-					provisionStatus: "error",
-					provisionRef: ref,
-					provisionNote: note,
-					...(input.action === "create"
-						? { provisionedAt: new Date().toISOString() }
-						: {}),
-				});
-				return { ok: false as const, service: row, note };
-			}
+			const action = input.action === "create" ? "start" : input.action === "unsuspend" ? "start" : input.action;
+			const result = await adapterCall<Record<string, unknown>>(ctx, "POST", `/api/admin/kukerhub/services/${encodeURIComponent(input.id)}/actions`, { action });
+			return { ok: true as const, service: result, note: String(result.message ?? "Aksi layanan foundation dijalankan.") };
 		}),
 
 	accounts: ownerProcedure.query(async ({ ctx }) =>

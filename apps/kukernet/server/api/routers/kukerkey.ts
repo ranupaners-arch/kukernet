@@ -1239,7 +1239,7 @@ export const kukerkeyRouter = createTRPCRouter({
 				throw new TRPCError({
 					code: "BAD_REQUEST",
 					message:
-						"Kunci Admin API legacy belum diisi, katalog modal upstream tidak bisa dibaca untuk sinkron.",
+						"Jalur legacy nonaktif: isi KUKERKEY_ADMIN_API_URL ke Admin API upstream asli (bukan adapter sendiri) sebelum sinkron katalog.",
 				});
 			}
 			const response = await fetch(`${legacy.baseUrl}/models`, {
@@ -1258,6 +1258,13 @@ export const kukerkeyRouter = createTRPCRouter({
 				: asArray(asRecord(raw).items).length
 					? asArray(asRecord(raw).items)
 					: asArray(asRecord(raw).data);
+			if (!items.length) {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message:
+						"Katalog upstream kosong, sinkron dibatalkan agar katalog aktif tidak tertimpa.",
+				});
+			}
 			return adapterMutation(
 				ctx,
 				"POST",
