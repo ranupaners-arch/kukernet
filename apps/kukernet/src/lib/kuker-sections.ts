@@ -41,7 +41,7 @@ export const KUKERHUB_SECTIONS = [
 	{ slug: "tagihan", label: "Tagihan" },
 	{ slug: "kuota-metering", label: "Kuota dan Pemakaian" },
 	{ slug: "support", label: "Support" },
-	{ slug: "pengaturan", label: "QRIS Sumopod" },
+	{ slug: "pengaturan", label: "QRIS" },
 ] as const;
 
 export type KukerKeySection = (typeof KUKERKEY_SECTIONS)[number]["slug"];

@@ -9,7 +9,6 @@ import { api } from "~/utils/api";
 // Akun dashboard pelanggan KukerHub (hub.kukerjain.dev): metode login
 // (password, Google, passkey, MFA), sesi aktif, notifikasi, riwayat
 // perubahan pengaturan, dan toggle kebijakan global + per pelanggan.
-// Data hidup di adapter foundation, sama dengan KukerKey.
 
 const fmtDateTime = (v: string | null) => {
 	if (!v) return "-";
@@ -187,9 +186,7 @@ export function ShowKukerHubAccounts() {
 					<CardTitle>Metode login dan fitur</CardTitle>
 					<p className="text-xs text-muted-foreground">
 						Berlaku langsung ke hub.kukerjain.dev.
-						{data.google_configured
-							? ""
-							: " Google belum tersambung: OAuth client belum diisi di server."}
+						{data.google_configured ? "" : " Google: belum tersambung."}
 					</p>
 				</CardHeader>
 				<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">

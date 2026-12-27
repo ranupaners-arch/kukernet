@@ -1,5 +1,13 @@
 import type { inferRouterOutputs } from "@trpc/server";
-import { Gauge, Globe, QrCode, Receipt, Server } from "lucide-react";
+import {
+	Gauge,
+	Globe,
+	QrCode,
+	Receipt,
+	Server,
+	Users,
+	Wallet,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import {
 	Bar,
@@ -46,6 +54,7 @@ import {
 } from "~/lib/kuker-sections";
 import { api } from "~/utils/api";
 import { KukerHubActivityChart } from "../kukerkey/kuker-charts";
+import { StatCard } from "../kukerkey/kukerkey-extra";
 import { ShowKukerHubAccounts } from "./show-kukerhub-accounts";
 
 type Dash = inferRouterOutputs<AppRouter>["kukerhub"]["dashboard"];
@@ -165,7 +174,7 @@ function kukerHubTabBar(section: KukerHubSection): KukerTabItem[] | null {
 	if (section === "tagihan" || section === "pengaturan") {
 		return [
 			item("Tagihan", Receipt, "tagihan"),
-			item("QRIS Sumopod", QrCode, "pengaturan"),
+			item("QRIS", QrCode, "pengaturan"),
 		];
 	}
 	return null;
@@ -240,8 +249,8 @@ export function ShowKukerHub({
 		onSuccess: () => {
 			utils.kukerhub.summary.invalidate();
 			setForm((f) => ({ ...f, payApiKey: "", payWebhookSecret: "" }));
-			setPayMsg("Konfigurasi QRIS tersimpan terenkripsi.");
-			toast.success("Konfigurasi QRIS tersimpan terenkripsi.");
+			setPayMsg("Tersimpan.");
+			toast.success("Tersimpan.");
 		},
 		onError: (e) => {
 			setPayMsg(e.message);
@@ -251,8 +260,8 @@ export function ShowKukerHub({
 	const paymentConfigDelete = api.kukerhub.paymentConfigDelete.useMutation({
 		onSuccess: () => {
 			utils.kukerhub.summary.invalidate();
-			setPayMsg("Konfigurasi QRIS dihapus.");
-			toast.success("Konfigurasi QRIS dihapus.");
+			setPayMsg("Dihapus.");
+			toast.success("Dihapus.");
 		},
 		onError: (e) => {
 			setPayMsg(e.message);
@@ -383,13 +392,10 @@ export function ShowKukerHub({
 	const header = (
 		<header>
 			<div className="flex flex-wrap items-center gap-2">
-				<Server className="size-6" />
-				<h1 className="text-[22px] leading-tight font-semibold sm:text-2xl">
+				<Server className="size-6 shrink-0" />
+				<h1 className="min-w-0 text-[22px] leading-tight font-semibold sm:text-2xl">
 					KukerHub · {kukerHubSectionLabel(section)}
 				</h1>
-				<Badge variant="secondary" className="shrink-0 whitespace-nowrap">
-					Lokal
-				</Badge>
 			</div>
 		</header>
 	);
@@ -397,33 +403,34 @@ export function ShowKukerHub({
 	let body: React.ReactNode = null;
 
 	if (section === "ringkasan") {
-		const cards: Array<[string, string, boolean]> = [
-			["Pelanggan aktif", String(d.stats.customers), false],
-			["Layanan aktif", String(d.stats.activeServices), false],
-			[
-				"Tagihan belum dibayar",
-				`${d.stats.unpaidInvoices} · ${fmtIdr(d.stats.unpaidAmount)}`,
-				d.stats.unpaidInvoices > 0,
-			],
-			["Pendapatan bulan ini", fmtIdr(d.stats.revenueThisMonth), false],
+		const cards = [
+			{
+				label: "Pelanggan aktif",
+				value: String(d.stats.customers),
+				icon: Users,
+			},
+			{
+				label: "Layanan aktif",
+				value: String(d.stats.activeServices),
+				icon: Server,
+			},
+			{
+				label: "Tagihan belum dibayar",
+				value: String(d.stats.unpaidInvoices),
+				hint: fmtIdr(d.stats.unpaidAmount),
+				icon: Receipt,
+			},
+			{
+				label: "Pendapatan bulan ini",
+				value: fmtIdr(d.stats.revenueThisMonth),
+				icon: Wallet,
+			},
 		];
 		body = (
 			<div className="flex flex-col gap-4">
 				<div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-					{cards.map(([label, value, accent]) => (
-						<Card
-							key={label}
-							className={
-								accent ? "border-destructive/50 bg-destructive/5" : undefined
-							}
-						>
-							<CardContent className="p-4">
-								<p className="text-xs text-muted-foreground">{label}</p>
-								<p className="mt-1 text-lg leading-snug font-semibold break-words">
-									{value}
-								</p>
-							</CardContent>
-						</Card>
+					{cards.map((card) => (
+						<StatCard key={card.label} {...card} />
 					))}
 				</div>
 				<KukerHubActivityChart
@@ -463,14 +470,30 @@ export function ShowKukerHub({
 						<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 							<CardTitle>Perlu perhatian</CardTitle>
 						</CardHeader>
-						<CardContent className="flex flex-col gap-2 p-4 pt-0 text-sm sm:p-6 sm:pt-0">
-							<p>{d.stats.unpaidInvoices} tagihan belum dibayar.</p>
-							<p>{d.stats.openTickets} tiket support belum selesai.</p>
-							<p className="text-muted-foreground">
-								{s.payment.configured
-									? `QRIS Sumopod ${s.payment.environment} tersambung.`
-									: "QRIS Sumopod belum dikonfigurasi. Isi kunci di tab QRIS Sumopod."}
-							</p>
+						<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+							{[
+								["Tagihan belum dibayar", String(d.stats.unpaidInvoices)],
+								["Tiket terbuka", String(d.stats.openTickets)],
+								[
+									"QRIS",
+									s.payment.configured
+										? `Tersambung · ${s.payment.environment}`
+										: "Belum diset",
+								],
+							].map(([label, value], i) => (
+								<div key={label}>
+									{i > 0 ? <Separator /> : null}
+									<div className="flex items-center justify-between gap-3 py-2.5">
+										<span className="min-w-0 truncate text-sm">{label}</span>
+										<Badge
+											variant="outline"
+											className="shrink-0 whitespace-nowrap"
+										>
+											{value}
+										</Badge>
+									</div>
+								</div>
+							))}
 						</CardContent>
 					</Card>
 				</div>
@@ -479,178 +502,191 @@ export function ShowKukerHub({
 	} else if (section === "pelanggan") {
 		body = (
 			<div className="flex flex-col gap-4">
-			<ShowKukerHubAccounts />
-			<div className="grid gap-4 lg:grid-cols-[1fr_320px]">
-				<Card>
-					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
-						<CardTitle>Pelanggan ({d.customers.length})</CardTitle>
-					</CardHeader>
-					<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
-						{d.customers.length === 0 ? (
-							<Empty text="Belum ada pelanggan." />
-						) : (
-							d.customers.map((c) => (
-								<div
-									key={c.id}
-									className="flex flex-wrap items-center justify-between gap-2 border-b py-3 last:border-0"
-								>
-									<div className="min-w-0">
-										<p className="truncate text-sm font-medium">{c.name}</p>
-										<p className="truncate text-xs text-muted-foreground">
-											{c.email}
-											{c.phone ? ` · ${c.phone}` : ""} · sejak{" "}
-											{fmtDate(c.createdAt)}
-										</p>
-									</div>
-									<div className="flex flex-wrap items-center gap-2">
-										<StatusBadge status={c.status} />
-										<Button
-											size="sm"
-											variant="outline"
-											onClick={() => {
-												setEditingCustomer(c.id);
-												setForm((f) => ({
-													...f,
-													cName: c.name,
-													cEmail: c.email,
-													cPhone: c.phone ?? "",
-												}));
-											}}
-										>
-											Edit
-										</Button>
-										<Button
-											size="sm"
-											variant="outline"
-											onClick={() => {
-												const toggle = () =>
-													customerUpdate.mutate({
-														id: c.id,
-														name: c.name,
-														email: c.email,
-														phone: c.phone ?? undefined,
-														notes: c.notes ?? undefined,
-														status:
-															c.status === "active" ? "inactive" : "active",
-													});
-												if (c.status === "active") {
+				<ShowKukerHubAccounts />
+				<div className="grid gap-4 lg:grid-cols-[1fr_320px]">
+					<Card>
+						<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+							<CardTitle>Pelanggan ({d.customers.length})</CardTitle>
+						</CardHeader>
+						<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+							{d.customers.length === 0 ? (
+								<Empty text="Belum ada pelanggan." />
+							) : (
+								d.customers.map((c) => (
+									<div
+										key={c.id}
+										className="flex flex-wrap items-center justify-between gap-2 border-b py-3 last:border-0"
+									>
+										<div className="min-w-0">
+											<p className="truncate text-sm font-medium">{c.name}</p>
+											<p className="truncate text-xs text-muted-foreground">
+												{c.email}
+												{c.phone ? ` · ${c.phone}` : ""} · sejak{" "}
+												{fmtDate(c.createdAt)}
+											</p>
+										</div>
+										<div className="flex flex-wrap items-center gap-2">
+											<StatusBadge status={c.status} />
+											<Button
+												size="sm"
+												variant="outline"
+												onClick={() => {
+													setEditingCustomer(c.id);
+													setForm((f) => ({
+														...f,
+														cName: c.name,
+														cEmail: c.email,
+														cPhone: c.phone ?? "",
+													}));
+												}}
+											>
+												Edit
+											</Button>
+											<Button
+												size="sm"
+												variant="outline"
+												onClick={() => {
+													const toggle = () =>
+														customerUpdate.mutate({
+															id: c.id,
+															name: c.name,
+															email: c.email,
+															phone: c.phone ?? undefined,
+															notes: c.notes ?? undefined,
+															status:
+																c.status === "active" ? "inactive" : "active",
+														});
+													if (c.status === "active") {
+														setConfirm({
+															title: `Nonaktifkan ${c.name}?`,
+															description:
+																"Ditandai nonaktif, data tetap, bisa diaktifkan lagi.",
+															actionLabel: "Nonaktifkan",
+															onConfirm: toggle,
+														});
+													} else toggle();
+												}}
+											>
+												{c.status === "active" ? "Nonaktifkan" : "Aktifkan"}
+											</Button>
+											<Button
+												size="sm"
+												variant="outline"
+												onClick={() =>
 													setConfirm({
-														title: `Nonaktifkan ${c.name}?`,
+														title: `Hapus pelanggan ${c.name}?`,
 														description:
-															"Ditandai nonaktif, data tetap, bisa diaktifkan lagi.",
-														actionLabel: "Nonaktifkan",
-														onConfirm: toggle,
-													});
-												} else toggle();
-											}}
-										>
-											{c.status === "active" ? "Nonaktifkan" : "Aktifkan"}
-										</Button>
-										<Button
-											size="sm"
-											variant="outline"
-											onClick={() =>
-												setConfirm({
-													title: `Hapus pelanggan ${c.name}?`,
-													description:
-														"Dihapus permanen. Yang masih punya layanan tidak bisa dihapus.",
-													actionLabel: "Hapus",
-													onConfirm: () => customerDelete.mutate({ id: c.id }),
-												})
-											}
-										>
-											Hapus
-										</Button>
+															"Dihapus permanen. Yang masih punya layanan tidak bisa dihapus.",
+														actionLabel: "Hapus",
+														onConfirm: () =>
+															customerDelete.mutate({ id: c.id }),
+													})
+												}
+											>
+												Hapus
+											</Button>
+										</div>
 									</div>
-								</div>
-							))
-						)}
-					</CardContent>
-				</Card>
-				<Card>
-					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
-						<CardTitle>
-							{editingCustomer ? "Edit pelanggan" : "Tambah pelanggan"}
-						</CardTitle>
-					</CardHeader>
-					<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
-						<Field label="Nama" required>
-							<Input
-								value={get("cName")}
-								onChange={(e) => set("cName", e.target.value)}
-							/>
-						</Field>
-						<Field label="Email" required>
-							<Input
-								value={get("cEmail")}
-								onChange={(e) => set("cEmail", e.target.value)}
-							/>
-						</Field>
-						<Field label="Telepon (opsional)">
-							<Input
-								value={get("cPhone")}
-								onChange={(e) => set("cPhone", e.target.value)}
-							/>
-						</Field>
-						<Button
-							disabled={
-								!get("cName").trim() ||
-								!emailValid(get("cEmail")) ||
-								customerCreate.isPending ||
-								customerUpdate.isPending
-							}
-							onClick={() => {
-								const done = () => {
-									setEditingCustomer(null);
-									setForm((f) => ({ ...f, cName: "", cEmail: "", cPhone: "" }));
-								};
-								if (editingCustomer) {
-									const current = d.customers.find(
-										(c) => c.id === editingCustomer,
-									);
-									customerUpdate.mutate(
-										{
-											id: editingCustomer,
-											name: get("cName").trim(),
-											email: get("cEmail").trim(),
-											phone: get("cPhone") || undefined,
-											notes: current?.notes ?? undefined,
-											status:
-												current?.status === "inactive" ? "inactive" : "active",
-										},
-										{ onSuccess: done },
-									);
-								} else {
-									customerCreate.mutate(
-										{
-											name: get("cName").trim(),
-											email: get("cEmail").trim(),
-											phone: get("cPhone") || undefined,
-										},
-										{ onSuccess: done },
-									);
-								}
-							}}
-						>
-							{editingCustomer ? "Simpan perubahan" : "Simpan pelanggan"}
-						</Button>
-						{editingCustomer && (
+								))
+							)}
+						</CardContent>
+					</Card>
+					<Card>
+						<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
+							<CardTitle>
+								{editingCustomer ? "Edit pelanggan" : "Tambah pelanggan"}
+							</CardTitle>
+						</CardHeader>
+						<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
+							<Field label="Nama" required>
+								<Input
+									value={get("cName")}
+									onChange={(e) => set("cName", e.target.value)}
+								/>
+							</Field>
+							<Field label="Email" required>
+								<Input
+									value={get("cEmail")}
+									onChange={(e) => set("cEmail", e.target.value)}
+								/>
+							</Field>
+							<Field label="Telepon (opsional)">
+								<Input
+									value={get("cPhone")}
+									onChange={(e) => set("cPhone", e.target.value)}
+								/>
+							</Field>
 							<Button
-								variant="outline"
+								disabled={
+									!get("cName").trim() ||
+									!emailValid(get("cEmail")) ||
+									customerCreate.isPending ||
+									customerUpdate.isPending
+								}
 								onClick={() => {
-									setEditingCustomer(null);
-									setForm((f) => ({ ...f, cName: "", cEmail: "", cPhone: "" }));
+									const done = () => {
+										setEditingCustomer(null);
+										setForm((f) => ({
+											...f,
+											cName: "",
+											cEmail: "",
+											cPhone: "",
+										}));
+									};
+									if (editingCustomer) {
+										const current = d.customers.find(
+											(c) => c.id === editingCustomer,
+										);
+										customerUpdate.mutate(
+											{
+												id: editingCustomer,
+												name: get("cName").trim(),
+												email: get("cEmail").trim(),
+												phone: get("cPhone") || undefined,
+												notes: current?.notes ?? undefined,
+												status:
+													current?.status === "inactive"
+														? "inactive"
+														: "active",
+											},
+											{ onSuccess: done },
+										);
+									} else {
+										customerCreate.mutate(
+											{
+												name: get("cName").trim(),
+												email: get("cEmail").trim(),
+												phone: get("cPhone") || undefined,
+											},
+											{ onSuccess: done },
+										);
+									}
 								}}
 							>
-								Batal edit
+								{editingCustomer ? "Simpan perubahan" : "Simpan pelanggan"}
 							</Button>
-						)}
-						{!get("cName").trim() || !emailValid(get("cEmail")) ? (
-							<FormReason>Isi nama dan email yang valid dulu.</FormReason>
-						) : null}
-					</CardContent>
-				</Card>
-			</div>
+							{editingCustomer && (
+								<Button
+									variant="outline"
+									onClick={() => {
+										setEditingCustomer(null);
+										setForm((f) => ({
+											...f,
+											cName: "",
+											cEmail: "",
+											cPhone: "",
+										}));
+									}}
+								>
+									Batal edit
+								</Button>
+							)}
+							{!get("cName").trim() || !emailValid(get("cEmail")) ? (
+								<FormReason>Isi nama dan email yang valid dulu.</FormReason>
+							) : null}
+						</CardContent>
+					</Card>
+				</div>
 			</div>
 		);
 	} else if (section === "paket") {
@@ -1150,10 +1186,8 @@ export function ShowKukerHub({
 			<div className="flex flex-col gap-4">
 				<Card>
 					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
-						<CardTitle>Cek ketersediaan domain (RDAP)</CardTitle>
-						<CardDescription>
-							Pembelian/transfer belum tersambung, beli manual di registrar.
-						</CardDescription>
+						<CardTitle>Cek domain</CardTitle>
+						<CardDescription>Registrar: belum tersambung.</CardDescription>
 					</CardHeader>
 					<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
 						<div className="flex flex-wrap gap-2">
@@ -1175,7 +1209,7 @@ export function ShowKukerHub({
 									domainCheck.mutate({ domain: get("checkDomain").trim() })
 								}
 							>
-								{domainCheck.isPending ? "Mengecek RDAP..." : "Cek RDAP"}
+								{domainCheck.isPending ? "Mengecek..." : "Cek"}
 							</Button>
 						</div>
 						{domainCheckError ? (
@@ -1193,9 +1227,7 @@ export function ShowKukerHub({
 							>
 								<p className="font-semibold">
 									{domainCheckResult.domain} ·{" "}
-									{domainCheckResult.available
-										? "Kemungkinan tersedia"
-										: "Sudah terdaftar"}
+									{domainCheckResult.available ? "Tersedia" : "Sudah terdaftar"}
 								</p>
 								<p className="mt-1 text-muted-foreground">
 									{domainCheckResult.registrar
@@ -1210,8 +1242,7 @@ export function ShowKukerHub({
 									{domainCheckResult.note}
 								</p>
 								<p className="mt-1 text-xs text-muted-foreground">
-									RDAP · {fmtDate(domainCheckResult.checkedAt)} · pembelian
-									belum tersambung.
+									RDAP · {fmtDate(domainCheckResult.checkedAt)}
 								</p>
 							</div>
 						) : null}
@@ -1756,9 +1787,7 @@ export function ShowKukerHub({
 					<Card>
 						<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 							<CardTitle>Catatan pemakaian ({d.metering.length})</CardTitle>
-							<CardDescription>
-								Sumber otomatis belum tersambung, dicatat manual.
-							</CardDescription>
+							<CardDescription>Sumber: manual.</CardDescription>
 						</CardHeader>
 						<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
 							{d.metering.length === 0 ? (
@@ -2094,27 +2123,16 @@ export function ShowKukerHub({
 				s.provisioning.health.note,
 			],
 			["Cek domain RDAP", s.rdapCheckConnected, ""],
-			[
-				"Pembelian domain",
-				s.domainPurchaseConnected,
-				"Butuh akun registrar + saldo + kredensial API. Sementara beli manual.",
-			],
-			[
-				"Metering otomatis",
-				false,
-				"Catatan manual. Sumber otomatis belum tersambung.",
-			],
+			["Pembelian domain", s.domainPurchaseConnected, "Belum tersambung."],
+			["Metering otomatis", false, "Manual."],
 		];
 		const payEnv = get("payEnv", s.payment.environment);
 		body = (
 			<div className="grid gap-4 lg:grid-cols-[380px_1fr]">
 				<Card>
 					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
-						<CardTitle>Konfigurasi QRIS Sumopod</CardTitle>
-						<CardDescription>
-							Kunci terenkripsi, tidak ditampilkan lagi. Kosongkan kolom = nilai
-							lama.
-						</CardDescription>
+						<CardTitle>QRIS</CardTitle>
+						<CardDescription>Kosongkan kolom = nilai lama.</CardDescription>
 					</CardHeader>
 					<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
 						<p className="text-sm text-muted-foreground">
@@ -2241,11 +2259,7 @@ export function ShowKukerHub({
 				</Card>
 				<Card className="lg:col-span-2">
 					<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
-						<CardTitle>Keamanan endpoint publik</CardTitle>
-						<CardDescription>
-							Webhook 60/menit per IP, tanda tangan wajib valid. Cek domain
-							30/menit. Honeypot hanya mencatat pemindai.
-						</CardDescription>
+						<CardTitle>Keamanan</CardTitle>
 					</CardHeader>
 					<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
 						{Object.keys(d.abuseCounts).length > 0 ? (

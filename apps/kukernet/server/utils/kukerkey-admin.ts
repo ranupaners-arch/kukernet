@@ -3,20 +3,11 @@ import { kukerkeyAdminConfig } from "@kukernet/server/db/schema";
 import { eq } from "drizzle-orm";
 import { maskSecret } from "./sumopod-payment";
 
-// Konfigurasi KukerKey. Sumber utama dashboard adalah adapter router sendiri
-// (URL + token admin adapter, token terenkripsi at-rest, fallback env
-// KUKERKEY_ADAPTER_URL / KUKERKEY_ADAPTER_TOKEN). Admin API SumoRouter hanya
-// fallback baca-saja berlabel legacy selama masa pindah dan sumber katalog
-// modal saat sinkron harga; tidak ada tulis dashboard/saldo ke SumoRouter.
-// Kunci tidak pernah dilog atau dikembalikan ke client, hanya status masking.
-
-export type KukerKeyAdminConfig = {
-	configured: boolean;
-	baseUrl: string;
-	baseUrlHost: string;
-	source: "database" | "env" | "none";
-	adminApiKeyMasked: string | null;
-};
+// Konfigurasi KukerKey. Satu-satunya sumber dashboard adalah adapter router
+// sendiri (URL + token admin adapter, token terenkripsi at-rest, fallback env
+// KUKERKEY_ADAPTER_URL / KUKERKEY_ADAPTER_TOKEN). Jalur Admin API SumoRouter
+// lama sudah dihapus. Kunci tidak pernah dilog atau dikembalikan ke client,
+// hanya status masking.
 
 export type KukerKeyAdapterConfig = {
 	configured: boolean;
@@ -26,7 +17,6 @@ export type KukerKeyAdapterConfig = {
 	tokenMasked: string | null;
 };
 
-type ResolvedLegacy = KukerKeyAdminConfig & { adminApiKey: string };
 type ResolvedAdapter = KukerKeyAdapterConfig & { token: string };
 
 const env = (name: string) => process.env[name]?.trim() || "";
@@ -37,35 +27,6 @@ const hostOf = (baseUrl: string) => {
 	} catch {
 		return baseUrl;
 	}
-};
-
-// Host adapter sendiri tidak pernah boleh jadi target legacy: fallback
-// legacy yang menembak adapter dengan kunci SumoRouter hanya menghasilkan
-// auth gagal + skor abuse. Legacy hanya aktif bila URL upstream asli
-// diisi eksplisit lewat KUKERKEY_ADMIN_API_URL.
-const ADAPTER_HOSTS = new Set([
-	"api.kukerjain.dev",
-	"hub.kukerjain.dev",
-	"kukerkey-adapter",
-	"kukerkey-api-adapter",
-]);
-
-const buildLegacy = (input: {
-	adminApiKey: string;
-	source: ResolvedLegacy["source"];
-}): ResolvedLegacy => {
-	const explicitUrl = env("KUKERKEY_ADMIN_API_URL");
-	const baseUrl = explicitUrl.replace(/\/+$/, "");
-	const host = baseUrl ? hostOf(baseUrl).split(":")[0] : "";
-	const pointsAtAdapter = !host || ADAPTER_HOSTS.has(host);
-	return {
-		configured: Boolean(input.adminApiKey && explicitUrl && !pointsAtAdapter),
-		baseUrl,
-		baseUrlHost: hostOf(baseUrl),
-		source: input.source,
-		adminApiKeyMasked: maskSecret(input.adminApiKey),
-		adminApiKey: input.adminApiKey,
-	};
 };
 
 const buildAdapter = (input: {
@@ -99,25 +60,6 @@ async function configRow(organizationId?: string) {
 		return null;
 	}
 }
-
-export const resolveKukerKeyAdminConfig = async (
-	organizationId?: string,
-): Promise<ResolvedLegacy> => {
-	const row = await configRow(organizationId);
-	if (row?.adminApiKey) {
-		return buildLegacy({ adminApiKey: row.adminApiKey, source: "database" });
-	}
-	const adminApiKey = env("KUKERKEY_ADMIN_API_KEY");
-	return buildLegacy({ adminApiKey, source: adminApiKey ? "env" : "none" });
-};
-
-export const getKukerKeyAdminConfig = async (
-	organizationId?: string,
-): Promise<KukerKeyAdminConfig> => {
-	const { adminApiKey: _key, ...pub } =
-		await resolveKukerKeyAdminConfig(organizationId);
-	return pub;
-};
 
 export const resolveKukerKeyAdapterConfig = async (
 	organizationId?: string,

@@ -7,18 +7,15 @@ import { kukerkeyAdminConfig } from "@/server/db/schema";
 import {
 	adapterRequest,
 	getKukerKeyAdapterConfig,
-	getKukerKeyAdminConfig,
 	KukerKeyAdapterError,
 	resolveKukerKeyAdapterConfig,
-	resolveKukerKeyAdminConfig,
 } from "@/server/utils/kukerkey-admin";
 import { createTRPCRouter, ownerProcedure } from "../trpc";
 
-// KukerKey di KukerNet. Sumber utama: adapter router sendiri (user, saldo,
-// ledger, paket, kuota, harga jual, dashboard milik sendiri). Sumopod hanya
-// upstream model lewat AxonHub dan QRIS pembayaran. Admin API SumoRouter
-// hanya fallback baca-saja berlabel legacy selama masa pindah, plus sumber
-// katalog modal saat sinkron harga. Tidak ada tulis ke SumoRouter dari sini.
+// KukerKey di KukerNet. Satu-satunya sumber: adapter router sendiri (user,
+// saldo, ledger, paket, kuota, harga jual, dashboard milik sendiri). Sumopod
+// hanya upstream model lewat AxonHub dan QRIS pembayaran. Jalur Admin API
+// SumoRouter lama sudah dihapus, tidak ada fallback legacy.
 
 const sections = [
 	"ringkasan",
@@ -463,375 +460,16 @@ const parseAdapterDashboard = (data: unknown) => {
 };
 
 type AdapterDashboard = ReturnType<typeof parseAdapterDashboard>;
-async function fetchPart<T>(
-	baseUrl: string,
-	apiKey: string,
-	path: string,
-	parse: (data: unknown) => T,
-): Promise<{ ok: true; data: T } | { ok: false; error: string }> {
-	try {
-		const response = await fetch(`${baseUrl}${path}`, {
-			headers: { Authorization: `Bearer ${apiKey}` },
-			signal: AbortSignal.timeout(8000),
-		});
-		if (!response.ok) {
-			return {
-				ok: false,
-				error: `Admin API menjawab HTTP ${response.status} untuk ${path}`,
-			};
-		}
-		return { ok: true, data: parse(await response.json()) };
-	} catch (error) {
-		const message =
-			error instanceof Error && error.name === "TimeoutError"
-				? `Admin API tidak menjawab dalam 8 detik untuk ${path}`
-				: `Admin API tidak bisa dihubungi untuk ${path}`;
-		return { ok: false, error: message };
-	}
-}
-
-const legacyAnalytics = (data: unknown) => {
-	const root = asRecord(data);
-	const totals = asRecord(root.totals);
-	return {
-		totals: {
-			requests: num(totals.requests),
-			errors: num(totals.errors),
-			promptTokens: num(totals.prompt_tokens),
-			completionTokens: num(totals.completion_tokens),
-			revenueIdr: rupiah(totals.revenue_nano),
-			upstreamCostIdr: rupiah(totals.upstream_cost_nano),
-			balanceIdr: 0,
-			playgroundRequests: 0,
-			playgroundCostIdr: 0,
-		},
-		series: asArray(root.series).map((row) => ({
-			bucket: str(row.bucket),
-			requests: num(row.requests),
-			errors: 0,
-			revenueIdr: rupiah(row.revenue_nano),
-			upstreamCostIdr: rupiah(row.upstream_cost_nano),
-			promptTokens: num(row.prompt_tokens),
-			completionTokens: num(row.completion_tokens),
-		})),
-		models: asArray(root.models).map((row) => ({
-			slug: str(row.model_slug),
-			requests: num(row.requests),
-			tokens: num(row.tokens),
-			errors: 0,
-			revenueIdr: rupiah(row.revenue_nano),
-			upstreamCostIdr: rupiah(row.upstream_cost_nano),
-		})),
-		users: asArray(root.users).map((row) => ({
-			id: str(row.id),
-			name: str(row.name),
-			email: str(row.email),
-			requests: num(row.requests),
-			tokens: num(row.tokens),
-			revenueIdr: rupiah(row.revenue_nano),
-			upstreamCostIdr: rupiah(row.upstream_cost_nano),
-		})),
-	};
-};
-
-const legacyUsers = (data: unknown) => {
-	const items = Array.isArray(data)
-		? asArray(data)
-		: asArray(asRecord(data).items);
-	return items.map((row) => ({
-		id: str(row.id),
-		name: str(row.name),
-		email: str(row.email),
-		balanceIdr: rupiah(row.balance_nano),
-		createdAt: str(row.created_at),
-		disabled: false,
-		keys: 0,
-		requests: 0,
-		tokens: 0,
-		revenueIdr: 0,
-		activePackages: 0,
-	}));
-};
-
-const legacyModels = (data: unknown) => {
-	const items = Array.isArray(data)
-		? asArray(data)
-		: asArray(asRecord(data).items);
-	return items
-		.filter((row) => bool(row.is_active))
-		.map((row) => ({
-			slug: str(row.slug),
-			name: str(row.name) || str(row.slug),
-			providers: strArray(row.providers),
-			active: true,
-			servable: bool(row.servable),
-			isFree: bool(row.is_free),
-			zdr: bool(row.zdr),
-			uncensored: str(row.slug).includes("uncensored"),
-			markupPercent: null,
-			costInputIdr: null,
-			costOutputIdr: null,
-			inputPriceIdr: rupiah(row.prompt_price_nano),
-			outputPriceIdr: rupiah(row.completion_price_nano),
-			upstreamSellInputIdr: rupiah(row.prompt_price_nano),
-			costKnown: bool(row.servable),
-		}));
-};
-
-const legacyPayments = (data: unknown) => {
-	const root = asRecord(data);
-	return {
-		total: num(root.total),
-		items: asArray(root.items).map((row) => ({
-			orderId: str(row.order_id),
-			name: str(row.name),
-			email: str(row.email),
-			amountIdr: num(row.amount_idr),
-			kind: str(row.kind),
-			packageName: str(row.package_name),
-			method: str(row.method),
-			status: str(row.status),
-			paidAt: str(row.paid_at),
-			createdAt: str(row.created_at),
-		})),
-	};
-};
-
-const itemsOf = (data: unknown): Json[] =>
-	Array.isArray(data) ? asArray(data) : asArray(asRecord(data).items);
-
-const legacyProviders = (data: unknown) =>
-	itemsOf(data).map((row) => ({
-		slug: str(row.slug),
-		name: str(row.name) || str(row.slug),
-		kind: str(row.kind),
-		baseUrl: str(row.base_url),
-		active: bool(row.is_active),
-		activeModels: num(row.active_models),
-		keyHint: str(row.api_key_hint),
-		status: "legacy_sumorouter",
-		priority: 0,
-		keyConfigured: false,
-		note: "Legacy SumoRouter, bukan channel AxonHub.",
-		models: [],
-	}));
-
-const legacyPackages = (data: unknown) =>
-	itemsOf(data).map((row) => ({
-		id: str(row.id),
-		name: str(row.name),
-		description: str(row.description),
-		tokens: num(row.tokens),
-		priceIdr: rupiah(row.price_nano),
-		validDays: num(row.valid_days),
-		active: bool(row.is_active),
-		sold: num(row.sold),
-		activeHolders: num(row.active_holders),
-		maxPerUser: num(row.max_per_user),
-		models: strArray(row.models),
-	}));
-
-const legacyVirtualKeys = (data: unknown) =>
-	itemsOf(data).map((row) => ({
-		id: str(row.id),
-		name: str(row.name),
-		keyPrefix: str(row.key_prefix),
-		ownerName: str(row.user_name),
-		ownerEmail: str(row.email),
-		status: str(row.status),
-		usageIdr: rupiah(row.usage_nano),
-		creditLimitIdr: rupiah(row.credit_limit_nano),
-		budgetPeriod: str(row.budget_period),
-		rpmLimit: num(row.rpm_limit),
-		expiresAt: str(row.expires_at),
-		lastUsedAt: str(row.last_used_at),
-		allowedModels: strArray(row.allowed_models),
-		requests: 0,
-	}));
-
-const legacyLogs = (data: unknown) =>
-	itemsOf(data).map((row) => ({
-		id: str(row.id),
-		createdAt: str(row.created_at),
-		userEmail: str(row.user_email),
-		keyName: str(row.api_key_name),
-		model: str(row.model_slug),
-		provider: str(row.provider_slug),
-		statusCode: num(row.status_code),
-		promptTokens: num(row.prompt_tokens),
-		completionTokens: num(row.completion_tokens),
-		revenueIdr: rupiah(row.revenue_nano),
-		costIdr: rupiah(row.cost_nano),
-		latencyMs: num(row.latency_ms),
-		ttftMs: numOrNull(row.ttft_ms),
-		errorType: str(row.error_type),
-	}));
-
-const legacyTickets = (data: unknown) => {
-	const root = asRecord(data);
-	return {
-		total: num(root.total),
-		items: itemsOf(data).map((row) => ({
-			id: str(row.id),
-			subject: str(row.subject) || str(row.title),
-			status: str(row.status),
-			priority: str(row.priority),
-			category: str(row.category),
-			email: str(row.email) || str(row.user_email),
-			createdAt: str(row.created_at),
-			updatedAt: str(row.updated_at),
-			messages: [],
-		})),
-	};
-};
-
-const legacyMarketing = (
-	coupons: unknown,
-	announcements: unknown,
-	affiliates: unknown,
-) => ({
-	coupons: itemsOf(coupons).map((row) => ({
-		code: str(row.code),
-		kind: str(row.kind) || str(row.type),
-		value: num(row.value) || num(row.amount_idr),
-		active: bool(row.is_active) || bool(row.active),
-		used: num(row.used) || num(row.redemptions),
-		maxRedemptions: 0,
-		expiresAt: str(row.expires_at),
-	})),
-	announcements: itemsOf(announcements).map((row) => ({
-		id: str(row.id),
-		title: str(row.title),
-		body: str(row.body),
-		active: bool(row.is_active) || bool(row.active),
-		createdAt: str(row.created_at),
-	})),
-	affiliates: {
-		total: num(asRecord(affiliates).total),
-		commissionIdr: rupiah(asRecord(affiliates).total_commission_nano),
-		bonusIdr: rupiah(asRecord(affiliates).total_bonus_nano),
-		clicks: 0,
-		registrants: 0,
-		pendingIdr: 0,
-		paidIdr: 0,
-		withdrawalsPending: 0,
-		items: [] as Array<{
-			name: string;
-			email: string;
-			code: string;
-			clicks: number;
-			registrants: number;
-			availableIdr: number;
-			pendingIdr: number;
-			paidIdr: number;
-		}>,
-	},
-});
-
-const legacyAudit = (data: unknown) =>
-	itemsOf(data).map((row) => ({
-		id: str(row.id),
-		actorEmail: str(row.actor_email),
-		action: str(row.action),
-		targetType: str(row.target_type),
-		ip: str(row.ip),
-		createdAt: str(row.created_at),
-	}));
-
-// Pengaturan sistem read-only. Kredensial hanya hint ter-mask dari API,
-// isi template email dan username SMTP tidak diteruskan ke client.
-const legacySystemSettings = (parts: Record<string, unknown>) => {
-	const auth = asRecord(parts.auth);
-	const payment = asRecord(parts.payment);
-	const branding = asRecord(parts.branding);
-	const email = asRecord(parts.email);
-	const support = asRecord(parts.support);
-	const headless = asRecord(parts.headless);
-	const ai = asRecord(parts.ai);
-	return {
-		auth: {
-			emailPassword: bool(auth.email_password_enabled),
-			registration: bool(auth.registration_enabled),
-			google: bool(auth.google_enabled),
-			emailVerification: bool(auth.require_email_verification),
-			adminApproval: bool(auth.require_admin_approval),
-			blockDisposable: bool(auth.block_disposable_emails),
-			blockedDomains: Array.isArray(auth.blocked_email_domains)
-				? auth.blocked_email_domains.length
-				: 0,
-			turnstile: bool(auth.turnstile_enabled),
-		},
-		payment: {
-			enabled: bool(payment.enabled),
-			environment: str(payment.environment),
-			provider: str(payment.provider),
-			method: str(payment.payment_method),
-			idrPerUsd: num(payment.idr_per_usd),
-			minTopupIdr: num(payment.min_topup_idr),
-			maxTopupIdr: num(payment.max_topup_idr),
-			liveWebhookUrl: str(asRecord(payment.live).webhook_url),
-			sandboxWebhookUrl: str(asRecord(payment.sandbox).webhook_url),
-			liveKeyHint: str(asRecord(payment.live).api_key_hint),
-			sandboxKeyHint: str(asRecord(payment.sandbox).api_key_hint),
-		},
-		branding: {
-			siteName: str(branding.site_name),
-			siteTitle: str(branding.site_title),
-			siteUrl: str(branding.site_url),
-			timezone: str(branding.timezone),
-			language: str(branding.default_language),
-		},
-		email: {
-			provider: str(email.provider),
-			enabled: bool(email.enabled),
-			senderEmail: str(email.sender_email),
-			smtpHost: str(email.smtp_host),
-			smtpPort: num(email.smtp_port),
-			templates: asArray(email.templates).map((t) => ({
-				key: str(t.key),
-				subject: str(t.subject),
-				enabled: bool(t.enabled),
-			})),
-		},
-		support: {
-			email: str(support.email),
-			whatsapp: str(support.whatsapp),
-			ticketsEnabled: bool(support.tickets_enabled),
-		},
-		headless: {
-			disableFrontend: bool(headless.disable_frontend),
-			disableCustomerApi: bool(headless.disable_customer_api),
-			disableAdminApi: bool(headless.disable_admin_api),
-			currentHost: str(headless.current_host),
-		},
-		ai: {
-			baseUrl: str(ai.base_url),
-			keyHint: str(ai.api_key_hint),
-			lowBalanceAlert: bool(ai.low_balance_alert),
-			lowBalanceUsd: num(ai.low_balance_usd),
-		},
-	};
-};
 
 // ---------- Dashboard ----------
 
 async function connectionsFor(organizationId: string) {
 	const adapter = await getKukerKeyAdapterConfig(organizationId);
-	const legacy = await getKukerKeyAdminConfig(organizationId);
 	return {
 		adapterConfigured: adapter.configured,
 		adapterUrlHost: adapter.baseUrlHost,
 		adapterSource: adapter.source,
 		adapterTokenMasked: adapter.tokenMasked,
-		legacyConfigured: legacy.configured,
-		legacyBaseUrlHost: legacy.baseUrlHost,
-		legacySource: legacy.source,
-		legacyKeyMasked: legacy.adminApiKeyMasked,
-		// Alias lama untuk komponen yang belum pindah istilah.
-		adminApiConfigured: legacy.configured,
-		adminApiBaseUrlHost: legacy.baseUrlHost,
-		adminApiSource: legacy.source,
-		adminApiKeyMasked: legacy.adminApiKeyMasked,
 		axonhubConfigured: Boolean(process.env.AXONHUB_BASE_URL),
 		sumopodQrisConfigured: Boolean(process.env.SUMOPOD_PAYMENT_API_KEY),
 	};
@@ -841,7 +479,7 @@ type Connections = Awaited<ReturnType<typeof connectionsFor>>;
 
 const emptyDashboard = (connections: Connections) => ({
 	configured: false as const,
-	source: null as "adapter" | "legacy-sumorouter" | null,
+	source: null as "adapter" | null,
 	sections,
 	connections,
 	analytics: null as AdapterDashboard["analytics"] | null,
@@ -860,174 +498,10 @@ const emptyDashboard = (connections: Connections) => ({
 	settings: null as AdapterDashboard["settings"] | null,
 	security: null as AdapterDashboard["security"],
 	excludedProviders: [] as AdapterDashboard["excludedProviders"],
-	systemSettings: null as ReturnType<typeof legacySystemSettings> | null,
 	errors: {} as Record<string, string>,
 });
 
-async function legacyDashboard(
-	organizationId: string,
-	connections: Connections,
-) {
-	const legacy = await resolveKukerKeyAdminConfig(organizationId);
-	const parts = await Promise.all([
-		fetchPart(
-			legacy.baseUrl,
-			legacy.adminApiKey,
-			"/analytics",
-			legacyAnalytics,
-		),
-		fetchPart(
-			legacy.baseUrl,
-			legacy.adminApiKey,
-			"/users?limit=100",
-			legacyUsers,
-		),
-		fetchPart(legacy.baseUrl, legacy.adminApiKey, "/models", legacyModels),
-		fetchPart(
-			legacy.baseUrl,
-			legacy.adminApiKey,
-			"/payments?limit=20",
-			legacyPayments,
-		),
-		fetchPart(
-			legacy.baseUrl,
-			legacy.adminApiKey,
-			"/providers",
-			legacyProviders,
-		),
-		fetchPart(legacy.baseUrl, legacy.adminApiKey, "/packages", legacyPackages),
-		fetchPart(
-			legacy.baseUrl,
-			legacy.adminApiKey,
-			"/virtual-keys",
-			legacyVirtualKeys,
-		),
-		fetchPart(legacy.baseUrl, legacy.adminApiKey, "/logs?limit=50", legacyLogs),
-		fetchPart(legacy.baseUrl, legacy.adminApiKey, "/tickets", legacyTickets),
-		fetchPart(legacy.baseUrl, legacy.adminApiKey, "/coupons", (d) => d),
-		fetchPart(legacy.baseUrl, legacy.adminApiKey, "/announcements", (d) => d),
-		fetchPart(legacy.baseUrl, legacy.adminApiKey, "/affiliates", (d) => d),
-		fetchPart(legacy.baseUrl, legacy.adminApiKey, "/audit", legacyAudit),
-		fetchPart(legacy.baseUrl, legacy.adminApiKey, "/settings/auth", (d) => d),
-		fetchPart(
-			legacy.baseUrl,
-			legacy.adminApiKey,
-			"/settings/payment",
-			(d) => d,
-		),
-		fetchPart(
-			legacy.baseUrl,
-			legacy.adminApiKey,
-			"/settings/branding",
-			(d) => d,
-		),
-		fetchPart(legacy.baseUrl, legacy.adminApiKey, "/settings/email", (d) => d),
-		fetchPart(
-			legacy.baseUrl,
-			legacy.adminApiKey,
-			"/settings/support",
-			(d) => d,
-		),
-		fetchPart(
-			legacy.baseUrl,
-			legacy.adminApiKey,
-			"/settings/headless",
-			(d) => d,
-		),
-		fetchPart(legacy.baseUrl, legacy.adminApiKey, "/settings/ai", (d) => d),
-	]);
-	const [
-		analytics,
-		users,
-		models,
-		payments,
-		providers,
-		packages,
-		virtualKeys,
-		logs,
-		tickets,
-		coupons,
-		announcements,
-		affiliates,
-		auditRows,
-		setAuth,
-		setPayment,
-		setBranding,
-		setEmail,
-		setSupport,
-		setHeadless,
-		setAi,
-	] = parts;
-	const errors: Record<string, string> = {};
-	const names = [
-		"analytics",
-		"users",
-		"models",
-		"payments",
-		"providers",
-		"packages",
-		"virtualKeys",
-		"logs",
-		"tickets",
-		"coupons",
-		"announcements",
-		"affiliates",
-		"audit",
-	];
-	parts.slice(0, names.length).forEach((part, index) => {
-		const name = names[index];
-		if (!part.ok && name) errors[name] = part.error;
-	});
-	const settingsParts = [
-		setAuth,
-		setPayment,
-		setBranding,
-		setEmail,
-		setSupport,
-		setHeadless,
-		setAi,
-	];
-	const settingsOk = settingsParts.every((part) => part.ok);
-	if (!settingsOk) {
-		const failed = settingsParts.find((part) => !part.ok);
-		errors.systemSettings =
-			failed && !failed.ok ? failed.error : "Pengaturan legacy belum terbaca";
-	}
-	return {
-		...emptyDashboard(connections),
-		configured: true as const,
-		source: "legacy-sumorouter" as const,
-		analytics: analytics.ok ? analytics.data : null,
-		users: users.ok ? users.data : null,
-		models: models.ok ? models.data : null,
-		payments: payments.ok ? payments.data : null,
-		providers: providers.ok ? providers.data : null,
-		packages: packages.ok ? packages.data : null,
-		virtualKeys: virtualKeys.ok ? virtualKeys.data : null,
-		logs: logs.ok ? logs.data : null,
-		tickets: tickets.ok ? tickets.data : null,
-		marketing:
-			coupons.ok && announcements.ok && affiliates.ok
-				? legacyMarketing(coupons.data, announcements.data, affiliates.data)
-				: null,
-		audit: auditRows.ok ? auditRows.data : null,
-		systemSettings: settingsOk
-			? legacySystemSettings({
-					auth: setAuth.ok ? setAuth.data : null,
-					payment: setPayment.ok ? setPayment.data : null,
-					branding: setBranding.ok ? setBranding.data : null,
-					email: setEmail.ok ? setEmail.data : null,
-					support: setSupport.ok ? setSupport.data : null,
-					headless: setHeadless.ok ? setHeadless.data : null,
-					ai: setAi.ok ? setAi.data : null,
-				})
-			: null,
-		errors,
-	};
-}
-
-// Mutasi dashboard hanya ke adapter. Mode legacy baca-saja: mutasi ditolak
-// dengan pesan jelas, bukan diteruskan ke SumoRouter.
+// Semua mutasi dashboard ke adapter sendiri.
 async function adapterMutation<T>(
 	ctx: {
 		session: { activeOrganizationId: string };
@@ -1079,21 +553,11 @@ export const kukerkeyRouter = createTRPCRouter({
 			module: "kukerkey" as const,
 			status: connections.adapterConfigured
 				? ("adapter" as const)
-				: connections.legacyConfigured
-					? ("legacy" as const)
-					: ("foundation" as const),
+				: ("foundation" as const),
 			sections,
 			adapterConfigured: connections.adapterConfigured,
-			legacyConfigured: connections.legacyConfigured,
 			axonhubConfigured: connections.axonhubConfigured,
 			sumopodQrisConfigured: connections.sumopodQrisConfigured,
-			adminApiConfigured: connections.legacyConfigured,
-			adminApi: {
-				configured: connections.legacyConfigured,
-				baseUrlHost: connections.legacyBaseUrlHost,
-				source: connections.legacySource,
-				adminApiKeyMasked: connections.legacyKeyMasked,
-			},
 			adapter: {
 				configured: connections.adapterConfigured,
 				baseUrlHost: connections.adapterUrlHost,
@@ -1107,40 +571,31 @@ export const kukerkeyRouter = createTRPCRouter({
 		const organizationId = ctx.session.activeOrganizationId;
 		const connections = await connectionsFor(organizationId);
 		const adapter = await resolveKukerKeyAdapterConfig(organizationId);
-		if (adapter.configured) {
-			try {
-				const data = await adapterRequest<unknown>(
-					organizationId,
-					ctx.user.email,
-					"GET",
-					"/api/admin/dashboard",
-				);
-				return {
-					...emptyDashboard(connections),
-					configured: true as const,
-					source: "adapter" as const,
-					...parseAdapterDashboard(data),
-				};
-			} catch (error) {
-				const message =
-					error instanceof KukerKeyAdapterError
-						? error.message
-						: "Adapter KukerKey tidak bisa dihubungi";
-				if (!connections.legacyConfigured) {
-					return {
-						...emptyDashboard(connections),
-						source: "adapter" as const,
-						errors: { adapter: message },
-					};
-				}
-				const legacy = await legacyDashboard(organizationId, connections);
-				return { ...legacy, errors: { ...legacy.errors, adapter: message } };
-			}
+		if (!adapter.configured) return emptyDashboard(connections);
+		try {
+			const data = await adapterRequest<unknown>(
+				organizationId,
+				ctx.user.email,
+				"GET",
+				"/api/admin/dashboard",
+			);
+			return {
+				...emptyDashboard(connections),
+				configured: true as const,
+				source: "adapter" as const,
+				...parseAdapterDashboard(data),
+			};
+		} catch (error) {
+			const message =
+				error instanceof KukerKeyAdapterError
+					? error.message
+					: "Adapter KukerKey tidak bisa dihubungi";
+			return {
+				...emptyDashboard(connections),
+				source: "adapter" as const,
+				errors: { adapter: message },
+			};
 		}
-		if (connections.legacyConfigured) {
-			return legacyDashboard(organizationId, connections);
-		}
-		return emptyDashboard(connections);
 	}),
 
 	// ---------- Mutasi adapter (owner-only, dialog konfirmasi di UI) ----------
@@ -1227,57 +682,24 @@ export const kukerkeyRouter = createTRPCRouter({
 			),
 		),
 
-	// Sinkron katalog: modal model dibaca dari katalog upstream (Admin API
-	// legacy baca-saja), harga jual dihitung adapter dengan markup sendiri.
-	// Ini satu-satunya baca legacy yang menulis ke adapter, bukan ke SumoRouter.
+	// Sinkron katalog: adapter sendiri membaca channel AxonHub aktif dan
+	// memperbarui ketersediaan model; harga katalog dipertahankan.
 	modelSyncFromUpstream: ownerProcedure
 		.input(z.object({ markupPercent: z.number().min(0).max(1000).optional() }))
-		.mutation(async ({ input, ctx }) => {
-			const organizationId = ctx.session.activeOrganizationId;
-			const legacy = await resolveKukerKeyAdminConfig(organizationId);
-			if (!legacy.configured) {
-				throw new TRPCError({
-					code: "BAD_REQUEST",
-					message:
-						"Jalur legacy nonaktif: isi KUKERKEY_ADMIN_API_URL ke Admin API upstream asli (bukan adapter sendiri) sebelum sinkron katalog.",
-				});
-			}
-			const response = await fetch(`${legacy.baseUrl}/models`, {
-				headers: { Authorization: `Bearer ${legacy.adminApiKey}` },
-				signal: AbortSignal.timeout(30_000),
-			}).catch(() => null);
-			if (!response?.ok) {
-				throw new TRPCError({
-					code: "INTERNAL_SERVER_ERROR",
-					message: `Katalog upstream legacy tidak bisa dibaca${response ? ` (HTTP ${response.status})` : ""}`,
-				});
-			}
-			const raw = (await response.json()) as unknown;
-			const items = Array.isArray(raw)
-				? raw
-				: asArray(asRecord(raw).items).length
-					? asArray(asRecord(raw).items)
-					: asArray(asRecord(raw).data);
-			if (!items.length) {
-				throw new TRPCError({
-					code: "BAD_REQUEST",
-					message:
-						"Katalog upstream kosong, sinkron dibatalkan agar katalog aktif tidak tertimpa.",
-				});
-			}
-			return adapterMutation(
+		.mutation(async ({ input, ctx }) =>
+			adapterMutation(
 				ctx,
 				"POST",
 				"/api/admin/models/sync",
-				{ items, markup_percent: input.markupPercent },
+				{ markup_percent: input.markupPercent },
 				{
 					action: "update",
 					resourceType: "ai",
 					resourceName: "kukerkey-catalog-sync",
-					metadata: { items: items.length, markupPercent: input.markupPercent },
+					metadata: { markupPercent: input.markupPercent },
 				},
-			);
-		}),
+			),
+		),
 
 	providerSettings: ownerProcedure
 		.input(
@@ -1719,57 +1141,6 @@ export const kukerkeyRouter = createTRPCRouter({
 			resourceType: "settings",
 			resourceName: "kukerkey-adapter-config",
 		});
-		return { deleted: true as const };
-	}),
-
-	adminConfigSave: ownerProcedure
-		.input(
-			z.object({
-				adminApiKey: z.string().trim().max(500).optional(),
-			}),
-		)
-		.mutation(async ({ input, ctx }) => {
-			const org = ctx.session.activeOrganizationId;
-			const [existing] = await db
-				.select()
-				.from(kukerkeyAdminConfig)
-				.where(eq(kukerkeyAdminConfig.organizationId, org))
-				.limit(1);
-			const values = {
-				// Kosong = pertahankan nilai lama, tidak pernah ditampilkan lagi.
-				adminApiKey: input.adminApiKey
-					? input.adminApiKey
-					: (existing?.adminApiKey ?? null),
-				updatedAt: new Date().toISOString(),
-			};
-			if (existing) {
-				await db
-					.update(kukerkeyAdminConfig)
-					.set(values)
-					.where(eq(kukerkeyAdminConfig.id, existing.id));
-			} else {
-				await db
-					.insert(kukerkeyAdminConfig)
-					.values({ organizationId: org, ...values });
-			}
-			const legacy = await getKukerKeyAdminConfig(org);
-			return {
-				configured: legacy.configured,
-				baseUrlHost: legacy.baseUrlHost,
-				source: legacy.source,
-				adminApiKeyMasked: legacy.adminApiKeyMasked,
-			};
-		}),
-
-	adminConfigDelete: ownerProcedure.mutation(async ({ ctx }) => {
-		const org = ctx.session.activeOrganizationId;
-		await db
-			.update(kukerkeyAdminConfig)
-			.set({
-				adminApiKey: null,
-				updatedAt: new Date().toISOString(),
-			})
-			.where(eq(kukerkeyAdminConfig.organizationId, org));
 		return { deleted: true as const };
 	}),
 });

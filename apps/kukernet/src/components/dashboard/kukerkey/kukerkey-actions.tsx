@@ -470,7 +470,7 @@ export function ProviderActions({
 	const provision = api.kukerkey.providerProvision.useMutation({
 		onSuccess: () => {
 			invalidate();
-			setMsg("Channel AxonHub dibuat/diaktifkan.");
+			setMsg("Channel aktif.");
 		},
 		onError: (e) => setMsg(e.message),
 	});
@@ -500,7 +500,7 @@ export function ProviderActions({
 				</Button>
 				<ConfirmButton
 					label="Buat channel"
-					title={`Buat channel AxonHub ${provider.name}?`}
+					title={`Buat channel ${provider.name}?`}
 					description={
 						provider.keyConfigured
 							? `Key ${provider.keyHint} terisi. Channel dibuat dan diaktifkan.`
@@ -538,7 +538,7 @@ export function PaymentActions({
 				credited?: boolean;
 			};
 			setMsg(
-				`Status adapter: ${order.order?.status ?? "-"}, saldo ${order.credited ? "sudah terkredit" : "belum terkredit"}.`,
+				`Status: ${order.order?.status ?? "-"}, saldo ${order.credited ? "sudah terkredit" : "belum terkredit"}.`,
 			);
 		},
 		onError: (e) => setMsg(e.message),
@@ -915,7 +915,7 @@ export function PlaygroundSection({ data }: { data: Dashboard }) {
 				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 					<CardTitle>Playground</CardTitle>
 					<CardDescription>
-						Adapter belum tersambung. Sambungkan di Pengaturan.
+						Belum tersambung. Sambungkan di Pengaturan.
 					</CardDescription>
 				</CardHeader>
 			</Card>
@@ -1035,7 +1035,7 @@ export function FreeQuotaSection({ data }: { data: Dashboard }) {
 	const update = api.kukerkey.freeQuotaUpdate.useMutation({
 		onSuccess: () => {
 			invalidate();
-			setMsg("Kuota gratis tersimpan di adapter.");
+			setMsg("Tersimpan.");
 		},
 		onError: (e) => setMsg(e.message),
 	});
@@ -1045,7 +1045,7 @@ export function FreeQuotaSection({ data }: { data: Dashboard }) {
 				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 					<CardTitle>Kuota Token Gratis</CardTitle>
 					<CardDescription>
-						Adapter belum tersambung. Sambungkan di Pengaturan.
+						Belum tersambung. Sambungkan di Pengaturan.
 					</CardDescription>
 				</CardHeader>
 			</Card>
@@ -1208,7 +1208,7 @@ export function MonitorSection({ data }: { data: Dashboard }) {
 				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 					<CardTitle>Monitor Model</CardTitle>
 					<CardDescription>
-						Adapter belum tersambung. Sambungkan di Pengaturan.
+						Belum tersambung. Sambungkan di Pengaturan.
 					</CardDescription>
 				</CardHeader>
 			</Card>
@@ -1224,7 +1224,7 @@ export function MonitorSection({ data }: { data: Dashboard }) {
 			<div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
 				<StatCard
 					icon={Server}
-					label="AxonHub"
+					label="Gateway"
 					value={monitor.gatewayStatus === "ok" ? "Sehat" : "Tidak terjangkau"}
 				/>
 				<StatCard
@@ -1254,12 +1254,12 @@ export function MonitorSection({ data }: { data: Dashboard }) {
 			/>
 			{monitor.channelsError ? (
 				<PartError
-					message={`Channel AxonHub belum terbaca: ${monitor.channelsError}`}
+					message={`Channel belum terbaca: ${monitor.channelsError}`}
 				/>
 			) : null}
 			<Card>
 				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
-					<CardTitle>Channel AxonHub</CardTitle>
+					<CardTitle>Channel</CardTitle>
 					<CardDescription>
 						{fmtNum(monitor.channels.length)} channel.
 					</CardDescription>
@@ -1300,7 +1300,7 @@ export function MonitorSection({ data }: { data: Dashboard }) {
 						))}
 						{monitor.channels.length === 0 && (
 							<p className="p-4 text-sm text-muted-foreground">
-								Belum ada channel terbaca dari AxonHub.
+								Belum ada channel.
 							</p>
 						)}
 					</div>
@@ -1434,7 +1434,7 @@ export function AdapterSettingsSection({
 	const update = api.kukerkey.settingsUpdate.useMutation({
 		onSuccess: () => {
 			invalidate();
-			setMsg("Pengaturan adapter tersimpan.");
+			setMsg("Tersimpan.");
 		},
 		onError: (e) => setMsg(e.message),
 	});
@@ -1448,7 +1448,6 @@ export function AdapterSettingsSection({
 	if (!settings) return null;
 	return (
 		<div className="flex flex-col gap-4">
-			<p className="text-sm text-muted-foreground">{settings.boundary}</p>
 			<div
 				className={tab ? "grid max-w-3xl gap-4" : "grid gap-4 xl:grid-cols-2"}
 			>
@@ -1488,9 +1487,9 @@ export function AdapterSettingsSection({
 									}
 								/>
 								<ConfirmButton
-									label="Sinkron katalog modal"
-									title="Sinkron katalog dari upstream?"
-									description="Modal dari upstream legacy (baca-saja), harga jual dihitung ulang. Tidak ada tulis ke SumoRouter."
+									label="Sinkron katalog"
+									title="Sinkron katalog?"
+									description="Ketersediaan model diperbarui, harga dipertahankan."
 									confirmLabel="Ya, sinkron"
 									disabled={sync.isPending}
 									onConfirm={() =>
@@ -1515,7 +1514,7 @@ export function AdapterSettingsSection({
 								value={
 									settings.payment.configured
 										? `${settings.payment.environment} tersambung`
-										: "Belum dikonfigurasi di adapter"
+										: "Belum dikonfigurasi"
 								}
 							/>
 							<Separator />

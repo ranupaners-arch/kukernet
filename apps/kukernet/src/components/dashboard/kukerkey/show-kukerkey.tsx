@@ -82,7 +82,6 @@ import {
 	MarketingSection,
 	PaketSection,
 	PartError,
-	PengaturanSistemSection,
 	ProviderSection,
 	RequestLogsSection,
 	StatCard,
@@ -112,22 +111,13 @@ function ConnectionsCard({ data }: { data: Dashboard }) {
 		<Card>
 			<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 				<CardTitle>Sambungan</CardTitle>
-				<CardDescription className="leading-5">
-					Nilai rahasia tidak ditampilkan.
-				</CardDescription>
 			</CardHeader>
 			<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
 				<StatusRow
-					label="Adapter router sendiri"
+					label="KukerKey"
 					ready={data.connections.adapterConfigured}
 				/>
 				<Separator />
-				<StatusRow
-					label="Admin API SumoRouter (legacy baca-saja)"
-					ready={data.connections.legacyConfigured}
-				/>
-				<Separator />
-				<StatusRow label="Sumber data" ready={data.configured} />
 			</CardContent>
 		</Card>
 	);
@@ -146,14 +136,14 @@ function AdapterConfigCard({ data }: { data: Dashboard }) {
 		onSuccess: () => {
 			invalidate();
 			setAdapterToken("");
-			setMsg("Konfigurasi adapter tersimpan, token terenkripsi.");
+			setMsg("Tersimpan.");
 		},
 		onError: (e) => setMsg(e.message),
 	});
 	const remove = api.kukerkey.adapterConfigDelete.useMutation({
 		onSuccess: () => {
 			invalidate();
-			setMsg("Konfigurasi adapter dihapus.");
+			setMsg("Dihapus.");
 		},
 		onError: (e) => setMsg(e.message),
 	});
@@ -161,10 +151,9 @@ function AdapterConfigCard({ data }: { data: Dashboard }) {
 	return (
 		<Card>
 			<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
-				<CardTitle>Adapter router sendiri</CardTitle>
+				<CardTitle>Koneksi</CardTitle>
 				<CardDescription className="leading-5">
-					Token terenkripsi, tidak ditampilkan lagi. Kosongkan kolom = nilai
-					lama.
+					Kosongkan kolom = nilai lama.
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
@@ -181,29 +170,29 @@ function AdapterConfigCard({ data }: { data: Dashboard }) {
 							: "belum ada"}
 				</p>
 				<div className="flex min-w-0 flex-col gap-1.5">
-					<Label className="text-xs">URL adapter</Label>
+					<Label className="text-xs">URL</Label>
 					<Input
 						autoComplete="off"
-						aria-label="URL adapter KukerKey"
+						aria-label="URL KukerKey"
 						placeholder={
 							data.connections.adapterUrlHost
 								? `Sudah terisi (${data.connections.adapterUrlHost}), isi untuk mengganti`
-								: "https://adapter.contoh.dev"
+								: "https://api.contoh.dev"
 						}
 						value={adapterUrl}
 						onChange={(e) => setAdapterUrl(e.target.value)}
 					/>
 				</div>
 				<div className="flex min-w-0 flex-col gap-1.5">
-					<Label className="text-xs">Token admin adapter</Label>
+					<Label className="text-xs">Token admin</Label>
 					<Input
 						type="password"
 						autoComplete="off"
-						aria-label="Token admin adapter KukerKey"
+						aria-label="Token admin KukerKey"
 						placeholder={
 							configured
 								? "Sudah terisi, isi untuk mengganti"
-								: "Tempel token admin adapter"
+								: "Tempel token admin"
 						}
 						value={adapterToken}
 						onChange={(e) => setAdapterToken(e.target.value)}
@@ -219,7 +208,7 @@ function AdapterConfigCard({ data }: { data: Dashboard }) {
 							})
 						}
 					>
-						Simpan adapter
+						Simpan
 					</Button>
 					<AlertDialog>
 						<AlertDialogTrigger asChild>
@@ -227,112 +216,24 @@ function AdapterConfigCard({ data }: { data: Dashboard }) {
 								variant="outline"
 								disabled={remove.isPending || !configured}
 							>
-								Hapus adapter
+								Hapus
 							</Button>
 						</AlertDialogTrigger>
 						<AlertDialogContent>
 							<AlertDialogHeader>
-								<AlertDialogTitle>Hapus konfigurasi adapter?</AlertDialogTitle>
+								<AlertDialogTitle>Hapus koneksi?</AlertDialogTitle>
 								<AlertDialogDescription>
-									Dashboard jatuh ke legacy baca-saja bila kuncinya ada. Data
-									adapter tidak dihapus.
+									Data tidak dihapus.
 								</AlertDialogDescription>
 							</AlertDialogHeader>
 							<AlertDialogFooter>
 								<AlertDialogCancel>Batal</AlertDialogCancel>
 								<AlertDialogAction onClick={() => remove.mutate()}>
-									Hapus adapter
+									Hapus
 								</AlertDialogAction>
 							</AlertDialogFooter>
 						</AlertDialogContent>
 					</AlertDialog>
-				</div>
-				{msg ? <p className="text-sm text-muted-foreground">{msg}</p> : null}
-			</CardContent>
-		</Card>
-	);
-}
-
-function AdminConfigCard({ data }: { data: Dashboard }) {
-	const utils = api.useUtils();
-	const [adminApiKey, setAdminApiKey] = useState("");
-	const [msg, setMsg] = useState("");
-	const invalidate = () => {
-		utils.kukerkey.dashboard.invalidate();
-		utils.kukerkey.summary.invalidate();
-	};
-	const adminConfigSave = api.kukerkey.adminConfigSave.useMutation({
-		onSuccess: () => {
-			invalidate();
-			setAdminApiKey("");
-			setMsg("Kunci legacy tersimpan terenkripsi.");
-		},
-		onError: (e) => setMsg(e.message),
-	});
-	const adminConfigDelete = api.kukerkey.adminConfigDelete.useMutation({
-		onSuccess: () => {
-			invalidate();
-			setMsg("Kunci legacy dihapus.");
-		},
-		onError: (e) => setMsg(e.message),
-	});
-	const configured = data.connections.legacyConfigured;
-	return (
-		<Card>
-			<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
-				<CardTitle>SumoRouter legacy (baca-saja)</CardTitle>
-				<CardDescription className="leading-5">
-					Fallback baca-saja + sumber katalog modal. Tidak ada tulis ke
-					SumoRouter.
-				</CardDescription>
-			</CardHeader>
-			<CardContent className="flex flex-col gap-3 p-4 pt-0 sm:p-6 sm:pt-0">
-				<p className="text-sm text-muted-foreground">
-					Status:{" "}
-					{configured
-						? `terisi (${data.connections.legacyKeyMasked ?? "••••"})`
-						: "belum diisi"}{" "}
-					· host {data.connections.legacyBaseUrlHost} · sumber:{" "}
-					{data.connections.legacySource === "database"
-						? "form ini"
-						: data.connections.legacySource === "env"
-							? "pengaturan server"
-							: "belum ada"}
-				</p>
-				<div className="flex min-w-0 flex-col gap-1.5">
-					<Label className="text-xs">Admin API key legacy</Label>
-					<Input
-						type="password"
-						autoComplete="off"
-						aria-label="Admin API key legacy KukerKey"
-						placeholder={
-							configured
-								? "Sudah terisi, isi untuk mengganti"
-								: "Tempel Admin API key legacy"
-						}
-						value={adminApiKey}
-						onChange={(e) => setAdminApiKey(e.target.value)}
-					/>
-				</div>
-				<div className="flex flex-wrap gap-2">
-					<Button
-						variant="outline"
-						disabled={adminConfigSave.isPending}
-						onClick={() =>
-							adminConfigSave.mutate({
-								adminApiKey: adminApiKey || undefined,
-							})
-						}
-					>
-						Simpan kunci legacy
-					</Button>
-					<Button
-						variant="ghost"
-						disabled={adminConfigDelete.isPending || !configured}
-						onClick={() => adminConfigDelete.mutate()}
-					>
-						Hapus kunci legacy
-					</Button>
 				</div>
 				{msg ? <p className="text-sm text-muted-foreground">{msg}</p> : null}
 			</CardContent>
@@ -461,9 +362,7 @@ function UserSection({ data }: { data: Dashboard }) {
 				<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 					<CardTitle>Pengguna terdaftar</CardTitle>
 					<CardDescription>
-						{fmtNum(data.users?.length ?? 0)} akun
-						{isAdapter(data) ? " · adapter" : " · legacy, baca-saja"} · API key
-						disembunyikan.
+						{fmtNum(data.users?.length ?? 0)} akun · API key disembunyikan.
 					</CardDescription>
 				</CardHeader>
 				<CardContent className="p-0 sm:p-0">
@@ -963,7 +862,7 @@ function kukerKeyTabBar(
 				section === "pengaturan-sistem" && tab === "payment",
 			),
 			item(
-				"Kunci Admin API",
+				"Koneksi",
 				KeyRound,
 				{ section: "pengaturan" },
 				section === "pengaturan",
@@ -1025,19 +924,7 @@ export function ShowKukerKey({
 						<h1 className="min-w-0 text-[22px] leading-tight font-semibold sm:text-2xl">
 							KukerKey · {kukerKeySectionLabel(section)}
 						</h1>
-						{data.configured && (
-							<Badge variant="secondary" className="shrink-0 whitespace-nowrap">
-								{data.source === "adapter"
-									? "Adapter sendiri"
-									: "Legacy SumoRouter, baca-saja"}
-							</Badge>
-						)}
 					</div>
-					{section === "pengaturan" && (
-						<p className="mt-1 max-w-xl text-sm leading-5 text-muted-foreground">
-							Tempel kunci Admin API di bawah.
-						</p>
-					)}
 				</div>
 			</header>
 
@@ -1059,7 +946,6 @@ export function ShowKukerKey({
 			) : section === "pengaturan" ? (
 				<div className="grid gap-4 lg:grid-cols-2">
 					<AdapterConfigCard data={data} />
-					<AdminConfigCard data={data} />
 					<ConnectionsCard data={data} />
 				</div>
 			) : !data.configured ? (
@@ -1068,15 +954,12 @@ export function ShowKukerKey({
 						<CardHeader className="p-4 pb-3 sm:p-6 sm:pb-4">
 							<CardTitle>Belum dikonfigurasi</CardTitle>
 							<CardDescription className="leading-5">
-								Tempel Admin API key. Tersimpan terenkripsi, tidak dikirim ke
-								browser.
+								Isi URL dan token admin.
 							</CardDescription>
 						</CardHeader>
 						<CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
 							<Button asChild>
-								<a href="/dashboard/kukerkey?section=pengaturan">
-									Tempel Admin API key
-								</a>
+								<a href="/dashboard/kukerkey?section=pengaturan">Isi koneksi</a>
 							</Button>
 						</CardContent>
 					</Card>
@@ -1108,17 +991,10 @@ export function ShowKukerKey({
 			) : section === "system-logs" ? (
 				<SystemLogsSection data={data} />
 			) : section === "pengaturan-sistem" ? (
-				isAdapter(data) ? (
-					<AdapterSettingsSection
-						data={data}
-						tab={isKukerKeyPengaturanTab(tab) ? tab : "umum"}
-					/>
-				) : (
-					<PengaturanSistemSection
-						data={data}
-						tab={isKukerKeyPengaturanTab(tab) ? tab : "umum"}
-					/>
-				)
+				<AdapterSettingsSection
+					data={data}
+					tab={isKukerKeyPengaturanTab(tab) ? tab : "umum"}
+				/>
 			) : (
 				<UsageSection data={data} />
 			)}

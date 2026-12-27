@@ -27,10 +27,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "~/components/ui/table";
-import type {
-	KukerKeyMarketingTab,
-	KukerKeyPengaturanTab,
-} from "~/lib/kuker-sections";
+import type { KukerKeyMarketingTab } from "~/lib/kuker-sections";
 import {
 	AnnouncementToggle,
 	CouponToggle,
@@ -302,7 +299,7 @@ export function ProviderSection({ data }: { data: Dashboard }) {
 			<PartError message={data.errors.providers} />
 			<SectionCard
 				title="Provider"
-				description={`${fmtNum(data.providers?.length ?? 0)} provider${isAdapter(data) ? "" : " legacy, baca-saja"}.`}
+				description={`${fmtNum(data.providers?.length ?? 0)} provider.`}
 			>
 				<div className="flex flex-col divide-y">
 					{(data.providers ?? []).map((provider) => {
@@ -817,7 +814,7 @@ export function SystemLogsSection({ data }: { data: Dashboard }) {
 			</SectionCard>
 			{data.security && (
 				<SectionCard
-					title="Keamanan adapter"
+					title="Keamanan"
 					description={`${fmtNum(data.security.eventsTotal)} kejadian · ${fmtNum(data.security.blockedIps.length)} IP diblokir sementara.`}
 				>
 					<div className="flex flex-col gap-3 p-4 sm:p-6">
@@ -859,233 +856,6 @@ export function SystemLogsSection({ data }: { data: Dashboard }) {
 					</div>
 				</SectionCard>
 			)}
-		</div>
-	);
-}
-
-function SettingRow({
-	label,
-	value,
-}: {
-	label: string;
-	value: string | boolean;
-}) {
-	return (
-		<div className="flex items-center justify-between gap-3 py-2.5">
-			<span className="min-w-0 text-sm leading-snug">{label}</span>
-			{typeof value === "boolean" ? (
-				<Badge
-					className="shrink-0 whitespace-nowrap"
-					variant={value ? "default" : "outline"}
-				>
-					{value ? "Aktif" : "Mati"}
-				</Badge>
-			) : (
-				<span className="min-w-0 truncate text-right text-sm text-muted-foreground">
-					{value || "-"}
-				</span>
-			)}
-		</div>
-	);
-}
-
-function SettingsCard({
-	title,
-	children,
-}: {
-	title: string;
-	children: React.ReactNode;
-}) {
-	return (
-		<Card>
-			<CardHeader className="p-4 pb-2 sm:p-6 sm:pb-2">
-				<CardTitle>{title}</CardTitle>
-			</CardHeader>
-			<CardContent className="flex flex-col p-4 pt-0 sm:p-6 sm:pt-0">
-				{children}
-			</CardContent>
-		</Card>
-	);
-}
-
-export function PengaturanSistemSection({
-	data,
-	tab,
-}: {
-	data: Dashboard;
-	// umum: login/branding/email. payment: kartu Payment provider.
-	tab?: KukerKeyPengaturanTab;
-}) {
-	const settings = data.systemSettings;
-	if (!settings) {
-		return (
-			<div className="flex flex-col gap-4">
-				<PartError message={data.errors.systemSettings} />
-				<NotConnected
-					title="Pengaturan Sistem"
-					reason="Pengaturan belum terbaca dari Admin API."
-				/>
-			</div>
-		);
-	}
-	return (
-		<div className="flex flex-col gap-4">
-			<p className="text-sm text-muted-foreground">
-				Legacy, baca-saja. Pengaturan berlaku ada di adapter.
-			</p>
-			<div
-				className={
-					tab === "payment"
-						? "grid max-w-3xl gap-4"
-						: "grid gap-4 xl:grid-cols-2"
-				}
-			>
-				{tab !== "payment" && (
-					<SettingsCard title="Metode login">
-						<SettingRow
-							label="Email dan password"
-							value={settings.auth.emailPassword}
-						/>
-						<Separator />
-						<SettingRow label="Registrasi" value={settings.auth.registration} />
-						<Separator />
-						<SettingRow label="Login Google" value={settings.auth.google} />
-						<Separator />
-						<SettingRow
-							label="Verifikasi email wajib"
-							value={settings.auth.emailVerification}
-						/>
-						<Separator />
-						<SettingRow
-							label="Persetujuan admin"
-							value={settings.auth.adminApproval}
-						/>
-						<Separator />
-						<SettingRow
-							label="Blokir email sekali pakai"
-							value={settings.auth.blockDisposable}
-						/>
-						<Separator />
-						<SettingRow
-							label="Domain diblokir"
-							value={`${fmtNum(settings.auth.blockedDomains)} domain`}
-						/>
-						<Separator />
-						<SettingRow label="Turnstile" value={settings.auth.turnstile} />
-					</SettingsCard>
-				)}
-				{tab !== "umum" && (
-					<SettingsCard title="Payment provider">
-						<SettingRow label="Aktif" value={settings.payment.enabled} />
-						<Separator />
-						<SettingRow label="Provider" value={settings.payment.provider} />
-						<Separator />
-						<SettingRow label="Metode" value={settings.payment.method} />
-						<Separator />
-						<SettingRow
-							label="Lingkungan"
-							value={settings.payment.environment}
-						/>
-						<Separator />
-						<SettingRow
-							label="Kurs USD ke IDR"
-							value={fmtIdr(settings.payment.idrPerUsd)}
-						/>
-						<Separator />
-						<SettingRow
-							label="Top up minimum"
-							value={fmtIdr(settings.payment.minTopupIdr)}
-						/>
-						<Separator />
-						<SettingRow
-							label="Top up maksimum"
-							value={fmtIdr(settings.payment.maxTopupIdr)}
-						/>
-						<Separator />
-						<SettingRow
-							label="Webhook live"
-							value={settings.payment.liveWebhookUrl}
-						/>
-						<Separator />
-						<SettingRow label="Key live" value={settings.payment.liveKeyHint} />
-						<Separator />
-						<SettingRow
-							label="Key sandbox"
-							value={settings.payment.sandboxKeyHint}
-						/>
-					</SettingsCard>
-				)}
-				{tab !== "payment" && (
-					<>
-						<SettingsCard title="Umum dan branding">
-							<SettingRow
-								label="Nama situs"
-								value={settings.branding.siteName}
-							/>
-							<Separator />
-							<SettingRow label="Judul" value={settings.branding.siteTitle} />
-							<Separator />
-							<SettingRow label="URL situs" value={settings.branding.siteUrl} />
-							<Separator />
-							<SettingRow
-								label="Zona waktu"
-								value={settings.branding.timezone}
-							/>
-							<Separator />
-							<SettingRow label="Bahasa" value={settings.branding.language} />
-							<Separator />
-							<SettingRow label="AI base URL" value={settings.ai.baseUrl} />
-							<Separator />
-							<SettingRow label="AI key" value={settings.ai.keyHint} />
-							<Separator />
-							<SettingRow
-								label="Peringatan saldo rendah"
-								value={settings.ai.lowBalanceAlert}
-							/>
-						</SettingsCard>
-						<SettingsCard title="Email, support, headless">
-							<SettingRow label="Email aktif" value={settings.email.enabled} />
-							<Separator />
-							<SettingRow label="Pengirim" value={settings.email.senderEmail} />
-							<Separator />
-							<SettingRow
-								label="SMTP"
-								value={`${settings.email.smtpHost}:${settings.email.smtpPort}`}
-							/>
-							<Separator />
-							<SettingRow
-								label="Template email"
-								value={`${fmtNum(settings.email.templates.length)} template`}
-							/>
-							<Separator />
-							<SettingRow
-								label="Email support"
-								value={settings.support.email}
-							/>
-							<Separator />
-							<SettingRow
-								label="WhatsApp support"
-								value={settings.support.whatsapp}
-							/>
-							<Separator />
-							<SettingRow
-								label="Tiket support"
-								value={settings.support.ticketsEnabled}
-							/>
-							<Separator />
-							<SettingRow
-								label="Headless, frontend mati"
-								value={settings.headless.disableFrontend}
-							/>
-							<Separator />
-							<SettingRow
-								label="Host saat ini"
-								value={settings.headless.currentHost}
-							/>
-						</SettingsCard>
-					</>
-				)}
-			</div>
 		</div>
 	);
 }
