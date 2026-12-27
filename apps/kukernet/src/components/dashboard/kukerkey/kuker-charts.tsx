@@ -1,4 +1,7 @@
-import { MetricChart } from "~/components/dashboard/monitoring/server/metric-chart";
+import {
+	MetricChart,
+	seriesColor,
+} from "~/components/dashboard/monitoring/server/metric-chart";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import {
 	fmtCompact,
@@ -18,9 +21,21 @@ export interface KukerKeyDay {
 }
 
 // Chart admin Kuker memakai komponen yang sama persis dengan monitoring
-// KukerNet native (MetricChart). Satu chart per kartu: metrik beda skala
-// memakai sumbu kanan, bukan chart terpisah.
+// KukerNet native (MetricChart + seriesColor(i) berurutan). Satu chart
+// per kartu: metrik beda skala memakai sumbu kanan, bukan chart terpisah.
+// Informasi muncul saat chart diklik.
 const ts = (value: string) => {
+	// Bucket harian "YYYY-MM-DD" (hari Asia/Jakarta): pakai tengah hari
+	// WIB supaya tanggal tooltip/sumbu tidak geser karena UTC.
+	const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+	if (match) {
+		return Date.UTC(
+			Number(match[1]),
+			Number(match[2]) - 1,
+			Number(match[3]),
+			5,
+		);
+	}
 	const t = new Date(value).getTime();
 	return Number.isNaN(t) ? 0 : t;
 };
@@ -71,12 +86,12 @@ export function KukerKeyTrafficChart({
 			data={rows}
 			domain={domainOf(rows)}
 			series={[
-				{ key: "requests", label: "Request", color: "hsl(var(--chart-1))" },
-				{ key: "errors", label: "Error", color: "var(--destructive)" },
+				{ key: "requests", label: "Request", color: seriesColor(0) },
+				{ key: "errors", label: "Error", color: seriesColor(1) },
 				{
 					key: "tokens",
 					label: "Token",
-					color: "hsl(var(--chart-2))",
+					color: seriesColor(2),
 					axis: "right",
 					format: (v) => fmtCompact(v),
 				},
@@ -85,13 +100,13 @@ export function KukerKeyTrafficChart({
 							{
 								key: "pendapatan",
 								label: "Pendapatan",
-								color: "hsl(var(--chart-3))",
+								color: seriesColor(3),
 								format: (v: number) => fmtIdrPrecise(v),
 							},
 							{
 								key: "biaya",
 								label: "Biaya provider",
-								color: "hsl(var(--chart-4))",
+								color: seriesColor(4),
 								format: (v: number) => fmtIdrPrecise(v),
 							},
 						]
@@ -101,6 +116,8 @@ export function KukerKeyTrafficChart({
 			formatRight={(v) => fmtCompact(v)}
 			legend
 			allowDecimals={false}
+			tooltipTrigger="click"
+			dateOnlyTooltip
 		/>
 	);
 }
@@ -137,14 +154,10 @@ export function KukerHubActivityChart({
 	for (const i of invoices) bump(i.createdAt, "tagihan");
 	const rows = [];
 	for (let i = days - 1; i >= 0; i--) {
-		const d = new Date();
-		d.setDate(d.getDate() - i);
-		const row = counts.get(todayJakarta(d)) ?? {
-			pelanggan: 0,
-			layanan: 0,
-			tagihan: 0,
-		};
-		rows.push({ timestamp: d.getTime(), ...row });
+		// Tanggal hari Asia/Jakarta, timestamp tengah hari WIB.
+		const day = todayJakarta(new Date(Date.now() - i * 86400e3));
+		const row = counts.get(day) ?? { pelanggan: 0, layanan: 0, tagihan: 0 };
+		rows.push({ timestamp: ts(day), ...row });
 	}
 	return (
 		<MetricChart
@@ -156,23 +169,25 @@ export function KukerHubActivityChart({
 				{
 					key: "pelanggan",
 					label: "Pelanggan baru",
-					color: "hsl(var(--chart-1))",
+					color: seriesColor(0),
 				},
 				{
 					key: "layanan",
 					label: "Layanan baru",
-					color: "hsl(var(--chart-2))",
+					color: seriesColor(1),
 				},
 				{
 					key: "tagihan",
 					label: "Tagihan dibuat",
-					color: "hsl(var(--chart-3))",
+					color: seriesColor(2),
 				},
 			]}
 			format={(v) => fmtNum(v)}
 			legend
 			stacked
 			allowDecimals={false}
+			tooltipTrigger="click"
+			dateOnlyTooltip
 		/>
 	);
 }
@@ -210,12 +225,12 @@ export function KukerKeyMonitorChart({
 			data={rows}
 			domain={domainOf(rows)}
 			series={[
-				{ key: "requests", label: "Request", color: "hsl(var(--chart-1))" },
-				{ key: "errors", label: "Error", color: "var(--destructive)" },
+				{ key: "requests", label: "Request", color: seriesColor(0) },
+				{ key: "errors", label: "Error", color: seriesColor(1) },
 				{
 					key: "latency",
 					label: "Latensi rata-rata",
-					color: "hsl(var(--chart-2))",
+					color: seriesColor(2),
 					axis: "right",
 					format: (v) => `${fmtCompact(v)} ms`,
 				},
@@ -224,6 +239,8 @@ export function KukerKeyMonitorChart({
 			formatRight={(v) => `${fmtCompact(v)} ms`}
 			legend
 			allowDecimals={false}
+			tooltipTrigger="click"
+			dateOnlyTooltip
 		/>
 	);
 }

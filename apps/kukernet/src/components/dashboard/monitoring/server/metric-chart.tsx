@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useRef, useState } from "react";
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import {
 	Card,
@@ -34,6 +35,12 @@ interface Props {
 	action?: ReactNode;
 	allowDecimals?: boolean;
 	className?: string;
+	// "click": informasi muncul saat chart diklik/diketuk, kotak/warna/isi
+	// sama persis tooltip monitor, nilai 0 tetap tampil, urutan seri tetap.
+	// Default hover = perilaku monitor native, tidak diubah.
+	tooltipTrigger?: "hover" | "click";
+	// Tooltip hanya tanggal (data harian), format id-ID Asia/Jakarta.
+	dateOnlyTooltip?: boolean;
 }
 
 const PALETTE = [1, 2, 3, 4, 5].map((i) => `hsl(var(--chart-${i}))`);
@@ -58,6 +65,13 @@ export const formatRate = (bytesPerSecond: number) =>
 export const formatPercent = (value: number) =>
 	`${value < 10 ? value.toFixed(2) : value.toFixed(1)}%`;
 
+const dateOnlyFmt = new Intl.DateTimeFormat("id-ID", {
+	day: "numeric",
+	month: "short",
+	year: "numeric",
+	timeZone: "Asia/Jakarta",
+});
+
 export function MetricChart({
 	title,
 	description,
@@ -73,6 +87,8 @@ export function MetricChart({
 	action,
 	allowDecimals,
 	className,
+	tooltipTrigger = "hover",
+	dateOnlyTooltip,
 }: Props) {
 	const config = Object.fromEntries(
 		series.map((s) => [s.key, { label: s.label, color: s.color }]),
@@ -84,6 +100,50 @@ export function MetricChart({
 			item?.format ?? (item?.axis === "right" ? formatRight : format) ?? format
 		);
 	};
+	const wrapRef = useRef<HTMLDivElement | null>(null);
+	const [clicked, setClicked] = useState<{
+		index: number;
+		x: number;
+		y: number;
+	} | null>(null);
+	const clickMode = tooltipTrigger === "click";
+	const leftWidth = hasRight ? 40 : 84;
+	const rightWidth = 52;
+
+	// Klik di mana pun dipetakan ke titik terdekat dengan clamp.
+	const handleClick = (event: React.MouseEvent<HTMLDivElement>) => {
+		if (!clickMode || data.length === 0) return;
+		const rect = wrapRef.current?.getBoundingClientRect();
+		const width = rect?.width ?? 0;
+		if (!rect || width === 0) return;
+		const chartX = event.clientX - rect.left;
+		const chartY = event.clientY - rect.top;
+		const plotLeft = leftWidth;
+		const plotRight = width - (hasRight ? rightWidth : 0) - 8;
+		const fraction =
+			plotRight > plotLeft
+				? Math.min(1, Math.max(0, (chartX - plotLeft) / (plotRight - plotLeft)))
+				: 0;
+		const target = domain[0] + fraction * (domain[1] - domain[0]);
+		let index = 0;
+		let best = Number.POSITIVE_INFINITY;
+		data.forEach((row, i) => {
+			const diff = Math.abs((row.timestamp ?? 0) - target);
+			if (diff < best) {
+				best = diff;
+				index = i;
+			}
+		});
+		setClicked((prev) =>
+			prev?.index === index ? null : { index, x: chartX, y: chartY },
+		);
+	};
+
+	const clickedRow = clicked ? data[clicked.index] : undefined;
+	const tooltipLabel = (timestamp: number) =>
+		dateOnlyTooltip
+			? dateOnlyFmt.format(new Date(timestamp))
+			: formatTimestamp(timestamp);
 
 	return (
 		<Card className={`bg-transparent ${className ?? ""}`}>
@@ -95,6 +155,7 @@ export function MetricChart({
 						{series.map((s) => (
 							<span key={s.key} className="flex items-center gap-1.5">
 								<span
+									aria-hidden
 									className="size-2 shrink-0 rounded-[2px]"
 									style={{ backgroundColor: s.color }}
 								/>
@@ -106,120 +167,187 @@ export function MetricChart({
 				{action && <CardAction>{action}</CardAction>}
 			</CardHeader>
 			<CardContent className="px-2 sm:px-6">
-				<ChartContainer
-					config={config}
-					className="aspect-auto h-[220px] w-full"
+				<div
+					ref={wrapRef}
+					className="relative"
+					role={clickMode ? "img" : undefined}
+					onClick={clickMode ? handleClick : undefined}
+					aria-label={
+						clickMode
+							? `${title}. ${description}. Ketuk chart untuk melihat nilai per hari.`
+							: undefined
+					}
 				>
-					<AreaChart data={data} margin={{ left: 0, right: 8, top: 8 }}>
-						<defs>
-							{series.map((s, i) => (
-								<linearGradient
-									key={s.key}
-									id={`fill-${title.replace(/\W/g, "")}-${i}`}
-									x1="0"
-									y1="0"
-									x2="0"
-									y2="1"
-								>
-									<stop
-										offset="5%"
-										stopColor={s.color}
-										stopOpacity={stacked ? 0.5 : 0.7}
-									/>
-									<stop
-										offset="95%"
-										stopColor={s.color}
-										stopOpacity={stacked ? 0.3 : 0.05}
-									/>
-								</linearGradient>
-							))}
-						</defs>
-						<CartesianGrid vertical={false} strokeOpacity={0.4} />
-						<XAxis
-							dataKey="timestamp"
-							type="number"
-							scale="time"
-							domain={domain}
-							tickLine={false}
-							axisLine={false}
-							tickMargin={8}
-							minTickGap={40}
-							tickFormatter={(value) => formatChartTick(value, domain)}
-						/>
-						<YAxis
-							yAxisId="left"
-							width={hasRight ? 40 : 84}
-							tickLine={false}
-							axisLine={false}
-							domain={yDomain}
-							allowDecimals={allowDecimals}
-							tickFormatter={(value) => format(value)}
-						/>
-						{hasRight && (
-							<YAxis
-								yAxisId="right"
-								orientation="right"
-								width={52}
+					<ChartContainer
+						config={config}
+						className="aspect-auto h-[220px] w-full"
+					>
+						<AreaChart
+							data={data}
+							margin={{ left: 0, right: 8, top: 8 }}
+							style={clickMode ? { cursor: "pointer" } : undefined}
+						>
+							<defs>
+								{series.map((s, i) => (
+									<linearGradient
+										key={s.key}
+										id={`fill-${title.replace(/\W/g, "")}-${i}`}
+										x1="0"
+										y1="0"
+										x2="0"
+										y2="1"
+									>
+										<stop
+											offset="5%"
+											stopColor={s.color}
+											stopOpacity={stacked ? 0.5 : 0.7}
+										/>
+										<stop
+											offset="95%"
+											stopColor={s.color}
+											stopOpacity={stacked ? 0.3 : 0.05}
+										/>
+									</linearGradient>
+								))}
+							</defs>
+							<CartesianGrid vertical={false} strokeOpacity={0.4} />
+							<XAxis
+								dataKey="timestamp"
+								type="number"
+								scale="time"
+								domain={domain}
 								tickLine={false}
 								axisLine={false}
-								domain={[0, "auto"]}
+								tickMargin={8}
+								minTickGap={40}
+								tickFormatter={(value) => formatChartTick(value, domain)}
+							/>
+							<YAxis
+								yAxisId="left"
+								width={leftWidth}
+								tickLine={false}
+								axisLine={false}
+								domain={yDomain}
 								allowDecimals={allowDecimals}
-								tickFormatter={(value) => (formatRight ?? format)(value)}
+								tickFormatter={(value) => format(value)}
 							/>
-						)}
-						<ChartTooltip
-							cursor={{ strokeOpacity: 0.3 }}
-							content={({ active, payload, label }) => {
-								if (!active || !payload?.length) return null;
-								const items = [...payload]
-									.filter((item) => Number(item.value) > 0 || !stacked)
-									.sort((a, b) => Number(b.value) - Number(a.value))
-									.slice(0, 12);
-								return (
-									<div className="min-w-[180px] rounded-lg border bg-background p-2 text-xs shadow-xs">
-										<p className="mb-1.5 font-medium">
-											{formatTimestamp(label as number)}
-										</p>
-										{items.map((item) => (
-											<div
-												key={String(item.dataKey)}
-												className="flex items-center justify-between gap-4"
-											>
-												<span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
-													<span
-														className="size-2 shrink-0 rounded-[2px]"
-														style={{ backgroundColor: item.color }}
-													/>
-													<span className="max-w-[200px] truncate">
-														{config[String(item.dataKey)]?.label}
-													</span>
-												</span>
-												<span className="font-mono font-medium">
-													{formatOf(String(item.dataKey))(Number(item.value))}
-												</span>
+							{hasRight && (
+								<YAxis
+									yAxisId="right"
+									orientation="right"
+									width={rightWidth}
+									tickLine={false}
+									axisLine={false}
+									domain={[0, "auto"]}
+									allowDecimals={allowDecimals}
+									tickFormatter={(value) => (formatRight ?? format)(value)}
+								/>
+							)}
+							{!clickMode && (
+								<ChartTooltip
+									cursor={{ strokeOpacity: 0.3 }}
+									content={({ active, payload, label }) => {
+										if (!active || !payload?.length) return null;
+										const items = [...payload]
+											.filter((item) => Number(item.value) > 0 || !stacked)
+											.sort((a, b) => Number(b.value) - Number(a.value))
+											.slice(0, 12);
+										return (
+											<div className="min-w-[180px] rounded-lg border bg-background p-2 text-xs shadow-xs">
+												<p className="mb-1.5 font-medium">
+													{formatTimestamp(label as number)}
+												</p>
+												{items.map((item) => (
+													<div
+														key={String(item.dataKey)}
+														className="flex items-center justify-between gap-4"
+													>
+														<span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+															<span
+																className="size-2 shrink-0 rounded-[2px]"
+																style={{ backgroundColor: item.color }}
+															/>
+															<span className="max-w-[200px] truncate">
+																{config[String(item.dataKey)]?.label}
+															</span>
+														</span>
+														<span className="font-mono font-medium">
+															{formatOf(String(item.dataKey))(
+																Number(item.value),
+															)}
+														</span>
+													</div>
+												))}
 											</div>
-										))}
-									</div>
-								);
+										);
+									}}
+								/>
+							)}
+							{series.map((s, i) => (
+								<Area
+									key={s.key}
+									yAxisId={s.axis ?? "left"}
+									dataKey={s.key}
+									type="monotone"
+									stackId={stacked ? "stack" : undefined}
+									isAnimationActive={false}
+									fill={
+										lines
+											? "none"
+											: `url(#fill-${title.replace(/\W/g, "")}-${i})`
+									}
+									stroke={s.color}
+									strokeWidth={stacked ? 1 : 2}
+									activeDot={
+										clickMode && clicked
+											? { r: 3 }
+											: clickMode
+												? false
+												: undefined
+									}
+								/>
+							))}
+						</AreaChart>
+					</ChartContainer>
+					{clickMode && clicked && clickedRow ? (
+						<div
+							role="status"
+							className="absolute z-10 min-w-[180px] rounded-lg border bg-background p-2 text-xs shadow-xs"
+							style={{
+								left: Math.max(
+									0,
+									Math.min(
+										clicked.x + 12,
+										(wrapRef.current?.clientWidth ?? 320) - 196,
+									),
+								),
+								top: Math.max(0, Math.min(clicked.y, 110)),
 							}}
-						/>
-						{series.map((s, i) => (
-							<Area
-								key={s.key}
-								yAxisId={s.axis ?? "left"}
-								dataKey={s.key}
-								type="monotone"
-								stackId={stacked ? "stack" : undefined}
-								isAnimationActive={false}
-								fill={
-									lines ? "none" : `url(#fill-${title.replace(/\W/g, "")}-${i})`
-								}
-								stroke={s.color}
-								strokeWidth={stacked ? 1 : 2}
-							/>
-						))}
-					</AreaChart>
-				</ChartContainer>
+						>
+							<p className="mb-1.5 font-medium">
+								{tooltipLabel(clickedRow.timestamp ?? 0)}
+							</p>
+							{series.map((s) => (
+								<div
+									key={s.key}
+									className="flex items-center justify-between gap-4"
+								>
+									<span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+										<span
+											aria-hidden
+											className="size-2 shrink-0 rounded-[2px]"
+											style={{ backgroundColor: s.color }}
+										/>
+										<span className="max-w-[200px] truncate">{s.label}</span>
+									</span>
+									<span className="font-mono font-medium">
+										{formatOf(s.key)(Number(clickedRow[s.key] ?? 0))}
+									</span>
+								</div>
+							))}
+						</div>
+					) : null}
+				</div>
 			</CardContent>
 		</Card>
 	);
