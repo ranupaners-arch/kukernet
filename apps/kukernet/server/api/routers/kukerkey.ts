@@ -140,6 +140,31 @@ const parseAdapterModels = (data: unknown) =>
 		outputPriceIdr: num(row.sell_output_idr_per_million),
 		upstreamSellInputIdr: numOrNull(row.upstream_sell_input_idr_per_million),
 		costKnown: bool(row.cost_known),
+		description: str(row.description),
+		contextLength: numOrNull(row.context_length),
+		mode: str(row.mode) || "chat",
+		supportsReasoning: bool(row.supports_reasoning),
+		supportsVision: bool(row.supports_vision),
+		offpeakInputIdr: numOrNull(row.offpeak_input_idr_per_million),
+		offpeakOutputIdr: numOrNull(row.offpeak_output_idr_per_million),
+		offpeakCacheIdr: numOrNull(row.offpeak_cache_idr_per_million),
+		offpeakSchedule:
+			row.offpeak_schedule && typeof row.offpeak_schedule === "object"
+				? (row.offpeak_schedule as Record<string, unknown>)
+				: null,
+		discountLabel: str(row.discount_label),
+		discountOn: strArray(row.discount_on),
+		override: (() => {
+			const o = asRecord(row.override);
+			return {
+				name: str(o.name),
+				description: str(o.description),
+				reasoning: str(o.reasoning),
+				vision: str(o.vision),
+				mode: str(o.mode),
+				contextLength: numOrNull(o.context_length),
+			};
+		})(),
 	}));
 
 const parseAdapterProviders = (data: unknown) =>
@@ -818,8 +843,31 @@ export const kukerkeyRouter = createTRPCRouter({
 				markupPercent: z.number().min(0).max(1000).optional(),
 				promptPriceIdrPerMillion: z.number().min(0).optional(),
 				completionPriceIdrPerMillion: z.number().min(0).optional(),
-				cachePriceIdrPerMillion: z.number().min(0).optional(),
+				cachePriceIdrPerMillion: z.number().min(0).nullable().optional(),
 				clearPrices: z.boolean().optional(),
+				name: z.string().max(200).optional(),
+				description: z.string().max(2000).optional(),
+				reasoning: z.enum(["auto", "on", "off"]).optional(),
+				vision: z.enum(["auto", "on", "off"]).optional(),
+				mode: z.enum(["auto", "chat", "embedding", "decision"]).optional(),
+				contextLength: z.number().int().min(0).nullable().optional(),
+				offpeakPromptPriceIdrPerMillion: z
+					.number()
+					.min(0)
+					.nullable()
+					.optional(),
+				offpeakCompletionPriceIdrPerMillion: z
+					.number()
+					.min(0)
+					.nullable()
+					.optional(),
+				offpeakCachePriceIdrPerMillion: z.number().min(0).nullable().optional(),
+				offpeakSchedule: z
+					.record(z.string(), z.unknown())
+					.nullable()
+					.optional(),
+				discountLabel: z.string().max(24).optional(),
+				discountOn: z.array(z.enum(["input", "output", "cache"])).optional(),
 			}),
 		)
 		.mutation(async ({ input, ctx }) =>
@@ -834,6 +882,21 @@ export const kukerkeyRouter = createTRPCRouter({
 					completion_price_idr_per_million: input.completionPriceIdrPerMillion,
 					cache_read_price_idr_per_million: input.cachePriceIdrPerMillion,
 					clear_prices: input.clearPrices,
+					name: input.name,
+					description: input.description,
+					reasoning: input.reasoning,
+					vision: input.vision,
+					mode: input.mode,
+					context_length: input.contextLength,
+					offpeak_prompt_price_idr_per_million:
+						input.offpeakPromptPriceIdrPerMillion,
+					offpeak_completion_price_idr_per_million:
+						input.offpeakCompletionPriceIdrPerMillion,
+					offpeak_cache_read_price_idr_per_million:
+						input.offpeakCachePriceIdrPerMillion,
+					offpeak_schedule: input.offpeakSchedule,
+					discount_label: input.discountLabel,
+					discount_on: input.discountOn,
 				},
 				{
 					action: "update",

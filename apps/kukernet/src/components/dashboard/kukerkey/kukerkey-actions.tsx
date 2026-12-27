@@ -458,27 +458,69 @@ export function ModelActiveSwitch({
 	model: Model;
 	enabled: boolean;
 }) {
+	const utils = api.useUtils();
 	const invalidate = useKukerKeyInvalidate();
+	const [err, setErr] = useState("");
+	// Optimistic: switch bergerak seketika saat diklik. Tanpa ini switch
+	// controlled menunggu mutasi + refetch selesai, di HP terlihat tidak
+	// bisa diklik walau server sudah mengubahnya.
 	const update = api.kukerkey.modelUpdate.useMutation({
+		onMutate: async (input) => {
+			const active = input.active ?? model.active;
+			setErr("");
+			await utils.kukerkey.dashboard.cancel({ part: "model" });
+			const previous = utils.kukerkey.dashboard.getData({
+				part: "model",
+			});
+			utils.kukerkey.dashboard.setData({ part: "model" }, (old) =>
+				old
+					? {
+							...old,
+							models:
+								old.models?.map((m) =>
+									m.slug === model.slug ? { ...m, active } : m,
+								) ?? null,
+						}
+					: old,
+			);
+			return { previous };
+		},
+		onError: (e, _input, context) => {
+			if (context?.previous) {
+				utils.kukerkey.dashboard.setData({ part: "model" }, context.previous);
+			}
+			setErr(e.message);
+		},
 		onSuccess: () => invalidate(),
 	});
 	const unpriced =
 		!model.isFree && model.inputPriceIdr === 0 && model.outputPriceIdr === 0;
 	return (
-		<Switch
-			checked={model.active}
-			disabled={!enabled || update.isPending || (!model.active && unpriced)}
-			title={
-				!model.active && unpriced
-					? "Harga jual masih 0, atur harga dulu"
-					: undefined
-			}
-			aria-label={`Aktif ${model.slug}`}
-			onCheckedChange={(active) => update.mutate({ slug: model.slug, active })}
-		/>
+		<span className="flex flex-col gap-1">
+			<Switch
+				checked={model.active}
+				disabled={!enabled || update.isPending || (!model.active && unpriced)}
+				title={
+					!model.active && unpriced
+						? "Harga jual masih 0, atur harga dulu"
+						: undefined
+				}
+				aria-label={`Aktif ${model.slug}`}
+				onCheckedChange={(active) =>
+					update.mutate({ slug: model.slug, active })
+				}
+			/>
+			{err ? <span className="text-xs text-destructive">{err}</span> : null}
+		</span>
 	);
 }
 
+const selectCls =
+	"h-10 min-w-0 rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+
+// Dialog edit model lengkap ala SumoRouter: nama, deskripsi, harga jual
+// input/output/cache, aktif, reasoning/vision/mode, context, harga
+// off-peak + jadwal, label diskon.
 export function ModelEditButton({
 	model,
 	enabled,
@@ -488,9 +530,6 @@ export function ModelEditButton({
 }) {
 	const invalidate = useKukerKeyInvalidate();
 	const [open, setOpen] = useState(false);
-	const [input, setInput] = useState("");
-	const [output, setOutput] = useState("");
-	const [cache, setCache] = useState("");
 	const [err, setErr] = useState("");
 	const update = api.kukerkey.modelUpdate.useMutation({
 		onSuccess: () => {
@@ -500,38 +539,36 @@ export function ModelEditButton({
 		onError: (e) => setErr(e.message),
 	});
 	if (!enabled) return null;
-	const rows = [
-		{
-			label: "Harga jual input / 1M (Rp)",
-			value: input,
-			set: setInput,
-			cost: model.costInputIdr,
-		},
-		{
-			label: "Harga jual output / 1M (Rp)",
-			value: output,
-			set: setOutput,
-			cost: model.costOutputIdr,
-		},
-		{
-			label: "Harga jual cache / 1M (Rp)",
-			value: cache,
-			set: setCache,
-			cost: model.costCacheIdr,
-		},
-	];
+	const numOrNull = (v: FormDataEntryValue | null) => {
+		const s = String(v ?? "").trim();
+		return s === "" ? null : Number(s);
+	};
+	const priceRow = (
+		label: string,
+		name: string,
+		value: number | null,
+		cost: number | null,
+		required = false,
+	) => (
+		<Field label={label}>
+			<Input
+				name={name}
+				type="number"
+				min={0}
+				step="any"
+				required={required}
+				defaultValue={value ?? ""}
+			/>
+			<p className="text-xs text-muted-foreground">
+				Modal {cost != null ? fmtIdr(cost) : "belum diketahui"}
+			</p>
+		</Field>
+	);
 	return (
 		<Dialog
 			open={open}
 			onOpenChange={(next) => {
-				if (next) {
-					setInput(String(model.inputPriceIdr));
-					setOutput(String(model.outputPriceIdr));
-					setCache(
-						model.sellCacheIdr != null ? String(model.sellCacheIdr) : "",
-					);
-					setErr("");
-				}
+				if (next) setErr("");
 				setOpen(next);
 			}}
 		>
@@ -539,63 +576,209 @@ export function ModelEditButton({
 				<Button
 					size="icon"
 					variant="ghost"
-					disabled={model.isFree}
-					title={model.isFree ? "Model gratis" : undefined}
-					aria-label={`Edit harga ${model.slug}`}
+					aria-label={`Edit model ${model.slug}`}
 				>
 					<Pencil />
 				</Button>
 			</DialogTrigger>
-			<DialogContent>
+			<DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
 				<DialogHeader>
 					<DialogTitle className="break-all">{model.slug}</DialogTitle>
-					<DialogDescription>Harga jual per 1M token.</DialogDescription>
+					<DialogDescription>Edit model.</DialogDescription>
 				</DialogHeader>
 				<form
+					key={String(open)}
 					className="flex flex-col gap-3"
 					onSubmit={(e) => {
 						e.preventDefault();
-						const prompt = Number(input);
-						const completion = Number(output);
-						const cachePrice = cache.trim() === "" ? undefined : Number(cache);
+						const form = new FormData(e.currentTarget);
+						const prompt = Number(form.get("prompt"));
+						const completion = Number(form.get("completion"));
+						const cache = numOrNull(form.get("cache"));
+						const offPrompt = numOrNull(form.get("offPrompt"));
+						const offCompletion = numOrNull(form.get("offCompletion"));
+						const offCache = numOrNull(form.get("offCache"));
+						const context = numOrNull(form.get("context"));
+						const prices = [
+							prompt,
+							completion,
+							cache,
+							offPrompt,
+							offCompletion,
+							offCache,
+						];
 						if (
-							!Number.isFinite(prompt) ||
-							prompt < 0 ||
-							!Number.isFinite(completion) ||
-							completion < 0 ||
-							(cachePrice != null &&
-								(!Number.isFinite(cachePrice) || cachePrice < 0))
+							prices.some((v) => v != null && (!Number.isFinite(v) || v < 0)) ||
+							(context != null && (!Number.isFinite(context) || context < 0))
 						) {
-							setErr("Harga harus angka 0 atau lebih.");
+							setErr("Harga dan context harus angka 0 atau lebih.");
 							return;
+						}
+						let schedule: Record<string, unknown> | null = null;
+						const scheduleText = String(form.get("schedule") ?? "").trim();
+						if (scheduleText) {
+							try {
+								schedule = JSON.parse(scheduleText);
+							} catch {
+								setErr("Jadwal off-peak harus JSON valid.");
+								return;
+							}
 						}
 						setErr("");
 						update.mutate({
 							slug: model.slug,
+							name: String(form.get("name") ?? "").trim(),
+							description: String(form.get("description") ?? "").trim(),
 							promptPriceIdrPerMillion: prompt,
 							completionPriceIdrPerMillion: completion,
-							cachePriceIdrPerMillion: cachePrice,
+							cachePriceIdrPerMillion: cache,
+							active: form.get("active") === "on",
+							reasoning: String(form.get("reasoning")) as "auto" | "on" | "off",
+							vision: String(form.get("vision")) as "auto" | "on" | "off",
+							mode: String(form.get("mode")) as
+								| "auto"
+								| "chat"
+								| "embedding"
+								| "decision",
+							contextLength: context == null ? null : Math.floor(context),
+							offpeakPromptPriceIdrPerMillion: offPrompt,
+							offpeakCompletionPriceIdrPerMillion: offCompletion,
+							offpeakCachePriceIdrPerMillion: offCache,
+							offpeakSchedule: schedule,
+							discountLabel: String(form.get("discountLabel") ?? "").trim(),
+							discountOn: (["input", "output", "cache"] as const).filter(
+								(v) => form.get(`discount-${v}`) === "on",
+							),
 						});
 					}}
 				>
-					{rows.map((row) => (
-						<Field key={row.label} label={row.label}>
-							<Input
-								type="number"
-								min={0}
-								step="any"
-								value={row.value}
-								onChange={(e) => row.set(e.target.value)}
-							/>
-							<p className="text-xs text-muted-foreground">
-								Modal {row.cost != null ? fmtIdr(row.cost) : "belum diketahui"}
-								{row.value.trim() !== "" &&
-								marginText(Number(row.value), row.cost)
-									? ` · margin ${marginText(Number(row.value), row.cost)}`
-									: ""}
-							</p>
+					<Field label="Nama tampil">
+						<Input name="name" defaultValue={model.name} required />
+					</Field>
+					<Field label="Deskripsi">
+						<Textarea
+							name="description"
+							defaultValue={model.description}
+							rows={2}
+						/>
+					</Field>
+					{priceRow(
+						"Harga jual input / 1M (Rp)",
+						"prompt",
+						model.inputPriceIdr,
+						model.costInputIdr,
+						true,
+					)}
+					{priceRow(
+						"Harga jual output / 1M (Rp)",
+						"completion",
+						model.outputPriceIdr,
+						model.costOutputIdr,
+						true,
+					)}
+					{priceRow(
+						"Harga jual cache / 1M (Rp, kosong = ikut input)",
+						"cache",
+						model.sellCacheIdr,
+						model.costCacheIdr,
+					)}
+					<div className="flex items-center gap-2 text-sm">
+						<Checkbox
+							id={`active-${model.slug}`}
+							name="active"
+							defaultChecked={model.active}
+						/>
+						<Label htmlFor={`active-${model.slug}`}>Aktif</Label>
+					</div>
+					<div className="grid gap-3 sm:grid-cols-3">
+						<Field label="Reasoning">
+							<select
+								name="reasoning"
+								className={selectCls}
+								defaultValue={model.override.reasoning || "auto"}
+							>
+								<option value="auto">
+									Otomatis ({model.supportsReasoning ? "ya" : "tidak"})
+								</option>
+								<option value="on">Ya</option>
+								<option value="off">Tidak</option>
+							</select>
 						</Field>
-					))}
+						<Field label="Vision">
+							<select
+								name="vision"
+								className={selectCls}
+								defaultValue={model.override.vision || "auto"}
+							>
+								<option value="auto">
+									Otomatis ({model.supportsVision ? "ya" : "tidak"})
+								</option>
+								<option value="on">Ya</option>
+								<option value="off">Tidak</option>
+							</select>
+						</Field>
+						<Field label="Mode">
+							<select
+								name="mode"
+								className={selectCls}
+								defaultValue={model.override.mode || "auto"}
+							>
+								<option value="auto">Otomatis ({model.mode})</option>
+								<option value="chat">Chat</option>
+								<option value="embedding">Embedding</option>
+								<option value="decision">Decision</option>
+							</select>
+						</Field>
+					</div>
+					<Field label="Context length (token, kosong = bawaan)">
+						<Input
+							name="context"
+							type="number"
+							min={0}
+							step={1}
+							defaultValue={model.contextLength ?? ""}
+						/>
+					</Field>
+					<p className="text-sm font-medium">Harga off-peak / 1M (Rp)</p>
+					{priceRow("Off-peak input", "offPrompt", model.offpeakInputIdr, null)}
+					{priceRow(
+						"Off-peak output",
+						"offCompletion",
+						model.offpeakOutputIdr,
+						null,
+					)}
+					{priceRow("Off-peak cache", "offCache", model.offpeakCacheIdr, null)}
+					<Field label="Jadwal off-peak (JSON, kosong = bawaan)">
+						<Textarea
+							name="schedule"
+							rows={2}
+							defaultValue={
+								model.offpeakSchedule
+									? JSON.stringify(model.offpeakSchedule)
+									: ""
+							}
+							placeholder='{"windows":[{"weekdays":[1,2,3,4,5],"hours_utc":["16:30-00:30"]}]}'
+						/>
+					</Field>
+					<Field label="Label diskon (mis. -50%)">
+						<Input
+							name="discountLabel"
+							maxLength={24}
+							defaultValue={model.discountLabel}
+						/>
+					</Field>
+					<div className="flex flex-wrap gap-4 text-sm">
+						{(["input", "output", "cache"] as const).map((v) => (
+							<div key={v} className="flex items-center gap-2">
+								<Checkbox
+									id={`discount-${model.slug}-${v}`}
+									name={`discount-${v}`}
+									defaultChecked={model.discountOn.includes(v)}
+								/>
+								<Label htmlFor={`discount-${model.slug}-${v}`}>{v}</Label>
+							</div>
+						))}
+					</div>
 					{err ? <p className="text-sm text-destructive">{err}</p> : null}
 					<DialogFooter>
 						<Button
