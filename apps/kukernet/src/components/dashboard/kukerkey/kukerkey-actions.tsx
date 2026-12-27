@@ -217,7 +217,7 @@ export function UserActions({
 						Saldo
 					</Button>
 				</DialogTrigger>
-				<DialogContent>
+				<DialogContent onOpenAutoFocus={(e) => e.preventDefault()}>
 					<DialogHeader>
 						<DialogTitle>Ubah saldo {user.name || user.email}</DialogTitle>
 						<DialogDescription>
@@ -378,7 +378,7 @@ export function ModelToolbar({
 					<DialogTrigger asChild>
 						<Button>Atur markup</Button>
 					</DialogTrigger>
-					<DialogContent>
+					<DialogContent onOpenAutoFocus={(e) => e.preventDefault()}>
 						<DialogHeader>
 							<DialogTitle>Atur markup</DialogTitle>
 						</DialogHeader>
@@ -581,7 +581,10 @@ export function ModelEditButton({
 					<Pencil />
 				</Button>
 			</DialogTrigger>
-			<DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+			<DialogContent
+				className="max-h-[90dvh] overflow-y-auto sm:max-w-lg"
+				onOpenAutoFocus={(e) => e.preventDefault()}
+			>
 				<DialogHeader>
 					<DialogTitle className="break-all">{model.slug}</DialogTitle>
 					<DialogDescription>Edit model.</DialogDescription>
@@ -830,7 +833,7 @@ export function PackageForm({ pkg, enabled }: { pkg?: Pkg; enabled: boolean }) {
 						{pkg ? "Ubah paket" : "Paket baru"}
 					</Button>
 				</DialogTrigger>
-				<DialogContent>
+				<DialogContent onOpenAutoFocus={(e) => e.preventDefault()}>
 					<DialogHeader>
 						<DialogTitle>
 							{pkg ? `Ubah ${pkg.name}` : "Paket token baru"}
@@ -1125,7 +1128,7 @@ export function TicketActions({
 						Balas
 					</Button>
 				</DialogTrigger>
-				<DialogContent>
+				<DialogContent onOpenAutoFocus={(e) => e.preventDefault()}>
 					<DialogHeader>
 						<DialogTitle>{ticket.subject}</DialogTitle>
 						<DialogDescription>
@@ -1239,7 +1242,7 @@ export function MarketingActions({
 					<DialogTrigger asChild>
 						<Button size="sm">Kupon baru</Button>
 					</DialogTrigger>
-					<DialogContent>
+					<DialogContent onOpenAutoFocus={(e) => e.preventDefault()}>
 						<DialogHeader>
 							<DialogTitle>Kupon saldo baru</DialogTitle>
 							<DialogDescription>Sekali per akun.</DialogDescription>
@@ -1310,7 +1313,7 @@ export function MarketingActions({
 							Pengumuman baru
 						</Button>
 					</DialogTrigger>
-					<DialogContent>
+					<DialogContent onOpenAutoFocus={(e) => e.preventDefault()}>
 						<DialogHeader>
 							<DialogTitle>Pengumuman baru</DialogTitle>
 							<DialogDescription>Tampil ke pelanggan.</DialogDescription>

@@ -452,25 +452,25 @@ export function ModelHargaSection({ data }: { data: Dashboard }) {
 						<Table className="table-fixed sm:table-auto">
 							<TableHeader>
 								<TableRow>
-									<TableHead className="w-[24%] px-1.5 sm:w-auto sm:p-4">
+									<TableHead className="w-[22%] px-1.5 sm:w-auto sm:p-4">
 										Model
 									</TableHead>
-									<TableHead className="w-[19%] whitespace-nowrap px-1.5 text-right text-xs sm:w-auto sm:p-4 sm:text-sm">
+									<TableHead className="w-[18%] whitespace-nowrap px-1.5 text-right text-xs sm:w-auto sm:p-4 sm:text-sm">
 										Modal/1M
 									</TableHead>
-									<TableHead className="w-[19%] whitespace-nowrap px-1.5 text-right text-xs sm:w-auto sm:p-4 sm:text-sm">
+									<TableHead className="w-[18%] whitespace-nowrap px-1.5 text-right text-xs sm:w-auto sm:p-4 sm:text-sm">
 										Jual/1M
 									</TableHead>
-									<TableHead className="w-[15%] px-1.5 text-right text-xs sm:w-auto sm:p-4 sm:text-sm">
+									<TableHead className="w-[13%] px-1.5 text-right text-xs sm:w-auto sm:p-4 sm:text-sm">
 										Margin
 									</TableHead>
-									<TableHead className="w-[14%] px-1.5 text-xs sm:w-auto sm:p-4 sm:text-sm">
+									<TableHead className="w-[15%] px-1.5 text-xs sm:w-auto sm:p-4 sm:text-sm">
 										Aktif
 									</TableHead>
 									{adapter && (
 										<TableHead
 											aria-label="Edit"
-											className="w-[9%] px-1 sm:w-auto sm:p-4"
+											className="w-[14%] px-1 sm:w-auto sm:p-4"
 										/>
 									)}
 								</TableRow>

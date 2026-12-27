@@ -1,29 +1,6 @@
-import {
-	Area,
-	AreaChart,
-	Bar,
-	BarChart,
-	CartesianGrid,
-	ComposedChart,
-	Legend,
-	Line,
-	XAxis,
-	YAxis,
-} from "recharts";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
-import {
-	type ChartConfig,
-	ChartContainer,
-	ChartTooltip,
-	ChartTooltipContent,
-} from "~/components/ui/chart";
-import { fmtCompact, fmtDay, fmtNum, todayJakarta } from "~/lib/kuker-format";
+import { MetricChart } from "~/components/dashboard/monitoring/server/metric-chart";
+import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
+import { fmtCompact, fmtNum, todayJakarta } from "~/lib/kuker-format";
 
 export interface KukerKeyDay {
 	bucket: string;
@@ -35,16 +12,18 @@ export interface KukerKeyDay {
 	upstreamCostIdr: number;
 }
 
-const trafficConfig = {
-	requests: { label: "Request", color: "hsl(var(--chart-1))" },
-	tokens: { label: "Token", color: "hsl(var(--chart-2))" },
-	errors: { label: "Error", color: "hsl(var(--destructive))" },
-} satisfies ChartConfig;
-
-const moneyConfig = {
-	pendapatan: { label: "Pendapatan (Rp)", color: "hsl(var(--chart-1))" },
-	margin: { label: "Biaya provider (Rp)", color: "hsl(var(--chart-2))" },
-} satisfies ChartConfig;
+// Chart admin Kuker memakai komponen yang sama persis dengan monitoring
+// KukerNet native (MetricChart): tanpa legend, tooltip custom, gradient.
+// Metrik beda skala (request vs token vs rupiah) jadi chart terpisah,
+// bukan sumbu ganda.
+const ts = (value: string) => {
+	const t = new Date(value).getTime();
+	return Number.isNaN(t) ? 0 : t;
+};
+const domainOf = (rows: Array<{ timestamp: number }>): [number, number] => [
+	rows[0]?.timestamp ?? 0,
+	rows[rows.length - 1]?.timestamp ?? 0,
+];
 
 export function KukerKeyTrafficChart({
 	series,
@@ -56,145 +35,78 @@ export function KukerKeyTrafficChart({
 	showMoney?: boolean;
 }) {
 	const rows = series.slice(-days).map((r) => ({
-		hari: fmtDay(r.bucket),
+		timestamp: ts(r.bucket),
 		requests: r.requests,
 		errors: r.errors ?? 0,
 		tokens: r.promptTokens + r.completionTokens,
 		pendapatan: Math.round(r.revenueIdr),
-		margin: Math.round(r.upstreamCostIdr),
+		biaya: Math.round(r.upstreamCostIdr),
 	}));
-	return (
-		<Card>
-			<CardHeader>
-				<CardTitle>Traffic {days} hari</CardTitle>
-			</CardHeader>
-			<CardContent className="flex flex-col gap-4">
-				{rows.length === 0 ? (
+	if (rows.length === 0) {
+		return (
+			<Card>
+				<CardHeader>
+					<CardTitle>Traffic {days} hari</CardTitle>
+				</CardHeader>
+				<CardContent>
 					<p className="text-sm text-muted-foreground">
 						Belum ada data traffic.
 					</p>
-				) : (
-					<>
-						<ChartContainer
-							config={trafficConfig}
-							className="aspect-auto h-[220px] w-full min-w-0 max-w-full overflow-hidden"
-						>
-							<AreaChart
-								data={rows}
-								margin={{ top: 8, left: 4, right: 8, bottom: 0 }}
-							>
-								<CartesianGrid vertical={false} />
-								<XAxis
-									dataKey="hari"
-									tickLine={false}
-									axisLine={false}
-									tickMargin={8}
-									minTickGap={24}
-								/>
-								<YAxis
-									yAxisId="req"
-									tickLine={false}
-									axisLine={false}
-									tickMargin={8}
-									width={44}
-									tickFormatter={(v: number) => fmtNum(v)}
-								/>
-								<YAxis
-									yAxisId="tok"
-									orientation="right"
-									tickLine={false}
-									axisLine={false}
-									tickMargin={8}
-									width={44}
-									tickFormatter={(v: number) => fmtCompact(v)}
-								/>
-								<ChartTooltip content={<ChartTooltipContent />} />
-								<Legend />
-								<Area
-									yAxisId="req"
-									dataKey="requests"
-									name="Request"
-									stroke="var(--color-requests)"
-									fill="var(--color-requests)"
-									fillOpacity={0.25}
-									isAnimationActive={false}
-								/>
-								<Area
-									yAxisId="req"
-									dataKey="errors"
-									name="Error"
-									stroke="var(--color-errors)"
-									fill="var(--color-errors)"
-									fillOpacity={0.35}
-									isAnimationActive={false}
-								/>
-								<Area
-									yAxisId="tok"
-									dataKey="tokens"
-									name="Token"
-									stroke="var(--color-tokens)"
-									fill="var(--color-tokens)"
-									fillOpacity={0.15}
-									isAnimationActive={false}
-								/>
-							</AreaChart>
-						</ChartContainer>
-						{showMoney && (
-							<ChartContainer
-								config={moneyConfig}
-								className="aspect-auto h-[200px] w-full min-w-0 max-w-full overflow-hidden"
-							>
-								<ComposedChart
-									data={rows}
-									margin={{ top: 8, left: 4, right: 8, bottom: 0 }}
-								>
-									<CartesianGrid vertical={false} />
-									<XAxis
-										dataKey="hari"
-										tickLine={false}
-										axisLine={false}
-										tickMargin={8}
-										minTickGap={24}
-									/>
-									<YAxis
-										tickLine={false}
-										axisLine={false}
-										tickMargin={8}
-										width={52}
-										tickFormatter={(v: number) => fmtNum(v)}
-									/>
-									<ChartTooltip content={<ChartTooltipContent />} />
-									<Legend />
-									<Bar
-										dataKey="pendapatan"
-										name="Pendapatan (Rp)"
-										fill="var(--color-pendapatan)"
-										radius={[3, 3, 0, 0]}
-										isAnimationActive={false}
-									/>
-									<Line
-										dataKey="margin"
-										name="Biaya provider (Rp)"
-										stroke="var(--color-margin)"
-										strokeWidth={2}
-										dot={false}
-										isAnimationActive={false}
-									/>
-								</ComposedChart>
-							</ChartContainer>
-						)}
-					</>
-				)}
-			</CardContent>
-		</Card>
+				</CardContent>
+			</Card>
+		);
+	}
+	const domain = domainOf(rows);
+	return (
+		<div className="flex min-w-0 flex-col gap-4">
+			<MetricChart
+				title={`Traffic ${days} hari`}
+				description="Request dan error per hari"
+				data={rows}
+				domain={domain}
+				series={[
+					{ key: "requests", label: "Request", color: "hsl(var(--chart-1))" },
+					{ key: "errors", label: "Error", color: "hsl(var(--destructive))" },
+				]}
+				format={(v) => fmtNum(v)}
+				allowDecimals={false}
+			/>
+			<MetricChart
+				title={`Token ${days} hari`}
+				description="Token terpakai per hari"
+				data={rows}
+				domain={domain}
+				series={[
+					{ key: "tokens", label: "Token", color: "hsl(var(--chart-2))" },
+				]}
+				format={(v) => fmtCompact(v)}
+				allowDecimals={false}
+			/>
+			{showMoney && (
+				<MetricChart
+					title={`Pendapatan ${days} hari`}
+					description="Pendapatan dan biaya provider per hari (Rp)"
+					data={rows}
+					domain={domain}
+					series={[
+						{
+							key: "pendapatan",
+							label: "Pendapatan",
+							color: "hsl(var(--chart-1))",
+						},
+						{
+							key: "biaya",
+							label: "Biaya provider",
+							color: "hsl(var(--chart-2))",
+						},
+					]}
+					format={(v) => fmtNum(v)}
+					allowDecimals={false}
+				/>
+			)}
+		</div>
 	);
 }
-
-const hubConfig = {
-	pelanggan: { label: "Pelanggan baru", color: "hsl(var(--chart-1))" },
-	layanan: { label: "Layanan baru", color: "hsl(var(--chart-2))" },
-	tagihan: { label: "Tagihan dibuat", color: "hsl(var(--chart-3))" },
-} satisfies ChartConfig;
 
 export function KukerHubActivityChart({
 	customers,
@@ -207,13 +119,6 @@ export function KukerHubActivityChart({
 	invoices: Array<{ createdAt: string | Date | null }>;
 	days?: number;
 }) {
-	const rows: Array<{
-		hari: string;
-		pelanggan: number;
-		layanan: number;
-		tagihan: number;
-	}> = [];
-	const dayKey = (d: Date) => todayJakarta(d);
 	const counts = new Map<
 		string,
 		{ pelanggan: number; layanan: number; tagihan: number }
@@ -225,7 +130,7 @@ export function KukerHubActivityChart({
 		if (!v) return;
 		const d = new Date(v);
 		if (Number.isNaN(d.getTime())) return;
-		const k = dayKey(d);
+		const k = todayJakarta(d);
 		const row = counts.get(k) ?? { pelanggan: 0, layanan: 0, tagihan: 0 };
 		row[key] += 1;
 		counts.set(k, row);
@@ -233,83 +138,48 @@ export function KukerHubActivityChart({
 	for (const c of customers) bump(c.createdAt, "pelanggan");
 	for (const s of services) bump(s.createdAt, "layanan");
 	for (const i of invoices) bump(i.createdAt, "tagihan");
+	const rows = [];
 	for (let i = days - 1; i >= 0; i--) {
 		const d = new Date();
 		d.setDate(d.getDate() - i);
-		const row = counts.get(dayKey(d)) ?? {
+		const row = counts.get(todayJakarta(d)) ?? {
 			pelanggan: 0,
 			layanan: 0,
 			tagihan: 0,
 		};
-		rows.push({ hari: fmtDay(d.toISOString()), ...row });
+		rows.push({ timestamp: d.getTime(), ...row });
 	}
 	return (
-		<Card>
-			<CardHeader>
-				<CardTitle>Aktivitas {days} hari</CardTitle>
-				<CardDescription>
-					Metering traffic otomatis belum tersambung.
-				</CardDescription>
-			</CardHeader>
-			<CardContent>
-				<ChartContainer
-					config={hubConfig}
-					className="aspect-auto h-[220px] w-full min-w-0 max-w-full overflow-hidden"
-				>
-					<BarChart
-						data={rows}
-						margin={{ top: 8, left: 4, right: 8, bottom: 0 }}
-					>
-						<CartesianGrid vertical={false} />
-						<XAxis
-							dataKey="hari"
-							tickLine={false}
-							axisLine={false}
-							tickMargin={8}
-							minTickGap={24}
-						/>
-						<YAxis
-							tickLine={false}
-							axisLine={false}
-							tickMargin={8}
-							width={36}
-							allowDecimals={false}
-						/>
-						<ChartTooltip content={<ChartTooltipContent />} />
-						<Legend />
-						<Bar
-							dataKey="pelanggan"
-							name="Pelanggan"
-							fill="var(--color-pelanggan)"
-							radius={[3, 3, 0, 0]}
-							isAnimationActive={false}
-						/>
-						<Bar
-							dataKey="layanan"
-							name="Layanan"
-							fill="var(--color-layanan)"
-							radius={[3, 3, 0, 0]}
-							isAnimationActive={false}
-						/>
-						<Bar
-							dataKey="tagihan"
-							name="Tagihan"
-							fill="var(--color-tagihan)"
-							radius={[3, 3, 0, 0]}
-							isAnimationActive={false}
-						/>
-					</BarChart>
-				</ChartContainer>
-			</CardContent>
-		</Card>
+		<div className="flex min-w-0 flex-col gap-4">
+			<MetricChart
+				title={`Aktivitas ${days} hari`}
+				description="Pelanggan, layanan, dan tagihan baru per hari"
+				data={rows}
+				domain={domainOf(rows)}
+				series={[
+					{
+						key: "pelanggan",
+						label: "Pelanggan baru",
+						color: "hsl(var(--chart-1))",
+					},
+					{
+						key: "layanan",
+						label: "Layanan baru",
+						color: "hsl(var(--chart-2))",
+					},
+					{
+						key: "tagihan",
+						label: "Tagihan dibuat",
+						color: "hsl(var(--chart-3))",
+					},
+				]}
+				format={(v) => fmtNum(v)}
+				stacked
+				allowDecimals={false}
+			/>
+		</div>
 	);
 }
-
-const monitorConfig = {
-	requests: { label: "Request", color: "hsl(var(--chart-1))" },
-	errors: { label: "Error", color: "hsl(var(--destructive))" },
-	latency: { label: "Latensi rata-rata (ms)", color: "hsl(var(--chart-2))" },
-} satisfies ChartConfig;
 
 export function KukerKeyMonitorChart({
 	series,
@@ -330,82 +200,43 @@ export function KukerKeyMonitorChart({
 	const rows = series.slice(-14).map((r) => {
 		const l = lat.get(r.bucket.slice(0, 10));
 		return {
-			hari: fmtDay(r.bucket),
+			timestamp: ts(r.bucket),
 			requests: r.requests,
 			errors: r.errors ?? 0,
 			latency: l ? Math.round(l.sum / l.n) : 0,
 		};
 	});
 	if (rows.every((r) => r.requests === 0)) return null;
+	const domain = domainOf(rows);
 	return (
-		<Card>
-			<CardHeader>
-				<CardTitle>Traffic 14 hari</CardTitle>
-			</CardHeader>
-			<CardContent>
-				<ChartContainer
-					config={monitorConfig}
-					className="aspect-auto h-[220px] w-full min-w-0 max-w-full overflow-hidden"
-				>
-					<ComposedChart
-						data={rows}
-						margin={{ top: 8, left: 4, right: 8, bottom: 0 }}
-					>
-						<CartesianGrid vertical={false} />
-						<XAxis
-							dataKey="hari"
-							tickLine={false}
-							axisLine={false}
-							tickMargin={8}
-							minTickGap={24}
-						/>
-						<YAxis
-							yAxisId="req"
-							tickLine={false}
-							axisLine={false}
-							tickMargin={8}
-							width={40}
-							allowDecimals={false}
-						/>
-						<YAxis
-							yAxisId="ms"
-							orientation="right"
-							tickLine={false}
-							axisLine={false}
-							tickMargin={8}
-							width={48}
-							tickFormatter={(v: number) => fmtCompact(v)}
-						/>
-						<ChartTooltip content={<ChartTooltipContent />} />
-						<Legend />
-						<Bar
-							yAxisId="req"
-							dataKey="requests"
-							name="Request"
-							fill="var(--color-requests)"
-							radius={[3, 3, 0, 0]}
-							isAnimationActive={false}
-						/>
-						<Bar
-							yAxisId="req"
-							dataKey="errors"
-							name="Error"
-							fill="var(--color-errors)"
-							radius={[3, 3, 0, 0]}
-							isAnimationActive={false}
-						/>
-						<Line
-							yAxisId="ms"
-							dataKey="latency"
-							name="Latensi rata-rata (ms)"
-							stroke="var(--color-latency)"
-							strokeWidth={2}
-							dot={false}
-							isAnimationActive={false}
-						/>
-					</ComposedChart>
-				</ChartContainer>
-			</CardContent>
-		</Card>
+		<div className="flex min-w-0 flex-col gap-4">
+			<MetricChart
+				title="Traffic 14 hari"
+				description="Request dan error per hari"
+				data={rows}
+				domain={domain}
+				series={[
+					{ key: "requests", label: "Request", color: "hsl(var(--chart-1))" },
+					{ key: "errors", label: "Error", color: "hsl(var(--destructive))" },
+				]}
+				format={(v) => fmtNum(v)}
+				allowDecimals={false}
+			/>
+			<MetricChart
+				title="Latensi 14 hari"
+				description="Latensi rata-rata per hari (ms)"
+				data={rows}
+				domain={domain}
+				series={[
+					{
+						key: "latency",
+						label: "Latensi rata-rata",
+						color: "hsl(var(--chart-2))",
+					},
+				]}
+				format={(v) => `${fmtCompact(v)} ms`}
+				allowDecimals={false}
+			/>
+		</div>
 	);
 }

@@ -28,6 +28,7 @@ interface Props {
 	lines?: boolean;
 	yDomain?: [number, number | "auto"];
 	action?: ReactNode;
+	allowDecimals?: boolean;
 	className?: string;
 }
 
@@ -64,6 +65,7 @@ export function MetricChart({
 	lines,
 	yDomain = [0, "auto"],
 	action,
+	allowDecimals,
 	className,
 }: Props) {
 	const config = Object.fromEntries(
@@ -123,6 +125,7 @@ export function MetricChart({
 							tickLine={false}
 							axisLine={false}
 							domain={yDomain}
+							allowDecimals={allowDecimals}
 							tickFormatter={(value) => format(value)}
 						/>
 						<ChartTooltip
