@@ -112,10 +112,7 @@ export function TagihanSection({
 			</Card>
 			<Card>
 				<CardHeader>
-					<CardTitle>Tagihan perpanjangan</CardTitle>
-					<CardDescription>
-						Jumlah mengikuti harga paket layanan.
-					</CardDescription>
+					<CardTitle>Perpanjangan</CardTitle>
 				</CardHeader>
 				<CardContent>
 					<form
@@ -179,7 +176,6 @@ export function SupportSection({ d }: { d: KukerHubDash }) {
 		<Card>
 			<CardHeader>
 				<CardTitle>Tiket ({d.tickets.length})</CardTitle>
-				<CardDescription>Tiket dibuat pelanggan.</CardDescription>
 			</CardHeader>
 			<CardContent>
 				{d.tickets.length === 0 ? (
@@ -427,7 +423,7 @@ export function PengaturanSection({
 			</Card>
 			<Card>
 				<CardHeader>
-					<CardTitle>Status sambungan</CardTitle>
+					<CardTitle>Status</CardTitle>
 				</CardHeader>
 				<CardContent>
 					{rows.map(([label, ready, note], i) => (

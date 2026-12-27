@@ -3,7 +3,6 @@ import { Badge } from "~/components/ui/badge";
 import {
 	Card,
 	CardContent,
-	CardDescription,
 	CardHeader,
 	CardTitle,
 } from "~/components/ui/card";
@@ -131,9 +130,6 @@ export function PelangganSection({ d }: { d: KukerHubDash }) {
 			<Card>
 				<CardHeader>
 					<CardTitle>Pelanggan ({d.customers.length})</CardTitle>
-					<CardDescription>
-						Pelanggan daftar sendiri di hub.kukerjain.dev.
-					</CardDescription>
 				</CardHeader>
 				<CardContent>
 					{d.customers.length === 0 ? (

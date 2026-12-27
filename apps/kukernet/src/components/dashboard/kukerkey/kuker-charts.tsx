@@ -66,7 +66,7 @@ export function KukerKeyTrafficChart({
 	return (
 		<Card>
 			<CardHeader>
-				<CardTitle>Grafik traffic {days} hari</CardTitle>
+				<CardTitle>Traffic {days} hari</CardTitle>
 			</CardHeader>
 			<CardContent className="flex flex-col gap-4">
 				{rows.length === 0 ? (
@@ -246,7 +246,7 @@ export function KukerHubActivityChart({
 	return (
 		<Card>
 			<CardHeader>
-				<CardTitle>Aktivitas tercatat {days} hari</CardTitle>
+				<CardTitle>Aktivitas {days} hari</CardTitle>
 				<CardDescription>
 					Metering traffic otomatis belum tersambung.
 				</CardDescription>
@@ -340,7 +340,7 @@ export function KukerKeyMonitorChart({
 	return (
 		<Card>
 			<CardHeader>
-				<CardTitle>Traffic, error, latensi 14 hari</CardTitle>
+				<CardTitle>Traffic 14 hari</CardTitle>
 			</CardHeader>
 			<CardContent>
 				<ChartContainer

@@ -49,11 +49,14 @@ export const fmtDay = (value: string) => {
 	return date ? dayFmt.format(date) : value;
 };
 
-export const fmtIdr = (value: number) =>
-	`Rp${numFmt.format(Math.round(value))}`;
+// Nol hasil pembulatan tidak boleh tampil "Rp-0".
+export const fmtIdr = (value: number) => {
+	const rounded = Math.round(value);
+	return `Rp${numFmt.format(rounded === 0 ? 0 : rounded)}`;
+};
 
 export const fmtIdrPrecise = (value: number) =>
-	value !== 0 && Math.abs(value) < 1
+	Math.abs(value) >= 0.00005 && Math.abs(value) < 1
 		? `Rp${value.toLocaleString("id-ID", { maximumFractionDigits: 4 })}`
 		: fmtIdr(value);
 

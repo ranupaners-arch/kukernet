@@ -1238,7 +1238,7 @@ export function FreeQuotaSection({ data }: { data: Dashboard }) {
 		return (
 			<Card>
 				<CardHeader>
-					<CardTitle>Kuota Token Gratis</CardTitle>
+					<CardTitle>Token gratis</CardTitle>
 					<CardDescription>
 						Belum tersambung. Sambungkan di Pengaturan.
 					</CardDescription>
@@ -1271,7 +1271,7 @@ export function FreeQuotaSection({ data }: { data: Dashboard }) {
 			</div>
 			<Card>
 				<CardHeader>
-					<CardTitle>Aturan kuota gratis</CardTitle>
+					<CardTitle>Aturan</CardTitle>
 					<CardDescription>
 						Urutan: model Rp0 → kuota gratis → paket → saldo.
 					</CardDescription>
@@ -1408,7 +1408,7 @@ export function MonitorSection({ data }: { data: Dashboard }) {
 		return (
 			<Card>
 				<CardHeader>
-					<CardTitle>Monitor Model</CardTitle>
+					<CardTitle>Monitor</CardTitle>
 					<CardDescription>
 						Belum tersambung. Sambungkan di Pengaturan.
 					</CardDescription>
@@ -1462,9 +1462,6 @@ export function MonitorSection({ data }: { data: Dashboard }) {
 			<Card>
 				<CardHeader>
 					<CardTitle>Channel</CardTitle>
-					<CardDescription>
-						{fmtNum(monitor.channels.length)} channel.
-					</CardDescription>
 				</CardHeader>
 				<CardContent className="p-0">
 					<div className="flex flex-col divide-y">
@@ -1511,10 +1508,6 @@ export function MonitorSection({ data }: { data: Dashboard }) {
 			<Card>
 				<CardHeader>
 					<CardTitle>Kesehatan model</CardTitle>
-					<CardDescription>
-						Hanya model dengan request 7 hari terakhir. {fmtNum(idle)} model
-						belum ada trafik disembunyikan.
-					</CardDescription>
 				</CardHeader>
 				<CardContent className="p-0">
 					<div className="flex flex-col divide-y">
@@ -1659,7 +1652,7 @@ export function AdapterSettingsSection({
 				{tab !== "payment" && (
 					<Card>
 						<CardHeader>
-							<CardTitle>Katalog dan harga jual</CardTitle>
+							<CardTitle>Katalog</CardTitle>
 							<CardDescription>
 								{settings.catalog.source}
 								{settings.catalog.generatedAt
@@ -1747,7 +1740,7 @@ export function AdapterSettingsSection({
 				{tab !== "umum" && (
 					<Card>
 						<CardHeader>
-							<CardTitle>Pembayaran dan playground</CardTitle>
+							<CardTitle>Pembayaran</CardTitle>
 						</CardHeader>
 						<CardContent className="flex flex-col">
 							<SettingLine

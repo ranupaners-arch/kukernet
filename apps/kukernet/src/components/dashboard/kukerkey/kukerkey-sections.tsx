@@ -272,11 +272,6 @@ export function Ringkasan({ data }: { data: Dashboard }) {
 				<Card>
 					<CardHeader>
 						<CardTitle>Model aktif</CardTitle>
-						<CardDescription>
-							{fmtNum(models.filter((m) => m.isFree).length)} gratis,{" "}
-							{fmtNum(models.filter((m) => m.uncensored).length)} uncensored,{" "}
-							{fmtNum(models.filter((m) => m.zdr).length)} berlabel ZDR.
-						</CardDescription>
 					</CardHeader>
 					<CardContent>
 						<p className="text-3xl font-semibold">{fmtNum(models.length)}</p>
@@ -324,10 +319,7 @@ export function UserSection({ data }: { data: Dashboard }) {
 			<PartError message={data.errors.users} />
 			<Card>
 				<CardHeader>
-					<CardTitle>Pengguna terdaftar</CardTitle>
-					<CardDescription>
-						{fmtNum(data.users?.length ?? 0)} akun · API key disembunyikan.
-					</CardDescription>
+					<CardTitle>Pengguna</CardTitle>
 				</CardHeader>
 				<CardContent className="p-0 sm:p-0">
 					<div className="overflow-x-auto">
@@ -410,11 +402,7 @@ export function ModelHargaSection({ data }: { data: Dashboard }) {
 			<PartError message={data.errors.models} />
 			<Card>
 				<CardHeader>
-					<CardTitle>Model &amp; Harga</CardTitle>
-					<CardDescription>
-						{fmtNum(models.length)} dari {fmtNum(data.models?.length ?? 0)}{" "}
-						model · harga per 1M token, urut input termurah.
-					</CardDescription>
+					<CardTitle>Model</CardTitle>
 					<Input
 						className="mt-2 max-w-sm"
 						placeholder="Cari model atau provider"
@@ -521,10 +509,7 @@ export function PembayaranSection({ data }: { data: Dashboard }) {
 			<PartError message={data.errors.payments} />
 			<Card>
 				<CardHeader>
-					<CardTitle>Pembayaran terbaru</CardTitle>
-					<CardDescription>
-						{fmtNum(data.payments?.total ?? 0)} pembayaran.
-					</CardDescription>
+					<CardTitle>Pembayaran</CardTitle>
 				</CardHeader>
 				<CardContent className="p-0">
 					<div className="overflow-x-auto">

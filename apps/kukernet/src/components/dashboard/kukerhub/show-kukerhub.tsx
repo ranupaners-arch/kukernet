@@ -1,5 +1,6 @@
 import { Gauge, Globe, QrCode, Receipt, Server } from "lucide-react";
 import { useEffect, useState } from "react";
+import { KukerFrame } from "~/components/dashboard/kuker-frame";
 import { KukerPageSkeleton } from "~/components/dashboard/kuker-skeleton";
 import {
 	type KukerTabItem,
@@ -87,42 +88,30 @@ export function ShowKukerHub({
 		document.title = `KukerHub · ${kukerHubSectionLabel(section)} · KukerNet`;
 	}, [section]);
 
-	const header = (
-		<header>
-			<div className="flex flex-wrap items-center gap-2">
-				<Server className="size-6 shrink-0 text-muted-foreground" />
-				<h1 className="min-w-0 text-xl leading-tight font-semibold">
-					KukerHub · {kukerHubSectionLabel(section)}
-				</h1>
-			</div>
-		</header>
-	);
 	const tabs = kukerHubTabBar(section);
+	const frame = (body: React.ReactNode) => (
+		<KukerFrame
+			icon={Server}
+			title={kukerHubSectionLabel(section)}
+			tabs={tabs ? <KukerTabs items={tabs} /> : undefined}
+		>
+			{body}
+		</KukerFrame>
+	);
 
 	if (dash.isLoading || summary.isLoading)
-		return (
-			<div className="flex min-w-0 flex-col gap-4">
-				{header}
-				{tabs ? <KukerTabs items={tabs} /> : null}
-				<KukerPageSkeleton label="KukerHub" />
-			</div>
-		);
+		return frame(<KukerPageSkeleton label="KukerHub" />);
 	if (dash.error || !dash.data || !summary.data)
-		return (
-			<div className="flex min-w-0 flex-col gap-4">
-				{header}
-				<p className="text-sm text-destructive">
-					KukerHub belum bisa dimuat. {dash.error?.message ?? ""}
-				</p>
-			</div>
+		return frame(
+			<p className="text-sm text-destructive">
+				KukerHub belum bisa dimuat. {dash.error?.message ?? ""}
+			</p>,
 		);
 	const d = dash.data;
 	const s = summary.data;
 
-	return (
-		<div className="flex min-w-0 flex-col gap-4">
-			{header}
-			{tabs ? <KukerTabs items={tabs} /> : null}
+	return frame(
+		<>
 			{section === "ringkasan" ? (
 				<RingkasanSection d={d} s={s} />
 			) : section === "pelanggan" ? (
@@ -168,6 +157,6 @@ export function ShowKukerHub({
 					</AlertDialogFooter>
 				</AlertDialogContent>
 			</AlertDialog>
-		</div>
+		</>,
 	);
 }

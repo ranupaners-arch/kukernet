@@ -89,9 +89,9 @@ export function StatCard({
 	return (
 		<Card className="min-w-0">
 			<CardContent className="p-5">
-				<p className="flex items-center gap-1.5 text-xs uppercase tracking-wider text-muted-foreground">
-					{Icon && <Icon className="size-3.5 shrink-0" />}
-					<span className="truncate">{label}</span>
+				<p className="flex items-start gap-1.5 text-xs uppercase leading-snug tracking-wider text-muted-foreground">
+					{Icon && <Icon className="mt-0.5 size-3.5 shrink-0" />}
+					<span className="min-w-0 break-words">{label}</span>
 				</p>
 				<p className="mt-1 break-words text-3xl font-semibold tracking-tight">
 					{value}
@@ -180,7 +180,6 @@ export function VirtualKeysSection({ data }: { data: Dashboard }) {
 			<PartError message={data.errors.virtualKeys} />
 			<SectionCard
 				title="Virtual Keys"
-				description={`${fmtNum(keys.length)} dari ${fmtNum(data.virtualKeys?.length ?? 0)} key · prefix ter-mask.`}
 				search={
 					<Input
 						className="mt-2 max-w-sm"
@@ -260,7 +259,6 @@ export function ProviderSection({ data }: { data: Dashboard }) {
 			<PartError message={data.errors.providers} />
 			<SectionCard
 				title="Provider"
-				description={`${fmtNum(data.providers?.length ?? 0)} provider.`}
 			>
 				<div className="flex flex-col divide-y">
 					{(data.providers ?? []).map((provider) => {
@@ -473,7 +471,6 @@ export function TiketSection({ data }: { data: Dashboard }) {
 			<PartError message={data.errors.tickets} />
 			<SectionCard
 				title="Tiket Support"
-				description={`${fmtNum(data.tickets?.total ?? 0)} tiket.`}
 			>
 				<div className="overflow-x-auto">
 					<Table>
@@ -732,7 +729,6 @@ export function SystemLogsSection({ data }: { data: Dashboard }) {
 			<PartError message={data.errors.audit} />
 			<SectionCard
 				title="System Logs"
-				description={`${fmtNum(audit.length)} aktivitas admin terakhir.`}
 				search={
 					<Input
 						className="mt-2 max-w-sm"
@@ -776,8 +772,7 @@ export function SystemLogsSection({ data }: { data: Dashboard }) {
 			{data.security && (
 				<SectionCard
 					title="Keamanan"
-					description={`${fmtNum(data.security.eventsTotal)} kejadian · ${fmtNum(data.security.blockedIps.length)} IP diblokir sementara.`}
-				>
+					>
 					<div className="flex flex-col gap-3 p-4 sm:p-6">
 						<div className="flex flex-wrap gap-1.5">
 							{Object.entries(data.security.byType).map(([type, count]) => (

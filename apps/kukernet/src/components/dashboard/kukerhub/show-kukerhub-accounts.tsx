@@ -202,9 +202,8 @@ export function ShowKukerHubAccounts() {
 		<div className="grid gap-4 lg:grid-cols-[320px_1fr]">
 			<Card>
 				<CardHeader>
-					<CardTitle>Metode login dan fitur</CardTitle>
+					<CardTitle>Metode login</CardTitle>
 					<p className="text-xs text-muted-foreground">
-						Berlaku langsung ke hub.kukerjain.dev.
 						{data.google_configured ? "" : " Google: belum tersambung."}
 					</p>
 				</CardHeader>
@@ -228,7 +227,7 @@ export function ShowKukerHubAccounts() {
 
 			<Card>
 				<CardHeader>
-					<CardTitle>Akun dashboard pelanggan ({data.items.length})</CardTitle>
+					<CardTitle>Akun ({data.items.length})</CardTitle>
 				</CardHeader>
 				<CardContent>
 					{data.items.length === 0 ? (

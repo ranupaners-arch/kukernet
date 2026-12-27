@@ -14,6 +14,7 @@ import {
 	Wallet,
 } from "lucide-react";
 import { useEffect } from "react";
+import { KukerFrame } from "~/components/dashboard/kuker-frame";
 import { KukerPageSkeleton } from "~/components/dashboard/kuker-skeleton";
 import {
 	type KukerTabItem,
@@ -235,25 +236,15 @@ export function ShowKukerKey({
 		document.title = `KukerKey · ${kukerKeySectionLabel(section)} · KukerNet`;
 	}, [section]);
 
-	const header = (
-		<header className="flex flex-wrap items-start justify-between gap-4">
-			<div>
-				<div className="flex flex-wrap items-center gap-2">
-					<KeyRound className="size-6 shrink-0 text-muted-foreground" />
-					<h1 className="min-w-0 text-xl leading-tight font-semibold">
-						KukerKey · {kukerKeySectionLabel(section)}
-					</h1>
-				</div>
-			</div>
-		</header>
-	);
 	const tabs = kukerKeyTabBar(section, tab);
 	const frame = (body: React.ReactNode) => (
-		<div className="flex min-w-0 flex-col gap-4">
-			{header}
-			{tabs ? <KukerTabs items={tabs} /> : null}
+		<KukerFrame
+			icon={KeyRound}
+			title={kukerKeySectionLabel(section)}
+			tabs={tabs ? <KukerTabs items={tabs} /> : undefined}
+		>
 			{body}
-		</div>
+		</KukerFrame>
 	);
 
 	// Halaman statis tidak menunggu query apa pun.

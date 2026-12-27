@@ -56,7 +56,7 @@ export function LayananSection({
 			<CardHeader>
 				<CardTitle>Layanan ({d.services.length})</CardTitle>
 				<CardDescription>
-					Layanan dibuat pelanggan saat memesan. {s.provisioning.health.note}
+					{s.provisioning.health.note}
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
@@ -282,7 +282,7 @@ export function DomainSection({ d }: { d: KukerHubDash }) {
 			</Card>
 			<Card>
 				<CardHeader>
-					<CardTitle>Domain tercatat ({d.domains.length})</CardTitle>
+					<CardTitle>Domain ({d.domains.length})</CardTitle>
 				</CardHeader>
 				<CardContent>
 					{d.domains.length === 0 ? (
@@ -420,7 +420,7 @@ export function MeteringSection({ d }: { d: KukerHubDash }) {
 			)}
 			<Card>
 				<CardHeader>
-					<CardTitle>Catatan pemakaian ({d.metering.length})</CardTitle>
+					<CardTitle>Pemakaian ({d.metering.length})</CardTitle>
 				</CardHeader>
 				<CardContent>
 					{d.metering.length === 0 ? (
