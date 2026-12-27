@@ -15,6 +15,8 @@ export type MetricSeries = {
 	key: string;
 	label: string;
 	color: string;
+	axis?: "left" | "right";
+	format?: (value: number) => string;
 };
 
 interface Props {
@@ -24,6 +26,8 @@ interface Props {
 	domain: [number, number];
 	series: MetricSeries[];
 	format: (value: number) => string;
+	formatRight?: (value: number) => string;
+	legend?: boolean;
 	stacked?: boolean;
 	lines?: boolean;
 	yDomain?: [number, number | "auto"];
@@ -61,6 +65,8 @@ export function MetricChart({
 	domain,
 	series,
 	format,
+	formatRight,
+	legend,
 	stacked,
 	lines,
 	yDomain = [0, "auto"],
@@ -71,12 +77,32 @@ export function MetricChart({
 	const config = Object.fromEntries(
 		series.map((s) => [s.key, { label: s.label, color: s.color }]),
 	);
+	const hasRight = series.some((s) => s.axis === "right");
+	const formatOf = (key: string) => {
+		const item = series.find((s) => s.key === key);
+		return (
+			item?.format ?? (item?.axis === "right" ? formatRight : format) ?? format
+		);
+	};
 
 	return (
 		<Card className={`bg-transparent ${className ?? ""}`}>
 			<CardHeader className="pb-2">
 				<CardTitle>{title}</CardTitle>
 				<CardDescription>{description}</CardDescription>
+				{legend && (
+					<div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-xs text-muted-foreground">
+						{series.map((s) => (
+							<span key={s.key} className="flex items-center gap-1.5">
+								<span
+									className="size-2 shrink-0 rounded-[2px]"
+									style={{ backgroundColor: s.color }}
+								/>
+								{s.label}
+							</span>
+						))}
+					</div>
+				)}
 				{action && <CardAction>{action}</CardAction>}
 			</CardHeader>
 			<CardContent className="px-2 sm:px-6">
@@ -121,13 +147,26 @@ export function MetricChart({
 							tickFormatter={(value) => formatChartTick(value, domain)}
 						/>
 						<YAxis
-							width={84}
+							yAxisId="left"
+							width={hasRight ? 40 : 84}
 							tickLine={false}
 							axisLine={false}
 							domain={yDomain}
 							allowDecimals={allowDecimals}
 							tickFormatter={(value) => format(value)}
 						/>
+						{hasRight && (
+							<YAxis
+								yAxisId="right"
+								orientation="right"
+								width={52}
+								tickLine={false}
+								axisLine={false}
+								domain={[0, "auto"]}
+								allowDecimals={allowDecimals}
+								tickFormatter={(value) => (formatRight ?? format)(value)}
+							/>
+						)}
 						<ChartTooltip
 							cursor={{ strokeOpacity: 0.3 }}
 							content={({ active, payload, label }) => {
@@ -156,7 +195,7 @@ export function MetricChart({
 													</span>
 												</span>
 												<span className="font-mono font-medium">
-													{format(Number(item.value))}
+													{formatOf(String(item.dataKey))(Number(item.value))}
 												</span>
 											</div>
 										))}
@@ -167,6 +206,7 @@ export function MetricChart({
 						{series.map((s, i) => (
 							<Area
 								key={s.key}
+								yAxisId={s.axis ?? "left"}
 								dataKey={s.key}
 								type="monotone"
 								stackId={stacked ? "stack" : undefined}

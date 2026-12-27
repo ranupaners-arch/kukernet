@@ -1,6 +1,11 @@
 import { MetricChart } from "~/components/dashboard/monitoring/server/metric-chart";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
-import { fmtCompact, fmtNum, todayJakarta } from "~/lib/kuker-format";
+import {
+	fmtCompact,
+	fmtIdrPrecise,
+	fmtNum,
+	todayJakarta,
+} from "~/lib/kuker-format";
 
 export interface KukerKeyDay {
 	bucket: string;
@@ -13,9 +18,8 @@ export interface KukerKeyDay {
 }
 
 // Chart admin Kuker memakai komponen yang sama persis dengan monitoring
-// KukerNet native (MetricChart): tanpa legend, tooltip custom, gradient.
-// Metrik beda skala (request vs token vs rupiah) jadi chart terpisah,
-// bukan sumbu ganda.
+// KukerNet native (MetricChart). Satu chart per kartu: metrik beda skala
+// memakai sumbu kanan, bukan chart terpisah.
 const ts = (value: string) => {
 	const t = new Date(value).getTime();
 	return Number.isNaN(t) ? 0 : t;
@@ -39,8 +43,8 @@ export function KukerKeyTrafficChart({
 		requests: r.requests,
 		errors: r.errors ?? 0,
 		tokens: r.promptTokens + r.completionTokens,
-		pendapatan: Math.round(r.revenueIdr),
-		biaya: Math.round(r.upstreamCostIdr),
+		pendapatan: r.revenueIdr,
+		biaya: r.upstreamCostIdr,
 	}));
 	if (rows.length === 0) {
 		return (
@@ -56,55 +60,48 @@ export function KukerKeyTrafficChart({
 			</Card>
 		);
 	}
-	const domain = domainOf(rows);
 	return (
-		<div className="flex min-w-0 flex-col gap-4">
-			<MetricChart
-				title={`Traffic ${days} hari`}
-				description="Request dan error per hari"
-				data={rows}
-				domain={domain}
-				series={[
-					{ key: "requests", label: "Request", color: "hsl(var(--chart-1))" },
-					{ key: "errors", label: "Error", color: "hsl(var(--destructive))" },
-				]}
-				format={(v) => fmtNum(v)}
-				allowDecimals={false}
-			/>
-			<MetricChart
-				title={`Token ${days} hari`}
-				description="Token terpakai per hari"
-				data={rows}
-				domain={domain}
-				series={[
-					{ key: "tokens", label: "Token", color: "hsl(var(--chart-2))" },
-				]}
-				format={(v) => fmtCompact(v)}
-				allowDecimals={false}
-			/>
-			{showMoney && (
-				<MetricChart
-					title={`Pendapatan ${days} hari`}
-					description="Pendapatan dan biaya provider per hari (Rp)"
-					data={rows}
-					domain={domain}
-					series={[
-						{
-							key: "pendapatan",
-							label: "Pendapatan",
-							color: "hsl(var(--chart-1))",
-						},
-						{
-							key: "biaya",
-							label: "Biaya provider",
-							color: "hsl(var(--chart-2))",
-						},
-					]}
-					format={(v) => fmtNum(v)}
-					allowDecimals={false}
-				/>
-			)}
-		</div>
+		<MetricChart
+			title={`Traffic ${days} hari`}
+			description={
+				showMoney
+					? "Request, error, token, pendapatan, dan biaya per hari"
+					: "Request, error, dan token per hari"
+			}
+			data={rows}
+			domain={domainOf(rows)}
+			series={[
+				{ key: "requests", label: "Request", color: "hsl(var(--chart-1))" },
+				{ key: "errors", label: "Error", color: "var(--destructive)" },
+				{
+					key: "tokens",
+					label: "Token",
+					color: "hsl(var(--chart-2))",
+					axis: "right",
+					format: (v) => fmtCompact(v),
+				},
+				...(showMoney
+					? [
+							{
+								key: "pendapatan",
+								label: "Pendapatan",
+								color: "hsl(var(--chart-3))",
+								format: (v: number) => fmtIdrPrecise(v),
+							},
+							{
+								key: "biaya",
+								label: "Biaya provider",
+								color: "hsl(var(--chart-4))",
+								format: (v: number) => fmtIdrPrecise(v),
+							},
+						]
+					: []),
+			]}
+			format={(v) => fmtNum(v)}
+			formatRight={(v) => fmtCompact(v)}
+			legend
+			allowDecimals={false}
+		/>
 	);
 }
 
@@ -150,34 +147,33 @@ export function KukerHubActivityChart({
 		rows.push({ timestamp: d.getTime(), ...row });
 	}
 	return (
-		<div className="flex min-w-0 flex-col gap-4">
-			<MetricChart
-				title={`Aktivitas ${days} hari`}
-				description="Pelanggan, layanan, dan tagihan baru per hari"
-				data={rows}
-				domain={domainOf(rows)}
-				series={[
-					{
-						key: "pelanggan",
-						label: "Pelanggan baru",
-						color: "hsl(var(--chart-1))",
-					},
-					{
-						key: "layanan",
-						label: "Layanan baru",
-						color: "hsl(var(--chart-2))",
-					},
-					{
-						key: "tagihan",
-						label: "Tagihan dibuat",
-						color: "hsl(var(--chart-3))",
-					},
-				]}
-				format={(v) => fmtNum(v)}
-				stacked
-				allowDecimals={false}
-			/>
-		</div>
+		<MetricChart
+			title={`Aktivitas ${days} hari`}
+			description="Pelanggan, layanan, dan tagihan baru per hari"
+			data={rows}
+			domain={domainOf(rows)}
+			series={[
+				{
+					key: "pelanggan",
+					label: "Pelanggan baru",
+					color: "hsl(var(--chart-1))",
+				},
+				{
+					key: "layanan",
+					label: "Layanan baru",
+					color: "hsl(var(--chart-2))",
+				},
+				{
+					key: "tagihan",
+					label: "Tagihan dibuat",
+					color: "hsl(var(--chart-3))",
+				},
+			]}
+			format={(v) => fmtNum(v)}
+			legend
+			stacked
+			allowDecimals={false}
+		/>
 	);
 }
 
@@ -207,36 +203,27 @@ export function KukerKeyMonitorChart({
 		};
 	});
 	if (rows.every((r) => r.requests === 0)) return null;
-	const domain = domainOf(rows);
 	return (
-		<div className="flex min-w-0 flex-col gap-4">
-			<MetricChart
-				title="Traffic 14 hari"
-				description="Request dan error per hari"
-				data={rows}
-				domain={domain}
-				series={[
-					{ key: "requests", label: "Request", color: "hsl(var(--chart-1))" },
-					{ key: "errors", label: "Error", color: "hsl(var(--destructive))" },
-				]}
-				format={(v) => fmtNum(v)}
-				allowDecimals={false}
-			/>
-			<MetricChart
-				title="Latensi 14 hari"
-				description="Latensi rata-rata per hari (ms)"
-				data={rows}
-				domain={domain}
-				series={[
-					{
-						key: "latency",
-						label: "Latensi rata-rata",
-						color: "hsl(var(--chart-2))",
-					},
-				]}
-				format={(v) => `${fmtCompact(v)} ms`}
-				allowDecimals={false}
-			/>
-		</div>
+		<MetricChart
+			title="Traffic 14 hari"
+			description="Request, error, dan latensi rata-rata per hari"
+			data={rows}
+			domain={domainOf(rows)}
+			series={[
+				{ key: "requests", label: "Request", color: "hsl(var(--chart-1))" },
+				{ key: "errors", label: "Error", color: "var(--destructive)" },
+				{
+					key: "latency",
+					label: "Latensi rata-rata",
+					color: "hsl(var(--chart-2))",
+					axis: "right",
+					format: (v) => `${fmtCompact(v)} ms`,
+				},
+			]}
+			format={(v) => fmtNum(v)}
+			formatRight={(v) => `${fmtCompact(v)} ms`}
+			legend
+			allowDecimals={false}
+		/>
 	);
 }
