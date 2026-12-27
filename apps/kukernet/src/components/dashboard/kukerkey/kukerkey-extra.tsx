@@ -93,7 +93,7 @@ export function StatCard({
 					{Icon && <Icon className="mt-0.5 size-3.5 shrink-0" />}
 					<span className="min-w-0 break-words">{label}</span>
 				</p>
-				<p className="mt-1 break-words text-3xl font-semibold tracking-tight">
+				<p className="mt-1 break-words text-2xl font-semibold tracking-tight sm:text-3xl">
 					{value}
 				</p>
 				{hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
